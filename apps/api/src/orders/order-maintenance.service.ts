@@ -46,6 +46,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
       const expired = await this.cancelUnacceptedOrders();
       const removed = await this.removeExpiredDocuments();
       await this.pruneLocationTrails();
+      await this.removeAbandonedGuests();
       if (completed || expired || removed) {
         this.logger.log(`Maintenance: completed ${completed} delivered order(s), cancelled ${expired} unaccepted order(s), removed ${removed} expired document(s)`);
       }
@@ -113,6 +114,38 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
       if (done) cancelled += 1;
     }
     return cancelled;
+  }
+
+  /**
+   * Guest accounts that never ordered anything (or were merged into a saved account and now
+   * hold nothing) are removed after 30 days.
+   */
+  async removeAbandonedGuests(now = new Date()): Promise<number> {
+    const candidates = await this.prisma.user.findMany({
+      where: {
+        isGuest: true,
+        createdAt: { lte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) },
+        orders: { none: {} },
+        Document: { none: {} },
+        Address: { none: {} },
+        SupportTickets: { none: {} },
+        SupportMessages: { none: {} },
+        Review: { none: {} },
+        AuditLog: { none: {} },
+      },
+      select: { id: true },
+      take: BATCH_SIZE,
+    });
+    if (!candidates.length) return 0;
+    const withBookings = new Set((await this.prisma.attestationJob.findMany({
+      where: { customerId: { in: candidates.map((user) => user.id) } },
+      select: { customerId: true },
+    })).map((job) => job.customerId));
+    const ids = candidates.map((user) => user.id).filter((id) => !withBookings.has(id));
+    if (!ids.length) return 0;
+    await this.prisma.notification.deleteMany({ where: { userId: { in: ids } } });
+    const result = await this.prisma.user.deleteMany({ where: { id: { in: ids }, isGuest: true } });
+    return result.count;
   }
 
   /** Location history is only needed while a delivery runs; keep it 7 days for disputes, then delete. */

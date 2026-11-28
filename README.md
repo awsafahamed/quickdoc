@@ -97,6 +97,14 @@ As a result, the bucket needs no CORS rules. It does need:
 1. **Block all public access** turned on.
 2. **An IAM user policy** allowing `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::<bucket>/private/*`. `s3:GetObject` also covers the HeadObject check, and CopyObject needs `s3:GetObject` plus `s3:PutObject`.
 
+## Guest checkout
+
+Customers can order without registering: **Continue as guest**, on the home, sign-in and sign-up pages (or `/guest`), asks only for a name and a Sri Lanka phone number. Behind the scenes, `POST /auth/guest` creates a lightweight customer account flagged `isGuest`, so every customer feature works unchanged: upload, quotes, cash-on-delivery orders, delivery PIN, live tracking, cancellation, attestation bookings and support.
+
+- **Saving the account.** A guest can save their account at any time from the banner or their profile (`POST /auth/guest/claim`). A new email upgrades the guest in place. An email that already has an account needs that account's password, and the guest's orders, documents, addresses, bookings, notifications and tickets are then moved into it.
+- **Signing out.** Guests are warned before signing out, because guest orders are only on that device until they're saved.
+- **Limits and clean-up.** Guest creation is rate-limited per IP. Guest accounts that never ordered anything, or were merged, are removed after 30 days.
+
 ## Order lifecycle and money flow
 
 1. **Order placed.** Pricing is always recomputed on the server. The page count is read from the stored PDF, and the delivery distance is calculated from the shop's coordinates to the customer's delivery coordinates. Orders beyond `MAX_DELIVERY_DISTANCE_KM` (default 50) are refused. A pending cash-on-delivery `Payment` is created, along with an encrypted pickup code and delivery PIN.

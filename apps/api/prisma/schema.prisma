@@ -14,6 +14,8 @@ model User {
   passwordHash    String
   emailVerified   Boolean          @default(false)
   suspended       Boolean          @default(false)
+  /// Checkout without registration: name and phone only, until the person saves an account.
+  isGuest         Boolean          @default(false)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   ActionToken     ActionToken[]
@@ -33,6 +35,8 @@ model User {
   SupportMessages SupportTicketMessage[]
   UserRole        UserRole[]
   agentProfile    AgentProfile?
+
+  @@index([isGuest, createdAt])
 }
 
 model AgentProfile {

@@ -111,6 +111,8 @@ export default function LoginPage() {
         <button className="auth-back" type="button" onClick={() => router.push('/forgot-password')}>Forgot password?</button>
         <p className="auth-legal">By continuing, you agree to our Terms and Privacy Policy.</p>
         <button className="auth-back" type="button" onClick={() => router.push('/register')}>New customer? Create an account</button>
+        <div className="auth-or"><span>or</span></div>
+        <button className="button button--secondary auth-guest" type="button" onClick={() => router.push('/guest')}>Continue as guest</button>
       </section>
       <p className="auth-footer">Need help? Contact support</p>
     </main>

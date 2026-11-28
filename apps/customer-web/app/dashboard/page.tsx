@@ -81,6 +81,8 @@ export type OrderActions = {
   onNewPin: (order: Order) => void;
   onReview: (order: Order, shopRating: number, comment: string) => Promise<void>;
 };
+type CustomerSession = { name: string; email: string; phone: string; guest?: boolean };
+
 type CustomerOrderResponse = {
   id: string; reference: string; status: string; createdAt: string; currency: string;
   total?: number | string; printSubtotal?: number | string; deliveryFee?: number | string; platformFee?: number | string;
@@ -194,7 +196,9 @@ export default function CustomerDashboardPage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'unavailable'>('loading');
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
-  const [session, setSession] = useState<{ name: string; email: string; phone: string } | null>(null);
+  const [session, setSession] = useState<CustomerSession | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [accountNotice, setAccountNotice] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
   const [orderNotice, setOrderNotice] = useState('');
@@ -210,7 +214,11 @@ export default function CustomerDashboardPage() {
       window.location.href = '/login';
       return;
     }
-    setSession(JSON.parse(storedSession) as { name: string; email: string; phone: string });
+    setSession(JSON.parse(storedSession) as CustomerSession);
+    const requestedView = new URL(window.location.href).searchParams.get('view');
+    if (requestedView && ['dashboard', 'print', 'attest', 'orders', 'documents', 'addresses', 'payments', 'support', 'profile'].includes(requestedView)) {
+      setView(requestedView as View);
+    }
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
     fetch(`${apiUrl}/health`)
       .then((response) => {
@@ -223,13 +231,16 @@ export default function CustomerDashboardPage() {
     if (accessToken || window.localStorage.getItem('print-attest-refresh-token')) {
       const authHeaders = { Authorization: `Bearer ${accessToken ?? ''}` };
       fetch(`${apiUrl}/customer/me`, { headers: authHeaders })
-        .then((response) => response.ok ? response.json() as Promise<{ data: { name: string; email: string; CustomerProfile?: { phone?: string } | null } }> : Promise.reject())
+        .then((response) => response.ok ? response.json() as Promise<{ data: { name: string; email: string; isGuest?: boolean; CustomerProfile?: { phone?: string } | null } }> : Promise.reject())
         .then((result) => {
-          const currentSession = JSON.parse(window.localStorage.getItem('print-attest-session') ?? '{}') as { name?: string; email?: string; phone?: string };
-          const nextSession = {
+          const currentSession = JSON.parse(window.localStorage.getItem('print-attest-session') ?? '{}') as Partial<CustomerSession>;
+          const guest = Boolean(result.data.isGuest);
+          const nextSession: CustomerSession = {
             name: result.data.name || currentSession.name || '',
-            email: result.data.email || currentSession.email || '',
+            // Guests have an internal placeholder address that is never shown.
+            email: guest ? '' : result.data.email || currentSession.email || '',
             phone: result.data.CustomerProfile?.phone || currentSession.phone || '',
+            guest,
           };
           setSession(nextSession);
           window.localStorage.setItem('print-attest-session', JSON.stringify(nextSession));
@@ -351,17 +362,17 @@ export default function CustomerDashboardPage() {
   const customerName = session?.name.trim() || session?.email.split('@')[0] || 'Customer';
   const initials = customerName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C';
 
-  const saveProfile = async (nextSession: { name: string; email: string; phone: string }) => {
+  const saveProfile = async (nextSession: CustomerSession) => {
     const accessToken = window.sessionStorage.getItem('print-attest-access-token');
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
     const response = await fetch(`${apiUrl}/customer/me`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken ?? ''}` },
-      body: JSON.stringify(nextSession),
+      body: JSON.stringify({ name: nextSession.name, phone: nextSession.phone, ...(nextSession.email && !session?.guest ? { email: nextSession.email } : {}) }),
     });
     if (!response.ok) throw new Error('Your profile could not be saved. Please try again.');
     const result = await response.json() as { data: { name: string; email: string } };
-    const savedSession = { ...nextSession, name: result.data.name, email: result.data.email };
+    const savedSession: CustomerSession = { ...nextSession, name: result.data.name, email: session?.guest ? '' : result.data.email, guest: session?.guest };
     setSession(savedSession);
     window.localStorage.setItem('print-attest-session', JSON.stringify(savedSession));
   };
@@ -470,10 +481,22 @@ export default function CustomerDashboardPage() {
         <div className="sidebar__bottom">
           <button className="nav-item" type="button" onClick={() => goTo('profile')}><Icon name="user" /><span>My profile</span></button>
           <div className="help-card"><span className="help-card__icon"><Icon name="help" /></span><strong>Need a hand?</strong><span>Questions about an order? We can help.</span><button type="button" onClick={() => goTo('support')}>Contact support <Icon name="arrow" /></button></div>
-          <div className="user-chip"><span className="avatar">{initials}</span><span><strong>{customerName}</strong><small>Customer account</small></span><Icon name="chevron" /></div>
+          <div className="user-chip"><span className="avatar">{initials}</span><span><strong>{customerName}</strong><small>{session?.guest ? 'Guest checkout' : 'Customer account'}</small></span><Icon name="chevron" /></div>
         </div>
       </aside>
 
+      {saveOpen && <SaveAccountSheet
+        defaultName={session?.name ?? ''}
+        onClose={() => setSaveOpen(false)}
+        onSaved={(saved) => {
+          const nextSession: CustomerSession = { name: saved.name || session?.name || '', email: saved.email, phone: session?.phone ?? '', guest: false };
+          setSession(nextSession);
+          window.localStorage.setItem('print-attest-session', JSON.stringify(nextSession));
+          setSaveOpen(false);
+          setAccountNotice(saved.merged ? `Your guest orders are now in your account (${saved.email}).` : `Account saved. Sign in with ${saved.email} on any device.`);
+          refreshLive();
+        }}
+      />}
       <nav className="bottom-nav" aria-label="Primary">
         {([
           { id: 'dashboard', label: 'Home', icon: 'home' },
@@ -494,7 +517,7 @@ export default function CustomerDashboardPage() {
         <button className="sheet-backdrop" type="button" aria-label="Close menu" onClick={() => setMoreOpen(false)} />
         <div className="bottom-sheet" role="dialog" aria-label="More">
           <span className="bottom-sheet__handle" aria-hidden="true" />
-          <div className="bottom-sheet__account"><span className="avatar">{initials}</span><span><strong>{customerName}</strong><small>{session?.email}</small></span></div>
+          <div className="bottom-sheet__account"><span className="avatar">{initials}</span><span><strong>{customerName}</strong><small>{session?.guest ? 'Guest checkout · save your account' : session?.email}</small></span></div>
           {([
             { id: 'documents', label: 'My documents', icon: 'file' },
             { id: 'addresses', label: 'Addresses', icon: 'pin' },
@@ -518,6 +541,8 @@ export default function CustomerDashboardPage() {
         <main className="content">
           {orderError && <p className="flow-error" role="alert">{orderError}</p>}
           {orderNotice && <p className="profile-saved" role="status">{orderNotice}</p>}
+          {session?.guest && ['dashboard', 'orders', 'print', 'attest'].includes(view) && <div className="guest-banner" role="status"><span className="guest-banner__icon"><Icon name="user" /></span><span><strong>You’re checking out as a guest</strong><small>Your orders are saved on this device. Save an account to see them anywhere and keep your history.</small></span><button className="button button--secondary button--small" type="button" onClick={() => setSaveOpen(true)}>Save account</button></div>}
+          {accountNotice && <div className="guest-banner guest-banner--done" role="status"><span><strong>{accountNotice}</strong></span><button className="button button--quiet button--small" type="button" onClick={() => setAccountNotice('')}>Dismiss</button></div>}
           {view === 'dashboard' && <Dashboard goTo={goTo} apiState={apiState} customerOrders={customerOrders} customerName={customerName.split(/\s+/)[0]} actions={orderActions} />}
           {view === 'print' && <PrintRequestFlow
             addresses={addresses}
@@ -545,7 +570,8 @@ export default function CustomerDashboardPage() {
           {view === 'addresses' && <AddressPage addresses={addresses} onChanged={setAddresses} />}
           {view === 'payments' && <PaymentsPage orders={customerOrders.filter((order) => order.type === 'Print & Deliver')} />}
           {view === 'support' && <CustomerSupportPage orders={supportOrders} />}
-          {view === 'profile' && <ProfilePage session={session} onSave={saveProfile} onLogout={() => {
+          {view === 'profile' && <ProfilePage session={session} onSave={saveProfile} onSaveAccount={() => setSaveOpen(true)} onLogout={() => {
+            if (session?.guest && !window.confirm('You are using guest checkout. If you sign out without saving an account, you won’t be able to see these orders again. Sign out anyway?')) return;
             const refreshToken = window.localStorage.getItem('print-attest-refresh-token');
             const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
             const done = () => {
@@ -782,6 +808,57 @@ function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: Sa
   return <SimplePage title="My documents" description="Private PDFs you have uploaded to QuickDoc.">{actionError && <p className="flow-error" role="alert">{actionError}</p>}{documents.length ? <div className="panel">{documents.map((document) => <div className="order-row" key={document.id}><div className="order-row__mark"><Icon name="file" /></div><div className="order-row__details"><strong>{document.name}</strong><span>{document.pageCount ? `${document.pageCount} pages · ` : ''}{Math.ceil(document.sizeBytes / 1024)} KB</span></div><div className="document-actions"><button className="text-button" type="button" disabled={busyDocument === document.id} onClick={() => void preview(document)}>{busyDocument === document.id ? 'Opening…' : 'Preview'}</button><button className="text-button text-button--muted" type="button" disabled={busyDocument === document.id} onClick={() => void remove(document)}>Remove</button></div></div>)}</div> : <div className="empty-panel"><span className="empty-panel__icon"><Icon name="file" /></span><h3>No saved documents yet</h3><p>Upload a PDF in a print request to preview and securely store it here.</p><button className="button button--primary" type="button" onClick={onStartPrint}><Icon name="plus" /> Start with a print request</button></div>}</SimplePage>;
 }
 
+function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: string; onClose: () => void; onSaved: (saved: { email: string; name: string; merged: boolean }) => void }) {
+  const [name, setName] = useState(defaultName);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address.'); return; }
+    if (password.length < 8) { setError('Use at least 8 characters for your password.'); return; }
+    if (password !== confirm) { setError('The passwords do not match.'); return; }
+    setBusy(true);
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+      const accessToken = window.sessionStorage.getItem('print-attest-access-token');
+      const response = await fetch(`${apiUrl}/auth/guest/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken ?? ''}` },
+        body: JSON.stringify({ email: email.trim(), password, ...(name.trim().length >= 2 ? { name: name.trim() } : {}) }),
+      });
+      const result = await response.json().catch(() => null) as { data?: { accessToken: string; refreshToken: string; merged: boolean; user: { email: string } }; message?: string | string[] } | null;
+      if (!response.ok || !result?.data) {
+        throw new Error((Array.isArray(result?.message) ? result?.message.join(', ') : result?.message) ?? 'Your account could not be saved.');
+      }
+      window.sessionStorage.setItem('print-attest-access-token', result.data.accessToken);
+      window.localStorage.setItem('print-attest-refresh-token', result.data.refreshToken);
+      onSaved({ email: result.data.user.email, name: name.trim(), merged: result.data.merged });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Your account could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="tracking-layer" role="dialog" aria-modal="true" aria-label="Save your account">
+    <button className="tracking-backdrop" type="button" aria-label="Close" onClick={onClose} />
+    <form className="save-account-sheet" onSubmit={(event) => void submit(event)}>
+      <span className="bottom-sheet__handle" aria-hidden="true" />
+      <h2>Save your account</h2>
+      <p>Keep your orders and see them on any device. Already have a QuickDoc account? Use its email and password and we’ll move these orders into it.</p>
+      <label className="field-label">Name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label className="field-label">Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gmail.com" /></label>
+      <label className="field-label">Password<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+      <label className="field-label">Confirm password<input type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
+      {error && <p className="flow-error" role="alert">{error}</p>}
+      <div className="form-actions"><button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save account'}</button><button className="button button--quiet" type="button" onClick={onClose}>Not now</button></div>
+    </form>
+  </div>;
+}
+
 function ChangePasswordCard() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -831,8 +908,8 @@ function ChangePasswordCard() {
   </form>;
 }
 
-function ProfilePage({ session, onSave, onLogout }: { session: { name: string; email: string; phone: string } | null; onSave: (session: { name: string; email: string; phone: string }) => Promise<void>; onLogout: () => void }) {
-  const [form, setForm] = useState(session ?? { name: '', email: '', phone: '' });
+function ProfilePage({ session, onSave, onLogout, onSaveAccount }: { session: CustomerSession | null; onSave: (session: CustomerSession) => Promise<void>; onLogout: () => void; onSaveAccount: () => void }) {
+  const [form, setForm] = useState<CustomerSession>(session ?? { name: '', email: '', phone: '' });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -852,5 +929,5 @@ function ProfilePage({ session, onSave, onLogout }: { session: { name: string; e
       setSaving(false);
     }
   };
-  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>Customer account</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label className="field-label">Phone number<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label><label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div><ChangePasswordCard /></div></section>;
+  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>{session?.guest ? 'Guest checkout' : 'Customer account'}</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label className="field-label">Phone number<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>{!session?.guest && <label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>}{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div>{session?.guest ? <div className="profile-security panel"><span className="trust-note__icon"><Icon name="shield" /></span><h3>Save your account</h3><p>Add an email and password to keep your orders, see them on any device and order faster next time.</p><button className="button button--primary" type="button" onClick={onSaveAccount}>Save account</button></div> : <ChangePasswordCard />}</div></section>;
 }

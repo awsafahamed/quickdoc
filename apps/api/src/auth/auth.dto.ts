@@ -1,4 +1,4 @@
-import { IsEmail, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsEmail, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -95,4 +95,31 @@ export class ChangePasswordDto {
   @IsString()
   @Length(8, 128)
   newPassword!: string;
+}
+
+/** Checkout without an account: just enough to deliver and contact the customer. */
+export class GuestDto {
+  @IsString()
+  @Length(2, 120)
+  name!: string;
+
+  @IsString()
+  @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'Enter a valid phone number' })
+  phone!: string;
+}
+
+/** Turns a guest into a full account (new email) or merges it into an existing one. */
+export class ClaimGuestDto {
+  @IsEmail()
+  @Length(3, 254)
+  email!: string;
+
+  @IsString()
+  @Length(8, 128)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  name?: string;
 }
