@@ -68,6 +68,8 @@ export class ShopsService {
       name: shop.name,
       description: 'Verified printing partner.',
       address: shop.address,
+      latitude: Number(shop.latitude),
+      longitude: Number(shop.longitude),
       distanceKm: latitude === undefined || longitude === undefined
         ? null
         : distanceInKm(latitude, longitude, Number(shop.latitude), Number(shop.longitude)),

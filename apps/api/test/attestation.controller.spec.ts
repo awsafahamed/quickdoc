@@ -162,8 +162,22 @@ describe('AttestationController customer bookings', () => {
       id: bookingDto.agentId,
       businessName: 'ClearPath',
       address: 'Colombo',
+      latitude: null,
+      longitude: null,
       estimatedDays: 8,
       serviceFee: 2400,
     }]);
+  });
+
+  it('calculates pickup and return distances from positions when the agent has a location', () => {
+    const { attestationDistances } = jest.requireActual('../src/attestation/attestation.controller');
+    const agent = { latitude: 6.9271, longitude: 79.8612 };
+    // ~2.2 km north of the agent; the typed 1 km is ignored.
+    const result = attestationDistances(agent, { pickupDistanceKm: 1, pickupLatitude: 6.9471, pickupLongitude: 79.8612 });
+    expect(result.pickupKm).toBeCloseTo(2.9, 0);
+    expect(result.returnKm).toBe(result.pickupKm);
+    expect(attestationDistances({ latitude: null, longitude: null }, { pickupDistanceKm: 4, returnDistanceKm: 6 })).toEqual({ pickupKm: 4, returnKm: 6 });
+    expect(() => attestationDistances(agent, {})).toThrow('Share the pickup location');
+    expect(() => attestationDistances(agent, { pickupLatitude: 9.66, pickupLongitude: 80.02 })).toThrow('beyond the 200 km service area');
   });
 });

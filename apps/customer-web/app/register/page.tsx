@@ -15,13 +15,16 @@ export default function CustomerRegisterPage() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Two short steps: about you, then password.
+  const [step, setStep] = useState<1 | 2>(1);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    if (name.trim().length < 2) { setError('Enter your full name.'); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address.'); return; }
-    if (!isInternationalPhone(phone)) { setError('Choose your country and enter your mobile number.'); return; }
+    if (name.trim().length < 2) { setStep(1); setError('Enter your full name.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setStep(1); setError('Enter a valid email address.'); return; }
+    if (!isInternationalPhone(phone)) { setStep(1); setError('Choose your country and enter your mobile number.'); return; }
+    if (step === 1) { setStep(2); return; }
     if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
     if (!consent) { setError('Accept the Terms and Privacy Policy to continue.'); return; }
@@ -56,15 +59,24 @@ export default function CustomerRegisterPage() {
         <p className="section-label">Create customer account</p>
         <h1>Join QuickDoc.</h1>
         <p className="auth-copy">Manage printing, attestation, documents and deliveries from one account.</p>
-        <form onSubmit={submit}>
+        <div className="wizard-progress" aria-label={`Step ${step} of 2`}><span className="done"><i>{step > 1 ? '✓' : 1}</i>About you</span><span className={step === 2 ? 'current' : ''}><i>2</i>Password</span></div>
+        <form onSubmit={submit} noValidate>
+          {step === 1 && <>
           <label className="field-label">Full name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Kasun Perera" /></label>
           <label className="field-label">Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gmail.com" /></label>
           <PhoneInput label="Mobile number" value={phone} onChange={setPhone} />
+          </>}
+          {step === 2 && <>
+          <p className="wizard-summary">{name.trim()} · {email.trim()} · {phone} <button type="button" className="text-button" onClick={() => { setStep(1); setError(''); }}>Edit</button></p>
           <label className="field-label">Password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
           <label className="field-label">Confirm password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat password" /></label>
           <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the Terms and Privacy Policy.</span></label>
+          </>}
           {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="button button--primary auth-submit" type="submit" disabled={loading}>{loading ? 'Creating account…' : 'Create account'} <span>→</span></button>
+          <div className={step === 2 ? 'wizard-actions' : ''}>
+            {step === 2 && <button className="button button--secondary" type="button" disabled={loading} onClick={() => { setStep(1); setError(''); }}>← Back</button>}
+            <button className="button button--primary auth-submit" type="submit" disabled={loading}>{loading ? 'Creating account…' : step === 1 ? 'Next' : 'Create account'} <span>→</span></button>
+          </div>
         </form>
         <button className="auth-back" type="button" onClick={() => router.push('/login')}>Already have an account? Sign in</button>
         <div className="auth-or"><span>or</span></div>

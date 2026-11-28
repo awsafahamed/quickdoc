@@ -1,6 +1,6 @@
 'use client';
 
-import { geocodeAddress } from './geocode';
+import { detectCurrentAddress, geocodeAddress } from './geocode';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type View =
@@ -335,6 +335,49 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
   const [busy, setBusy] = useState(false);
 
   const [locating, setLocating] = useState(false);
+  // Sign-up is split into short steps: account → business → location (setup skips the account step).
+  const steps = mode === 'register' ? ['Account', 'Business', 'Location'] : ['Business', 'Location'];
+  const [stepIndex, setStepIndex] = useState(0);
+  const stepName = mode === 'register' || mode === 'setup' ? steps[Math.min(stepIndex, steps.length - 1)] : '';
+  const lastStep = stepIndex >= steps.length - 1;
+  const changeMode = (next: typeof mode) => { setMode(next); setStepIndex(0); setError(''); setMessage(''); };
+  const stepError = (): string => {
+    if (stepName === 'Account') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid business email address.';
+      if (password.length < 8) return 'Choose a password with at least 8 characters.';
+    }
+    if (stepName === 'Business') {
+      if (name.trim().length < 2) return 'Enter your shop’s name.';
+      if (!/^\+?[0-9 ()-]{7,20}$/.test(phone.trim())) return 'Enter a phone number customers and riders can call.';
+    }
+    return '';
+  };
+  const next = () => {
+    const problem = stepError();
+    if (problem) { setError(problem); return; }
+    setError('');
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+  };
+
+  const detectShopLocation = async () => {
+    setLocationError('');
+    setLocating(true);
+    try {
+      const found = await detectCurrentAddress();
+      setLatitude(found.latitude.toFixed(6));
+      setLongitude(found.longitude.toFixed(6));
+      if (found.addressFound) setAddress(found.formattedAddress);
+      setLocationError(found.addressFound ? '' : 'Location pinned. Type the shop’s street address.');
+    } catch (reason) {
+      setLocationError(reason instanceof Error ? reason.message : 'Your location could not be found. Type the shop address.');
+    } finally { setLocating(false); }
+  };
+  // Pin the shop automatically when the location step opens (owners usually sign up at the shop).
+  useEffect(() => {
+    if (stepName === 'Location' && !latitude && !locating) void detectShopLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepName]);
+
   const findAddress = async () => {
     setLocationError('');
     if (address.trim().length < 5) { setLocationError('Enter the shop address first.'); return; }
@@ -374,16 +417,18 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
       } finally { setBusy(false); }
       return;
     }
+    if ((mode === 'register' || mode === 'setup') && !lastStep) { next(); return; }
     if (mode === 'login' && (!email.trim() || !password)) { setError('Enter your account email and password.'); return; }
     if (mode === 'register' && password.length < 8) { setError('Choose a password with at least 8 characters.'); return; }
     const lat = Number(latitude);
     const lng = Number(longitude);
     if ((mode === 'register' || mode === 'setup') && (
       !name.trim() || !address.trim() || phone.trim().length < 7
+      || !latitude.trim() || !longitude.trim()
       || !Number.isFinite(lat) || lat < -90 || lat > 90
       || !Number.isFinite(lng) || lng < -180 || lng > 180
     )) {
-      setError('Complete the shop details and set a valid location to help nearby customers find you.');
+      setError(!Number.isFinite(lat) || !latitude ? 'Pin your shop’s location: use your current location or find the typed address on the map.' : 'Complete the shop details to continue.');
       return;
     }
     setBusy(true);
@@ -417,6 +462,7 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
         } catch (reason) {
           if (reason instanceof Error && reason.message.includes('No print shop is linked')) {
             setMode('setup');
+            setStepIndex(0);
             setMessage('You are signed in. Complete your shop details to finish setting up this account.');
             return;
           }
@@ -431,18 +477,26 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
   return <main className="auth-page">
     <section className="auth-brand"><a className="brand brand--auth" href="/" aria-label="QuickDoc home"><span className="brand-mark">q</span><span>quickdoc</span></a><div className="auth-brand-copy"><span className="brand-kicker">SHOP OWNER WORKSPACE</span><h1>Your print business,<br />in good order.</h1><p>One calm place to manage jobs, production, customers and payouts.</p></div><div className="auth-brand-foot"><span className="brand-mark brand-mark--small">q</span><span>QuickDoc partner network</span></div></section>
     <section className="auth-panel"><div className="auth-panel-inner">
-      {(mode === 'login' || mode === 'register') && <div className="auth-switch" role="tablist" aria-label="Account action"><button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'selected' : ''} onClick={() => { setMode('login'); setError(''); setMessage(''); }}>Sign in</button><button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'selected' : ''} onClick={() => { setMode('register'); setError(''); setMessage(''); }}>Create shop account</button></div>}
+      {(mode === 'login' || mode === 'register') && <div className="auth-switch" role="tablist" aria-label="Account action"><button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'selected' : ''} onClick={() => changeMode('login')}>Sign in</button><button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'selected' : ''} onClick={() => changeMode('register')}>Create shop account</button></div>}
       <h2>{mode === 'login' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : mode === 'setup' ? 'Finish shop setup' : 'Set up your shop'}</h2><p className="auth-subtitle">{mode === 'login' ? 'Sign in to pick up where you left off.' : mode === 'forgot' ? 'We will email a secure reset link if this account exists.' : mode === 'setup' ? 'Your account is signed in. Add the shop details needed to use the workspace.' : 'Start with your business details. New shops are reviewed before they can accept orders.'}</p>
       <form className="auth-form" onSubmit={(event) => void submit(event)}>
-        {(mode === 'register' || mode === 'setup') && <><label>Business name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your print shop" autoComplete="organization" /></label><label>Business phone<input required minLength={7} maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" /></label><label>Shop address<input required minLength={5} value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Street, building and city" autoComplete="street-address" /></label><div className="location-fields"><button className="button button--secondary" type="button" disabled={locating} onClick={() => void findAddress()}>{locating ? 'Finding…' : 'Find address on map'}</button><button className="button button--secondary" type="button" onClick={useCurrentLocation}>Use current location</button><label>Latitude<input required type="number" step="any" min="-90" max="90" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="6.9271" /></label><label>Longitude<input required type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="79.8612" /></label></div>{locationError && <p className="form-error" role="alert">{locationError}</p>}</>}
-        {(mode === 'login' || mode === 'register' || mode === 'forgot') && <label>Business email<input required type="email" maxLength={254} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(''); }} placeholder="you@business.com" /></label>}
-        {(mode === 'login' || mode === 'register') && <label>Password<input required type="password" minLength={mode === 'register' ? 8 : undefined} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
+        {stepName && <div className="wizard-progress" aria-label={`Step ${stepIndex + 1} of ${steps.length}`}>{steps.map((label, index) => <span key={label} className={index < stepIndex ? 'done' : index === stepIndex ? 'current' : ''}><i>{index < stepIndex ? '✓' : index + 1}</i>{label}</span>)}</div>}
+        {stepName === 'Business' && <><label>Business name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your print shop" autoComplete="organization" autoFocus /></label><label>Business phone<input required minLength={7} maxLength={20} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" /></label></>}
+        {stepName === 'Location' && <><div className="location-card"><strong>{locating ? 'Finding your shop’s location…' : latitude ? '✓ Shop location pinned' : 'Where is your shop?'}</strong><span>{latitude ? 'Customers nearby see your shop, and riders navigate here. Edit the address if needed.' : 'We use your current location if you are at the shop, or the address you type.'}</span><div className="location-actions"><button className="button button--secondary" type="button" disabled={locating} onClick={() => void detectShopLocation()}>{locating ? 'Locating…' : 'Use my current location'}</button><button className="button button--secondary" type="button" disabled={locating || address.trim().length < 5} onClick={() => void findAddress()}>Find typed address on map</button></div></div>
+          <label>Shop address<input required minLength={5} value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Street, building and city" autoComplete="street-address" /></label>
+          <details className="coordinates"><summary>Adjust map coordinates</summary><div className="location-fields"><label>Latitude<input type="number" step="any" min="-90" max="90" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="6.9271" /></label><label>Longitude<input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="79.8612" /></label></div></details>
+          {locationError && <p className="form-note" role="status">{locationError}</p>}</>}
+        {(mode === 'login' || mode === 'forgot' || stepName === 'Account') && <label>Business email<input required type="email" maxLength={254} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(''); }} placeholder="you@business.com" /></label>}
+        {(mode === 'login' || stepName === 'Account') && <label>Password<input required type="password" minLength={mode === 'register' ? 8 : undefined} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {message && <p className="success-message" role="status">{message}</p>}
-        <button className="button button--primary button--wide" disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset link' : mode === 'setup' ? 'Save shop details' : 'Create account'}</button>
+        <div className={stepName && stepIndex > 0 ? 'wizard-actions' : ''}>
+          {stepName && stepIndex > 0 && <button className="button button--secondary" type="button" disabled={busy} onClick={() => { setError(''); setStepIndex((index) => index - 1); }}>← Back</button>}
+          <button className="button button--primary button--wide" disabled={busy || (stepName === 'Location' && locating)} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset link' : !lastStep ? 'Next →' : mode === 'setup' ? 'Save shop details' : 'Create shop account'}</button>
+        </div>
       </form>
-      {mode === 'login' && <button className="auth-link" type="button" onClick={() => { setMode('forgot'); setError(''); setMessage(''); }}>Forgot password?</button>}
-      {mode === 'forgot' && <button className="auth-link" type="button" onClick={() => { setMode('login'); setError(''); setMessage(''); }}>Back to sign in</button>}
+      {mode === 'login' && <button className="auth-link" type="button" onClick={() => changeMode('forgot')}>Forgot password?</button>}
+      {mode === 'forgot' && <button className="auth-link" type="button" onClick={() => changeMode('login')}>Back to sign in</button>}
       {mode === 'register' && <p className="auth-note">Your shop must be approved before it appears in customer search.</p>}
     </div></section>
   </main>;
@@ -1070,6 +1124,15 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Address lookup is unavailable.'); }
     finally { setLocating(false); }
   };
+  const useHere = async () => {
+    setError(''); setSaved(''); setLocating(true);
+    try {
+      const found = await detectCurrentAddress();
+      setForm((current) => ({ ...current, latitude: found.latitude, longitude: found.longitude, address: found.addressFound ? found.formattedAddress : current.address }));
+      setSaved(found.addressFound ? 'Address and location filled in from where you are. Save to apply.' : 'Location updated from where you are. Save to apply.');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Your location could not be found.'); }
+    finally { setLocating(false); }
+  };
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setSaved('');
     try { const result = await api<Envelope<ShopProfile>>('/shop/me', { method: 'PATCH', json: form }); onSave(result.data); setSaved('Shop profile updated.'); }
@@ -1083,7 +1146,7 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Opening hours could not be saved.'); }
   };
   return <section className="content"><PageHeader title="Shop profile" description="Keep your public business details and opening hours accurate." />
-    <div className="profile-layout"><form className="panel profile-form" onSubmit={(event) => void saveProfile(event)}><div className="panel-heading"><div><h2>Business details</h2><p>Shown to customers when they choose a print shop.</p></div><StatusBadge status={shop.status} /></div><label>Shop name<input required minLength={2} maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label>Business address<input required minLength={5} maxLength={500} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label><button className="button button--secondary" type="button" disabled={locating || form.address.trim().length < 5} onClick={() => void locateAddress()}>{locating ? 'Finding…' : 'Update location from address'}</button><label>Phone<input required minLength={7} maxLength={20} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label><div className="form-grid"><label>Latitude<input required type="number" min="-90" max="90" step="0.0000001" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: Number(event.target.value) })} /></label><label>Longitude<input required type="number" min="-180" max="180" step="0.0000001" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: Number(event.target.value) })} /></label></div><div className="form-end"><button className="button button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save business details'}</button>{saved && <span className="success-message" role="status">{saved}</span>}</div>{error && <LoadError message={error} />}</form>
+    <div className="profile-layout"><form className="panel profile-form" onSubmit={(event) => void saveProfile(event)}><div className="panel-heading"><div><h2>Business details</h2><p>Shown to customers when they choose a print shop.</p></div><StatusBadge status={shop.status} /></div><label>Shop name<input required minLength={2} maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label>Business address<input required minLength={5} maxLength={500} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label><div className="location-actions"><button className="button button--secondary" type="button" disabled={locating} onClick={() => void useHere()}>{locating ? 'Locating…' : 'Use my current location'}</button><button className="button button--secondary" type="button" disabled={locating || form.address.trim().length < 5} onClick={() => void locateAddress()}>Update location from address</button></div><label>Phone<input required minLength={7} maxLength={20} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label><div className="form-grid"><label>Latitude<input required type="number" min="-90" max="90" step="0.0000001" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: Number(event.target.value) })} /></label><label>Longitude<input required type="number" min="-180" max="180" step="0.0000001" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: Number(event.target.value) })} /></label></div><div className="form-end"><button className="button button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save business details'}</button>{saved && <span className="success-message" role="status">{saved}</span>}</div>{error && <LoadError message={error} />}</form>
       <section className="panel hours-panel"><div className="panel-heading"><div><h2>Opening hours</h2><p>Set a regular schedule for each day.</p></div></div>{hoursError && <LoadError message={hoursError} retry={reloadHours} />}{hoursLoading ? <LoadingRows count={3} /> : weekdays.map((day, index) => { const hour = hourDrafts[index] ?? hours.find((item) => item.dayOfWeek === index) ?? { dayOfWeek: index, opensAt: '09:00', closesAt: '18:00', isClosed: true }; return <div className="hour-row" key={day}><strong>{day}</strong><label className="toggle-control"><input type="checkbox" checked={!hour.isClosed} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, isClosed: !event.target.checked } }))} /><span /><b>{hour.isClosed ? 'Closed' : 'Open'}</b></label><input type="time" aria-label={`${day} opening time`} disabled={hour.isClosed} value={hour.opensAt} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, opensAt: event.target.value } }))} /><span className="hour-to">to</span><input type="time" aria-label={`${day} closing time`} disabled={hour.isClosed} value={hour.closesAt} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, closesAt: event.target.value } }))} /><button className="text-button" type="button" onClick={() => void saveHour(index)}>Save</button></div>; })}</section></div>
   </section>;
 }

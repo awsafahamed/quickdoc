@@ -123,3 +123,9 @@ textarea, input, select, button { font-family: inherit; }
   .trip-map { height: 46vh; min-height: 260px; }
 }
 @media (prefers-reduced-motion: reduce) { .share-chip--live::before { animation: none; } }
+.wizard-progress { display: flex; gap: 6px; margin: 4px 0 6px; }
+.wizard-progress span { display: flex; flex: 1; align-items: center; gap: 6px; padding-top: 8px; color: #657280; border-top: 3px solid #e3e8ee; font-size: 12px; font-weight: 600; }
+.wizard-progress span i { display: grid; width: 20px; height: 20px; place-items: center; color: #fff; background: #155eef; border-radius: 50%; font-size: 11px; font-style: normal; }
+.wizard-progress span.done, .wizard-progress span.current { color: #17212b; border-top-color: #155eef; }
+.wizard-progress span:not(.done):not(.current) i { color: #657280; background: #eef1f4; }
+.rider-here { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; color: #475467; background: #fff; border: 1px solid #e3e8ee; border-radius: 12px; font-size: 13px; line-height: 1.4; } .rider-here .icon { flex: none; width: 18px; height: 18px; color: #155eef; }

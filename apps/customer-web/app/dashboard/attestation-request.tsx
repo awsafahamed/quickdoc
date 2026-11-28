@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { detectCurrentAddress, geocodeAddress } from '../geocode';
 
 type Service = {
   id: string;
@@ -17,11 +18,15 @@ type Agent = {
   id: string;
   businessName: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   estimatedDays: number;
   serviceFee: number;
 };
 
 type Quote = {
+  pickupDistanceKm?: number;
+  returnDistanceKm?: number;
   serviceFee: number;
   pickupDelivery: number;
   returnDelivery: number;
@@ -80,6 +85,12 @@ export default function AttestationRequestFlow({
   const [pickupContactName, setPickupContactName] = useState('');
   const [pickupContactPhone, setPickupContactPhone] = useState('');
   const [returnAddress, setReturnAddress] = useState('');
+  const [returnSame, setReturnSame] = useState(true);
+  type Pin = { latitude: number; longitude: number; forAddress: string };
+  const [pickupPin, setPickupPin] = useState<Pin | null>(null);
+  const [returnPin, setReturnPin] = useState<Pin | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [locationNote, setLocationNote] = useState('');
   const [pickupDistanceKm, setPickupDistanceKm] = useState('5');
   const [returnDistanceKm, setReturnDistanceKm] = useState('5');
   const [pickupDate, setPickupDate] = useState(() => localDateValue(new Date()));
@@ -140,16 +151,68 @@ export default function AttestationRequestFlow({
     return () => controller.abort();
   }, [serviceId]);
 
+  // Fill the pickup address from this device's location as soon as the form opens.
+  const detectPickup = async () => {
+    setDetecting(true);
+    setLocationNote('');
+    try {
+      const found = await detectCurrentAddress();
+      const line = found.addressFound ? found.formattedAddress : '';
+      if (line) setPickupAddress(line);
+      setPickupPin({ latitude: found.latitude, longitude: found.longitude, forAddress: (line || pickupAddress).trim() });
+      setQuote(null);
+      setLocationNote(found.addressFound ? 'Pickup address filled in from your location. Edit it if the documents are somewhere else.' : 'We found your location but not the street address. Type it below.');
+    } catch (cause) {
+      setLocationNote(cause instanceof Error ? cause.message : 'Your location could not be found. Type the pickup address.');
+    } finally {
+      setDetecting(false);
+    }
+  };
+  useEffect(() => { void detectPickup(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Typed addresses are pinned on the map automatically shortly after typing stops.
+  useEffect(() => {
+    const line = pickupAddress.trim();
+    if (line.length < 8 || pickupPin?.forAddress === line) return;
+    const timer = window.setTimeout(() => {
+      geocodeAddress(line).then((found) => { setPickupPin({ latitude: found.latitude, longitude: found.longitude, forAddress: line }); setQuote(null); })
+        .catch(() => setLocationNote('We couldn’t find the pickup address on the map. Add the street, area and city.'));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [pickupAddress, pickupPin?.forAddress]);
+  useEffect(() => {
+    const line = returnAddress.trim();
+    if (returnSame || line.length < 8 || returnPin?.forAddress === line) return;
+    const timer = window.setTimeout(() => {
+      geocodeAddress(line).then((found) => { setReturnPin({ latitude: found.latitude, longitude: found.longitude, forAddress: line }); setQuote(null); })
+        .catch(() => setLocationNote('We couldn’t find the return address on the map. Add the street, area and city.'));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [returnAddress, returnSame, returnPin?.forAddress]);
+
   const selectedService = services.find((service) => service.id === serviceId);
   const selectedAgent = agents.find((agent) => agent.id === agentId);
   const pickupDistance = Number(pickupDistanceKm);
   const returnDistance = Number(returnDistanceKm);
-  const distancesValid = Number.isFinite(pickupDistance) && pickupDistance >= 0 && pickupDistance <= 200
-    && Number.isFinite(returnDistance) && returnDistance >= 0 && returnDistance <= 200;
+  const finalReturnAddress = returnSame ? pickupAddress : returnAddress;
+  const pickupPoint = pickupPin && pickupPin.forAddress === pickupAddress.trim() ? pickupPin : null;
+  const returnPoint = returnSame ? pickupPoint : returnPin && returnPin.forAddress === returnAddress.trim() ? returnPin : null;
+  // Distances are calculated from map positions when the agent has a location; otherwise the customer estimates them.
+  const agentHasLocation = selectedAgent?.latitude != null && selectedAgent?.longitude != null;
+  const distancesValid = agentHasLocation
+    ? Boolean(pickupPoint && returnPoint)
+    : Number.isFinite(pickupDistance) && pickupDistance >= 0 && pickupDistance <= 200
+      && Number.isFinite(returnDistance) && returnDistance >= 0 && returnDistance <= 200;
+  const locationFields = {
+    ...(pickupPoint ? { pickupLatitude: pickupPoint.latitude, pickupLongitude: pickupPoint.longitude } : {}),
+    ...(returnPoint ? { returnLatitude: returnPoint.latitude, returnLongitude: returnPoint.longitude } : {}),
+    ...(agentHasLocation ? {} : { pickupDistanceKm: pickupDistance, returnDistanceKm: returnDistance }),
+  };
   const today = localDateValue(new Date());
   const detailsValid = Boolean(selectedAgent && pickupAddress.trim().length >= 5
     && (!someoneElseAtPickup || (pickupContactName.trim().length >= 2 && /^\+[1-9][0-9]{6,14}$/.test(pickupContactPhone.replace(/[\s()-]/g, ''))))
-    && returnAddress.trim().length >= 5 && pickupDate >= today && pickupSlot && distancesValid);
+    && finalReturnAddress.trim().length >= 5 && pickupDate >= today && pickupSlot && distancesValid);
   const quoteExpiresAt = quote ? Date.parse(quote.expiresAt) : Number.NaN;
   const quoteIsCurrent = Boolean(quote && Number.isFinite(quoteExpiresAt) && quoteExpiresAt > Date.now());
 
@@ -165,10 +228,8 @@ export default function AttestationRequestFlow({
         body: JSON.stringify({
           serviceId,
           agentId,
-          pickupDistanceKm: pickupDistance,
-          returnDistanceKm: returnDistance,
+          ...locationFields,
           express,
-          ...(someoneElseAtPickup ? { pickupContactName: pickupContactName.trim(), pickupContactPhone: pickupContactPhone.replace(/[\s()-]/g, '') } : {}),
         }),
       });
       if (!response.ok) throw await getApiError(response, 'A booking quote could not be calculated');
@@ -207,11 +268,10 @@ export default function AttestationRequestFlow({
           serviceId,
           agentId,
           pickupAddress: pickupAddress.trim(),
-          returnAddress: returnAddress.trim(),
+          returnAddress: finalReturnAddress.trim(),
           pickupDate,
           pickupSlot,
-          pickupDistanceKm: pickupDistance,
-          returnDistanceKm: returnDistance,
+          ...locationFields,
           express,
           ...(someoneElseAtPickup ? { pickupContactName: pickupContactName.trim(), pickupContactPhone: pickupContactPhone.replace(/[\s()-]/g, '') } : {}),
         }),
@@ -302,19 +362,21 @@ export default function AttestationRequestFlow({
               </fieldset>
 
               <label className="field-label">Pickup address
-                <input autoComplete="street-address" value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} placeholder="Building, street and area" />
+                <input autoComplete="street-address" value={pickupAddress} onChange={(event) => { setPickupAddress(event.target.value); setQuote(null); }} placeholder={detecting ? 'Finding your address…' : 'Building, street and area'} />
+                <small>{detecting ? 'Detecting your location…' : pickupPoint ? '✓ Pinned on the map' : pickupAddress.trim().length >= 8 ? 'Finding it on the map…' : 'Where the rider collects your originals'}</small>
               </label>
-              <label className="field-label">Return address
-                <input autoComplete="street-address" value={returnAddress} onChange={(event) => setReturnAddress(event.target.value)} placeholder="Where should we return your originals?" />
-              </label>
+              <div className="inline-actions"><button className="text-button" type="button" disabled={detecting} onClick={() => void detectPickup()}>{detecting ? 'Locating…' : 'Use my current location'}</button></div>
+              {locationNote && <small className="location-message" role="status">{locationNote}</small>}
+              <label className="consent-row recipient-toggle"><input type="checkbox" checked={returnSame} onChange={(event) => { setReturnSame(event.target.checked); setQuote(null); }} /><span>Return the documents to the same address</span></label>
+              {!returnSame && <label className="field-label">Return address
+                <input autoComplete="street-address" value={returnAddress} onChange={(event) => { setReturnAddress(event.target.value); setQuote(null); }} placeholder="Where should we return your originals?" />
+                <small>{returnPoint ? '✓ Pinned on the map' : returnAddress.trim().length >= 8 ? 'Finding it on the map…' : 'Building, street, area and city'}</small>
+              </label>}
               <label className="consent-row recipient-toggle"><input type="checkbox" checked={someoneElseAtPickup} onChange={(event) => setSomeoneElseAtPickup(event.target.checked)} /><span>Someone else will hand over and receive the documents (for example, family while you are abroad)</span></label>
               {someoneElseAtPickup && <div className="booking-fields">
                 <label className="field-label">Contact name<input value={pickupContactName} onChange={(event) => setPickupContactName(event.target.value)} placeholder="Who meets the rider" /></label>
                 <label className="field-label">Contact phone<input type="tel" value={pickupContactPhone} onChange={(event) => setPickupContactPhone(event.target.value)} placeholder="+94 77 123 4567" /></label>
               </div>}
-              {pickupAddress.trim().length >= 5 && pickupAddress !== returnAddress && (
-                <button className="text-button text-button--muted" type="button" onClick={() => setReturnAddress(pickupAddress)}>Use pickup address for return</button>
-              )}
               <div className="booking-fields">
                 <label className="field-label">Pickup date
                   <input type="date" min={today} value={pickupDate} onChange={(event) => setPickupDate(event.target.value)} />
@@ -328,19 +390,19 @@ export default function AttestationRequestFlow({
                   </select>
                 </label>
               </div>
-              <div className="booking-fields">
+              {selectedAgent && !agentHasLocation && <div className="booking-fields">
                 <label className="field-label">Estimated pickup distance (km)
                   <input type="number" min="0" max="200" step="0.1" value={pickupDistanceKm} onChange={(event) => { setPickupDistanceKm(event.target.value); setQuote(null); }} />
                 </label>
                 <label className="field-label">Estimated return distance (km)
                   <input type="number" min="0" max="200" step="0.1" value={returnDistanceKm} onChange={(event) => { setReturnDistanceKm(event.target.value); setQuote(null); }} />
                 </label>
-              </div>
+              </div>}
               <label className="attest-express">
                 <input type="checkbox" checked={express} onChange={(event) => { setExpress(event.target.checked); setQuote(null); }} />
                 Request express processing
               </label>
-              <p className="attest-distance-note">Distance is an estimate used for the quote and can be confirmed with your agent.</p>
+              <p className="attest-distance-note">{agentHasLocation ? (pickupPoint ? 'Pickup and return distances are calculated from the map automatically.' : 'Pin the pickup address so the distance to the agent can be calculated.') : 'This agent has no map location yet, so enter an estimated distance.'}</p>
               <button className="button button--secondary quote-button" type="button" disabled={!selectedService || !selectedAgent || !distancesValid || quoteLoading} onClick={requestQuote}>
                 {quoteLoading ? 'Calculating quote…' : 'Get booking quote'}
               </button>
@@ -377,8 +439,8 @@ export default function AttestationRequestFlow({
               <div><dt>Service</dt><dd>{selectedService?.name}</dd></div>
               <div><dt>Agent</dt><dd>{selectedAgent?.businessName} · {selectedAgent?.address}</dd></div>
               <div><dt>Pickup</dt><dd>{pickupAddress} · {new Date(`${pickupDate}T00:00:00`).toLocaleDateString()} · {pickupSlot}</dd></div>
-              <div><dt>Return to</dt><dd>{returnAddress}</dd></div>
-              <div><dt>Distance estimate</dt><dd>{pickupDistanceKm} km pickup · {returnDistanceKm} km return</dd></div>
+              <div><dt>Return to</dt><dd>{finalReturnAddress}</dd></div>
+              <div><dt>Distance</dt><dd>{quote?.pickupDistanceKm ?? pickupDistanceKm} km pickup · {quote?.returnDistanceKm ?? returnDistanceKm} km return</dd></div>
               <div><dt>Processing</dt><dd>{express ? 'Express' : 'Standard'}</dd></div>
             </dl>
             {quote && <div className="attest-price-breakdown">

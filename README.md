@@ -109,6 +109,16 @@ Customers can order without registering: **Continue as guest**, on the home, sig
 
 ## Order lifecycle and money flow
 
+**Addresses are filled in automatically.** Every portal has a server-side `/api/geocode` route that turns typed addresses into map positions and positions into street addresses. It uses `GOOGLE_MAPS_API_KEY` when set, and falls back to OpenStreetMap Nominatim otherwise. With the browser's permission, the device's location fills in:
+- the customer's delivery address at checkout (with "A saved address" and "A different address" options; a typed address is pinned on the map as you type);
+- the attestation pickup address (the return address defaults to the same place);
+- the address on the customer's Addresses page;
+- the shop location during shop sign-up and on the shop profile;
+- the agency location during agent setup and on the agent profile.
+Riders see the street address they are near while online. Attestation pickup and return distances are calculated on the server from these positions and the agent's location (`AgentProfile.latitude/longitude`); agents without a location fall back to the customer's estimate.
+
+Sign-up forms are split into short steps with Next and Back: customer (about you → password), shop (account → business → location), rider (account → phone and vehicle) and agent setup (business → location).
+
 Customers can sign up and order from any country: phone numbers are stored in international E.164 form (`+971…`, `+44…`), chosen with a country picker. A print order can be delivered to someone else (recipient name and phone are stored with the delivery address and shown to the shop and rider), and an attestation booking can name a contact who hands over the originals. Delivery still happens within `MAX_DELIVERY_DISTANCE_KM` of the chosen shop, and prices are in LKR.
 
 1. **Order placed.** Pricing is always recomputed on the server. The page count is read from the stored PDF, and the delivery distance is calculated from the shop's coordinates to the customer's delivery coordinates. Orders beyond `MAX_DELIVERY_DISTANCE_KM` (default 50) are refused. A pending cash-on-delivery `Payment` is created, along with an encrypted pickup code and delivery PIN.

@@ -1,7 +1,7 @@
 'use client';
 
 import { PhoneInput } from '../phone-input';
-import { geocodeAddress } from '../geocode';
+import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import CustomerSupportPage from './support-page';
@@ -723,13 +723,15 @@ function AddressPage({ addresses, onChanged }: { addresses: SavedAddressRow[]; o
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const captureLocation = () => {
-    if (!navigator.geolocation) { setError('Location is not available in this browser.'); return; }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setLocation({ latitude: Number(coords.latitude.toFixed(7)), longitude: Number(coords.longitude.toFixed(7)) }); setLocating(false); setError(''); },
-      () => { setLocating(false); setError('Location access was not available. You can still save the address and share your location at checkout.'); },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    detectCurrentAddress()
+      .then((found) => {
+        setLocation({ latitude: found.latitude, longitude: found.longitude });
+        if (found.addressFound) setLine(found.formattedAddress);
+        setError(found.addressFound ? '' : 'Location saved, but the street address could not be found. Type it in.');
+      })
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Location access was not available.'))
+      .finally(() => setLocating(false));
   };
   const addAddress = async () => {
     if (!label.trim() || line.trim().length < 5) { setError('Enter a label and complete address.'); return; }
@@ -760,7 +762,7 @@ function AddressPage({ addresses, onChanged }: { addresses: SavedAddressRow[]; o
     const response = await fetch(`${apiUrl}/customer/addresses/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken ?? ''}` } });
     if (response.ok) onChanged(addresses.filter((address) => address.id !== id));
   };
-  return <section className="simple-page"><p className="section-label">Workspace</p><h1>Addresses</h1><p className="simple-page__description">Manage pickup and delivery locations.</p><div className="address-layout"><div className="panel address-form"><h2>Add a new address</h2><label className="field-label">Label<input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home or office" /></label><label className="field-label">Address<input value={line} onChange={(event) => setLine(event.target.value)} placeholder="Street, building and city" /></label><div className="delivery-location"><strong>Pin this address</strong><span>{location ? `Location saved (${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}). Stand at this address when capturing it.` : 'Optional. If you skip this, we look the address up on the map when you save it.'}</span><button className="button button--secondary button--small" type="button" disabled={locating} onClick={captureLocation}>{locating ? 'Locating…' : location ? 'Capture again' : 'Use my current location'}</button></div>{error && <p className="quote-error">{error}</p>}<button className="button button--primary" type="button" onClick={addAddress}>Save address</button></div><div className="address-list">{addresses.length ? addresses.map((address) => <div className="address-row" key={address.id}><span className="address-icon"><Icon name="pin" /></span><span><strong>{address.label}</strong><small>{address.line}{address.latitude != null ? ' · location pinned' : ''}</small></span><button type="button" aria-label={`Delete ${address.label}`} onClick={() => deleteAddress(address.id)}>×</button></div>) : <div className="empty-panel"><h3>No saved addresses</h3><p>Add an address for faster checkout.</p></div>}</div></div></section>;
+  return <section className="simple-page"><p className="section-label">Workspace</p><h1>Addresses</h1><p className="simple-page__description">Manage pickup and delivery locations.</p><div className="address-layout"><div className="panel address-form"><h2>Add a new address</h2><label className="field-label">Label<input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home or office" /></label><label className="field-label">Address<input value={line} onChange={(event) => setLine(event.target.value)} placeholder="Street, building and city" /></label><div className="delivery-location"><strong>Fill in from my location</strong><span>{location ? '✓ Address and map pin taken from your current location. Edit the address if needed.' : 'Tap to fill in the address where you are now, or type it and we pin it on the map when you save.'}</span><button className="button button--secondary button--small" type="button" disabled={locating} onClick={captureLocation}>{locating ? 'Locating…' : location ? 'Capture again' : 'Use my current location'}</button></div>{error && <p className="quote-error">{error}</p>}<button className="button button--primary" type="button" onClick={addAddress}>Save address</button></div><div className="address-list">{addresses.length ? addresses.map((address) => <div className="address-row" key={address.id}><span className="address-icon"><Icon name="pin" /></span><span><strong>{address.label}</strong><small>{address.line}{address.latitude != null ? ' · location pinned' : ''}</small></span><button type="button" aria-label={`Delete ${address.label}`} onClick={() => deleteAddress(address.id)}>×</button></div>) : <div className="empty-panel"><h3>No saved addresses</h3><p>Add an address for faster checkout.</p></div>}</div></div></section>;
 }
 
 function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: SavedDocument[]; onChanged: (documents: SavedDocument[]) => void; onStartPrint: () => void }) {

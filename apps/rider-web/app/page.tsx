@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from './live-map';
+import { reverseGeocode } from './geocode';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
 type RiderProfile = {
@@ -226,6 +227,16 @@ export default function RiderPortal() {
   }, [profile, reloadKey]);
 
   const [position, setPosition] = useState<Position | null>(null);
+  // Street address at the rider's position, refreshed when they move ~300 m or every 3 minutes.
+  const [hereAddress, setHereAddress] = useState('');
+  const lastLookup = useRef<{ at: number; latitude: number; longitude: number } | null>(null);
+  useEffect(() => {
+    if (!position) return;
+    const previous = lastLookup.current;
+    if (previous && kmBetween(previous, position) < 0.3 && Date.now() - previous.at < 180000) return;
+    lastLookup.current = { at: Date.now(), latitude: position.latitude, longitude: position.longitude };
+    reverseGeocode(position.latitude, position.longitude).then((found) => setHereAddress(found.formattedAddress)).catch(() => undefined);
+  }, [position]);
   const [sharing, setSharing] = useState<'off' | 'live' | 'error'>('off');
   const activeAssignment = assignments.find((item) => ACTIVE_STATUSES.includes(item.Order.status));
   const lastSent = useRef<{ at: number; latitude: number; longitude: number } | null>(null);
@@ -355,7 +366,7 @@ export default function RiderPortal() {
         <header className="topbar"><button className="rider-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button><div className="breadcrumb"><span>Rider workspace</span><b>›</b><strong>{nav.find((item) => item.id === view)?.label ?? 'My profile'}</strong></div><div className="app-title"><img src="/logo/quickdoc-logo.svg" alt="" aria-hidden="true" /><strong>{view === 'dashboard' ? 'QuickDoc Rider' : nav.find((item) => item.id === view)?.label ?? 'Account'}</strong></div><div className="topbar__actions"><div className="rider-notifications"><button className="notification-button" type="button" aria-label={`Notifications${notifications.some((item) => !item.readAt) ? ', unread' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => !item.readAt) && <span />}</button>{notificationsOpen && <div className="rider-notification-panel" role="region" aria-label="Notifications"><strong>Notifications</strong>{notifications.length ? notifications.map((item) => <button key={item.id} type="button" className={item.readAt ? 'read' : ''} onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}><span>{item.title}<time>{new Date(item.createdAt).toLocaleString()}</time></span><small>{item.body}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="availability-button" type="button" aria-pressed={online} disabled={updatingAvailability || (profile.status !== 'APPROVED' && !online)} onClick={toggleAvailability}><i className={online ? 'online' : ''} />{updatingAvailability ? 'Updating…' : online ? 'Online' : profile.status === 'APPROVED' ? 'Offline' : 'Pending approval'}</button><button className="rider-sign-out" type="button" onClick={() => void signOut()}>Sign out</button></div></header>
         {workspaceError && <p className="registration-error rider-workspace-error" role="alert">{workspaceError}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
         {availabilityError && <p className="registration-error" role="alert">{availabilityError}</p>}
-        {view === 'dashboard' && <Dashboard online={online} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
+        {view === 'dashboard' && <Dashboard online={online} hereAddress={hereAddress} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
         {view === 'requests' && <RequestsPage offers={offers} assignments={assignments} loading={workspaceLoading} position={position} onUpdated={() => setReloadKey((key) => key + 1)} onOpenActive={() => setView('active')} />}
         {view === 'active' && <ActiveDeliveryPage assignments={assignments} position={position} sharing={sharing} onUpdated={() => setReloadKey((key) => key + 1)} />}
         {view === 'history' && <HistoryPage assignments={assignments} loading={workspaceLoading} />}
@@ -387,6 +398,8 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [vehicle, setVehicle] = useState('BIKE');
+  // New riders sign up in two steps: account details, then phone and vehicle.
+  const [regStep, setRegStep] = useState<1 | 2>(1);
   const [error, setError] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
   const [pendingSession, setPendingSession] = useState<{ accessToken: string; refreshToken: string } | null>(null);
@@ -435,6 +448,13 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       } finally {
         setSubmitting(false);
       }
+      return;
+    }
+    if (mode === 'register' && regStep === 1) {
+      if (!name.trim()) { setError('Enter your full name.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address.'); return; }
+      if (password.length < 8) { setError('Choose a password with at least 8 characters.'); return; }
+      setRegStep(2);
       return;
     }
     if (!password) {
@@ -526,20 +546,22 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       <section className="rider-registration-copy"><span className="registration-mark"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></span><p>RIDER PORTAL</p><h1>Make every delivery count.</h1><p>Complete verification to receive print and attestation delivery requests.</p></section>
       <section className="rider-registration-panel">
         {mode !== 'complete' && <div className="rider-auth-tabs">
-          <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }}>Create account</button>
+          <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setRegStep(1); setError(''); }}>Create account</button>
           <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }}>Log in</button>
         </div>}
-        <p className="step-label">{mode === 'register' ? 'Rider registration' : mode === 'complete' ? 'Finish rider application' : 'Rider account access'}</p>
-        <h2>{mode === 'register' ? 'Create your rider account' : mode === 'complete' ? 'Complete your application' : 'Welcome back'}</h2>
+        <p className="step-label">{mode === 'register' ? `Rider registration · Step ${regStep} of 2` : mode === 'complete' ? 'Finish rider application' : 'Rider account access'}</p>
+        <h2>{mode === 'register' ? (regStep === 1 ? 'Create your rider account' : 'Your phone and vehicle') : mode === 'complete' ? 'Complete your application' : 'Welcome back'}</h2>
         {mode === 'complete' && <p className="registration-note">Your account is signed in. Add the rider details below to continue.</p>}
         <form onSubmit={(event) => void submit(event)}>
-          {mode === 'register' && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}
-          {mode !== 'complete' && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label>}
-          {mode !== 'complete' && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
+          {mode === 'register' && <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{regStep > 1 ? '✓' : 1}</i>Account</span><span className={regStep === 2 ? 'current' : ''}><i>2</i>Phone & vehicle</span></div>}
+          {mode === 'register' && regStep === 1 && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}
+          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label>}
+          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
-          {(mode === 'register' || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><label>Vehicle tier<select value={vehicle} onChange={(event) => setVehicle(event.target.value)}><option value="BIKE">Flash Bike</option><option value="TUK">Flash Tuk</option><option value="CAR">Flash XL Car</option></select></label></>}
+          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><label>Vehicle tier<select value={vehicle} onChange={(event) => setVehicle(event.target.value)}><option value="BIKE">Flash Bike</option><option value="TUK">Flash Tuk</option><option value="CAR">Flash XL Car</option></select></label></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
-          <button type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'register' ? 'Create rider account' : mode === 'complete' ? 'Save rider application' : 'Sign in'}</button>
+          {mode === 'register' && regStep === 2 && <button className="rider-auth-back" type="button" disabled={submitting} onClick={() => { setRegStep(1); setError(''); }}>← Back to account details</button>}
+          <button type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'register' ? (regStep === 1 ? 'Next →' : 'Create rider account') : mode === 'complete' ? 'Save rider application' : 'Sign in'}</button>
           {mode !== 'complete' && <p className="registration-note">Applications require review before a rider can go online or receive work.</p>}
         </form>
         {mode === 'complete' && <button className="rider-auth-back" type="button" onClick={() => { setPendingSession(null); setMode('login'); setError(''); }}>Back to sign in</button>}
@@ -548,8 +570,9 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
   );
 }
 
-function Dashboard({ online, status, assignments, offers, loading, onToggleOnline, onNavigate }: {
+function Dashboard({ online, hereAddress, status, assignments, offers, loading, onToggleOnline, onNavigate }: {
   online: boolean;
+  hereAddress: string;
   status: string;
   assignments: RiderAssignment[];
   offers: RiderOffer[];
@@ -562,6 +585,7 @@ function Dashboard({ online, status, assignments, offers, loading, onToggleOnlin
   const completed = assignments.filter((item) => ['DELIVERED', 'COMPLETED'].includes(item.Order.status));
   return <section className="rider-content">
     <div className="shop-heading"><div><p>Today</p><h1>Rider workspace</h1></div><button className="availability-card" type="button" aria-pressed={online} disabled={status !== 'APPROVED' && !online} onClick={onToggleOnline}><i className={online ? 'online' : ''} /><span><strong>{online ? 'You are online' : status === 'APPROVED' ? 'You are offline' : statusLabel}</strong><small>{online ? 'Available to receive nearby work' : status === 'APPROVED' ? 'Turn on to receive nearby work' : 'Review is required before receiving work'}</small></span></button></div>
+    {online && hereAddress && <p className="rider-here"><Icon name="pin" /> <span>You are near <strong>{hereAddress}</strong></span></p>}
     <div className="rider-metrics"><article><span>Open offers</span><strong>{loading ? '—' : offers.length}</strong><button type="button" onClick={() => onNavigate('requests')}>Review offers</button></article><article><span>Active deliveries</span><strong>{loading ? '—' : active.length}</strong><button type="button" onClick={() => onNavigate('active')}>View deliveries</button></article><article><span>Completed deliveries</span><strong>{loading ? '—' : completed.length}</strong><button type="button" onClick={() => onNavigate('history')}>View history</button></article></div>
     <div className="rider-dashboard-grid"><article className="rider-status-card"><span>Application status</span><strong>{statusLabel}</strong><p>{status === 'APPROVED' ? 'Your account is approved. Location access is used to match nearby delivery requests.' : 'Your application must be reviewed before you can receive assignments.'}</p></article><article className="rider-empty-card">{active.length ? <><span className="production-icon"><Icon name="route" /></span><div><strong>{active[0].Order.reference}</strong><p>{active[0].Order.status.replaceAll('_', ' ')}</p><button className="rider-inline-action" type="button" onClick={() => onNavigate('active')}>Continue delivery</button></div></> : <><span className="production-icon"><Icon name="orders" /></span><div><strong>{loading ? 'Loading deliveries…' : 'No active delivery'}</strong><p>{offers.length ? 'A nearby request is waiting for your response.' : 'Accepted deliveries will appear here.'}</p></div></>}</article></div>
   </section>;

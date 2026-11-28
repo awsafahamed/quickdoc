@@ -21,6 +21,42 @@ import {
 } from './attestation-booking.dto';
 import { AttestationQuoteDto } from './attestation-quote.dto';
 import { AttestationCatalogService } from './attestation-catalog.service';
+import { deliveryDistanceKm } from '../common/geo';
+
+type DistanceInput = {
+  pickupDistanceKm?: number; returnDistanceKm?: number;
+  pickupLatitude?: number; pickupLongitude?: number; returnLatitude?: number; returnLongitude?: number;
+};
+
+/**
+ * Pickup and return distances. When the customer's positions and the agent's location are known
+ * they are calculated here (the browser's numbers are ignored); otherwise the typed estimate is used.
+ */
+export function attestationDistances(agent: { latitude?: unknown; longitude?: unknown }, input: DistanceInput) {
+  const hasAgent = agent.latitude != null && agent.longitude != null;
+  const hasPickup = input.pickupLatitude !== undefined && input.pickupLongitude !== undefined;
+  let pickupKm: number | undefined;
+  let returnKm: number | undefined;
+  if (hasAgent && hasPickup) {
+    const agentPoint = { latitude: agent.latitude, longitude: agent.longitude };
+    const pickup = { latitude: input.pickupLatitude!, longitude: input.pickupLongitude! };
+    const back = input.returnLatitude !== undefined && input.returnLongitude !== undefined
+      ? { latitude: input.returnLatitude, longitude: input.returnLongitude }
+      : pickup;
+    pickupKm = deliveryDistanceKm(agentPoint, pickup);
+    returnKm = deliveryDistanceKm(agentPoint, back);
+  } else {
+    pickupKm = input.pickupDistanceKm;
+    returnKm = input.returnDistanceKm ?? input.pickupDistanceKm;
+  }
+  if (pickupKm === undefined || returnKm === undefined) {
+    throw new BadRequestException('Share the pickup location so the distance to the agent can be calculated');
+  }
+  if (pickupKm > 200 || returnKm > 200) {
+    throw new BadRequestException(`This address is ${Math.max(pickupKm, returnKm)} km from the agent, beyond the 200 km service area. Choose a closer agent.`);
+  }
+  return { pickupKm, returnKm };
+}
 
 @Controller('attestation')
 export class AttestationController {
@@ -90,6 +126,8 @@ export class AttestationController {
         },
       },
       select: {
+        latitude: true,
+        longitude: true,
         services: {
           where: { ...serviceFilter, enabled: true, reviewStatus: 'APPROVED' },
           select: { price: true },
@@ -101,15 +139,15 @@ export class AttestationController {
       throw new BadRequestException('This agent is not available for the selected service');
     }
 
-    return {
-      data: await this.catalogue.quote(
-        request.serviceId,
-        request.pickupDistanceKm,
-        request.returnDistanceKm,
-        request.express,
-        Number(offer.price),
-      ),
-    };
+    const distances = attestationDistances(agent, request);
+    const quote = await this.catalogue.quote(
+      request.serviceId,
+      distances.pickupKm,
+      distances.returnKm,
+      request.express,
+      Number(offer.price),
+    );
+    return { data: { ...quote, pickupDistanceKm: distances.pickupKm, returnDistanceKm: distances.returnKm } };
   }
 
   @Get('agents')
@@ -147,6 +185,8 @@ export class AttestationController {
         id: agent.id,
         businessName: agent.businessName,
         address: agent.address,
+        latitude: agent.latitude == null ? null : Number(agent.latitude),
+        longitude: agent.longitude == null ? null : Number(agent.longitude),
         estimatedDays: agent.services[0]?.estimatedDays ?? 0,
         serviceFee: Number(agent.services[0]?.price ?? 0),
       })),
@@ -183,6 +223,8 @@ export class AttestationController {
         id: true,
         userId: true,
         businessName: true,
+        latitude: true,
+        longitude: true,
         services: {
           where: { ...serviceFilter, enabled: true, reviewStatus: 'APPROVED' },
           select: { code: true, name: true, price: true, estimatedDays: true },
@@ -201,10 +243,11 @@ export class AttestationController {
       throw new BadRequestException('Pickup date must be today or later');
     }
 
+    const distances = attestationDistances(agent, dto);
     const quote = await this.catalogue.quote(
       offer.code,
-      dto.pickupDistanceKm,
-      dto.returnDistanceKm,
+      distances.pickupKm,
+      distances.returnKm,
       dto.express,
       Number(offer.price),
     );
@@ -225,10 +268,14 @@ export class AttestationController {
           status: 'PICKUP_SCHEDULED',
           pickupAddress: {
             line: dto.pickupAddress,
+            ...(dto.pickupLatitude !== undefined && dto.pickupLongitude !== undefined ? { latitude: dto.pickupLatitude, longitude: dto.pickupLongitude } : {}),
             ...(dto.pickupContactName?.trim() ? { contactName: dto.pickupContactName.trim() } : {}),
             ...(dto.pickupContactPhone ? { contactPhone: dto.pickupContactPhone } : {}),
           },
-          returnAddress: { line: dto.returnAddress },
+          returnAddress: {
+            line: dto.returnAddress,
+            ...(dto.returnLatitude !== undefined && dto.returnLongitude !== undefined ? { latitude: dto.returnLatitude, longitude: dto.returnLongitude } : {}),
+          },
           pickupScheduledAt,
           pickupSlot: dto.pickupSlot,
           quotedTotal: quote.total,
@@ -245,8 +292,8 @@ export class AttestationController {
             currency: quote.currency,
             quoteId: quote.quoteId,
             expiresAt: quote.expiresAt,
-            pickupDistanceKm: dto.pickupDistanceKm,
-            returnDistanceKm: dto.returnDistanceKm,
+            pickupDistanceKm: distances.pickupKm,
+            returnDistanceKm: distances.returnKm,
           },
           estimatedReadyAt,
         },

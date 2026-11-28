@@ -14,7 +14,9 @@ import {
   apiRequest,
   clearSession,
   saveSession,
+  type AgentProfileValues,
 } from './agent-api';
+import { detectCurrentAddress, geocodeAddress } from './geocode';
 
 type AgentView = 'dashboard' | 'jobs' | 'processing' | 'completed' | 'services' | 'earnings' | 'profile';
 type AuthValues = { name?: string; email: string; password: string };
@@ -217,7 +219,7 @@ export default function AgentPortal() {
     }
   }
 
-  async function saveAgentProfile(values: Pick<AgentProfile, 'businessName' | 'address' | 'phone'>) {
+  async function saveAgentProfile(values: AgentProfileValues) {
     setBusy(true);
     setError('');
     try {
@@ -403,27 +405,96 @@ function AuthScreen({ busy, error, onSignIn, onRegister, onClearError }: {
   );
 }
 
+function useAgentLocation(initial?: { address?: string; latitude?: unknown; longitude?: unknown }) {
+  const [address, setAddress] = useState(initial?.address ?? '');
+  const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(
+    initial?.latitude != null && initial?.longitude != null ? { latitude: Number(initial.latitude), longitude: Number(initial.longitude) } : null,
+  );
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState('');
+  const detect = async () => {
+    setLocating(true);
+    setNote('');
+    try {
+      const found = await detectCurrentAddress();
+      setPin({ latitude: found.latitude, longitude: found.longitude });
+      if (found.addressFound) setAddress(found.formattedAddress);
+      setNote(found.addressFound ? 'Filled in from your current location. Edit it if needed.' : 'Location pinned. Type the street address.');
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : 'Your location could not be found. Type the address.');
+    } finally { setLocating(false); }
+  };
+  const findTyped = async () => {
+    setLocating(true);
+    setNote('');
+    try {
+      const found = await geocodeAddress(address);
+      setPin({ latitude: found.latitude, longitude: found.longitude });
+      setNote(`Pinned on the map: ${found.formattedAddress}`);
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : 'That address could not be found on the map.');
+    } finally { setLocating(false); }
+  };
+  return { address, setAddress, pin, locating, note, detect, findTyped };
+}
+
+function LocationFields({ location }: { location: ReturnType<typeof useAgentLocation> }) {
+  return (
+    <>
+      <div className="location-card"><strong>{location.locating ? 'Finding your location…' : location.pin ? '✓ Location pinned' : 'Where do riders collect and return documents?'}</strong><span>Your location is used to calculate pickup and return distances for customers.</span>
+        <div className="location-actions"><button className="secondary-action" type="button" disabled={location.locating} onClick={() => void location.detect()}>{location.locating ? 'Locating…' : 'Use my current location'}</button><button className="secondary-action" type="button" disabled={location.locating || location.address.trim().length < 5} onClick={() => void location.findTyped()}>Find typed address on map</button></div>
+      </div>
+      <label>Business address<textarea value={location.address} onChange={(event) => location.setAddress(event.target.value)} minLength={5} maxLength={500} rows={3} required /></label>
+      {location.note && <p className="form-note" role="status">{location.note}</p>}
+    </>
+  );
+}
+
 function AgentProfileSetup({ busy, error, onSave, onSignOut }: {
   busy: boolean;
   error: string;
-  onSave: (values: Pick<AgentProfile, 'businessName' | 'address' | 'phone'>) => Promise<void>;
+  onSave: (values: AgentProfileValues) => Promise<void>;
   onSignOut: () => void;
 }) {
+  const [step, setStep] = useState<1 | 2>(1);
   const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [stepError, setStepError] = useState('');
+  const location = useAgentLocation();
+  useEffect(() => {
+    if (step === 2 && !location.pin && !location.locating) void location.detect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStepError('');
+    if (step === 1) {
+      if (businessName.trim().length < 2) { setStepError('Enter your business or agency name.'); return; }
+      if (!/^\+?[0-9 ()-]{7,20}$/.test(phone.trim())) { setStepError('Enter a phone number customers and riders can call.'); return; }
+      setStep(2);
+      return;
+    }
+    if (location.address.trim().length < 5) { setStepError('Enter your business address.'); return; }
+    void onSave({ businessName: businessName.trim(), phone: phone.trim(), address: location.address.trim(), ...(location.pin ?? {}) });
+  };
   return (
     <main className="setup-shell">
       <header className="setup-header"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /><button className="sign-out" type="button" onClick={onSignOut}>Sign out</button></header>
       <section className="setup-panel">
-        <span className="auth-overline">Agent application</span><h1>Tell us about your agency</h1>
-        <p>These details are reviewed before your account can accept attestation work.</p>
-        <form onSubmit={(event) => { event.preventDefault(); void onSave({ businessName: businessName.trim(), phone: phone.trim(), address: address.trim() }); }}>
-          <label>Business or agency name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={120} required /></label>
-          <label>Business phone<input type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} minLength={7} maxLength={20} required /></label>
-          <label>Business address<textarea value={address} onChange={(event) => setAddress(event.target.value)} minLength={5} maxLength={500} rows={3} required /></label>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="primary-action" type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit for verification'}</button>
+        <span className="auth-overline">Agent application · Step {step} of 2</span><h1>{step === 1 ? 'Tell us about your agency' : 'Where is your agency?'}</h1>
+        <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{step > 1 ? '✓' : 1}</i>Business</span><span className={step === 2 ? 'current' : ''}><i>2</i>Location</span></div>
+        <p>{step === 1 ? 'These details are reviewed before your account can accept attestation work.' : 'We fill this in from your current location. Change it if you are not at the agency.'}</p>
+        <form onSubmit={submit}>
+          {step === 1 && <>
+            <label>Business or agency name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={120} required autoFocus /></label>
+            <label>Business phone<input type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} minLength={7} maxLength={20} required /></label>
+          </>}
+          {step === 2 && <LocationFields location={location} />}
+          {(stepError || error) && <p className="form-error" role="alert">{stepError || error}</p>}
+          <div className={step === 2 ? 'wizard-actions' : ''}>
+            {step === 2 && <button className="secondary-action" type="button" disabled={busy} onClick={() => { setStepError(''); setStep(1); }}>← Back</button>}
+            <button className="primary-action" type="submit" disabled={busy || location.locating}>{busy ? 'Submitting…' : step === 1 ? 'Next →' : 'Submit for verification'}</button>
+          </div>
         </form>
         <p className="setup-note">Your account stays unavailable for new work until it is approved.</p>
       </section>
@@ -730,22 +801,22 @@ function SettlementRow({ settlement }: { settlement: AgentSettlement }) {
 function ProfilePage({ profile, busy, onSave, onAvailability }: {
   profile: AgentProfile;
   busy: boolean;
-  onSave: (values: Pick<AgentProfile, 'businessName' | 'address' | 'phone'>) => Promise<void>;
+  onSave: (values: AgentProfileValues) => Promise<void>;
   onAvailability: (isOpen: boolean) => Promise<void>;
 }) {
   const [businessName, setBusinessName] = useState(profile.businessName);
   const [phone, setPhone] = useState(profile.phone);
-  const [address, setAddress] = useState(profile.address);
+  const location = useAgentLocation(profile);
   return (
     <section>
       <div className="agent-heading"><div><p className="page-context">Account settings</p><h1>Agent profile</h1><p className="heading-subtitle">Your business identity and account status.</p></div></div>
       <div className="profile-layout">
-        <form className="profile-form" onSubmit={(event) => { event.preventDefault(); void onSave({ businessName: businessName.trim(), phone: phone.trim(), address: address.trim() }); }}>
+        <form className="profile-form" onSubmit={(event) => { event.preventDefault(); void onSave({ businessName: businessName.trim(), phone: phone.trim(), address: location.address.trim(), ...(location.pin ?? {}) }); }}>
           <h2>Business details</h2><p>These details are associated with your agent application.</p>
           <label>Business or agency name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={120} required /></label>
           <label>Business phone<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} minLength={7} maxLength={20} required /></label>
-          <label>Business address<textarea value={address} onChange={(event) => setAddress(event.target.value)} minLength={5} maxLength={500} rows={3} required /></label>
-          <button className="primary-action" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+          <LocationFields location={location} />
+          <button className="primary-action" type="submit" disabled={busy || location.locating}>{busy ? 'Saving…' : 'Save profile'}</button>
         </form>
         <aside className="account-panel">
           <h2>Account status</h2><p>Access to new work depends on platform approval.</p>

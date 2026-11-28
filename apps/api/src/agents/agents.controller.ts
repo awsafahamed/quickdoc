@@ -26,6 +26,7 @@ import {
   Length,
   MaxLength,
   Min,
+  Max,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -47,7 +48,26 @@ class AgentProfileDto {
   @IsString()
   @Length(7, 20)
   phone!: string;
+
+  /** Where documents are collected from and returned to; used to calculate delivery distances. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 }
+
+const locationOf = (dto: AgentProfileDto) => (dto.latitude !== undefined && dto.longitude !== undefined
+  ? { latitude: dto.latitude, longitude: dto.longitude }
+  : {});
 
 class AgentServiceDto {
   @IsString()
@@ -166,11 +186,13 @@ export class AgentsController {
         businessName: dto.businessName,
         address: dto.address,
         phone: dto.phone,
+        ...locationOf(dto),
       },
       update: {
         businessName: dto.businessName,
         address: dto.address,
         phone: dto.phone,
+        ...locationOf(dto),
       },
       include: { user: { select: { name: true, email: true } } },
     });
@@ -190,6 +212,7 @@ export class AgentsController {
           businessName: dto.businessName,
           address: dto.address,
           phone: dto.phone,
+          ...locationOf(dto),
         },
         include: { user: { select: { name: true, email: true } } },
       }),

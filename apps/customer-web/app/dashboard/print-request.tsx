@@ -1,6 +1,7 @@
 'use client';
 
-import { geocodeAddress, type GeocodedAddress as FoundAddress } from '../geocode';
+import { detectCurrentAddress, geocodeAddress, type CurrentAddress, type GeocodedAddress as FoundAddress } from '../geocode';
+import { LiveMap } from '../live-map';
 import { ChangeEvent, DragEvent, useEffect, useState } from 'react';
 
 type ViewStep = 1 | 2 | 3;
@@ -32,6 +33,8 @@ type Shop = {
   id: string;
   name: string;
   address: string;
+  latitude?: number;
+  longitude?: number;
   distanceKm: number | null;
   rating: number;
   reviewCount: number;
@@ -68,7 +71,7 @@ export type PrintOrderSummary = {
 type GeocodedAddress = FoundAddress & { forAddress: string };
 type SavedAddress = { id: string; label: string; line: string; latitude?: number | string | null; longitude?: number | string | null };
 
-function Icon({ name }: { name: 'file' | 'upload' | 'print' | 'arrow' | 'chevron' | 'shield' }) {
+function Icon({ name }: { name: 'file' | 'upload' | 'print' | 'arrow' | 'chevron' | 'shield' | 'pin' | 'home' }) {
   const paths = {
     file: 'M6 2h8l4 4v16H6zM14 2v5h5M9 12h6M9 16h6',
     upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
@@ -76,6 +79,8 @@ function Icon({ name }: { name: 'file' | 'upload' | 'print' | 'arrow' | 'chevron
     arrow: 'M5 12h14M13 6l6 6-6 6',
     chevron: 'm9 6 6 6-6 6',
     shield: 'M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3zM9 12l2 2 4-4',
+    pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    home: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z',
   };
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
@@ -216,7 +221,12 @@ export default function PrintRequestFlow({
   const [shopsLoading, setShopsLoading] = useState(false);
   const [selectedShopId, setSelectedShopId] = useState('');
   const [selectedShopServiceCodes, setSelectedShopServiceCodes] = useState<string[]>([]);
-  const [addressMode, setAddressMode] = useState<'saved' | 'custom'>(addresses.length ? 'saved' : 'custom');
+  // Where the order goes: the address detected from this device, a saved address, or another address.
+  const [addressMode, setAddressMode] = useState<'current' | 'saved' | 'custom'>('current');
+  const [currentAddress, setCurrentAddress] = useState<CurrentAddress | null>(null);
+  const [currentLine, setCurrentLine] = useState('');
+  const [detecting, setDetecting] = useState(false);
+  const [detectError, setDetectError] = useState('');
   const [selectedAddressId, setSelectedAddressId] = useState(addresses[0]?.id ?? '');
   const [customAddress, setCustomAddress] = useState('');
   const [instructions, setInstructions] = useState('');
@@ -227,23 +237,62 @@ export default function PrintRequestFlow({
     : null;
   const [addressLocation, setAddressLocation] = useState<GeocodedAddress | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
+  const geocodedFor = (line: string) => (addressLocation && addressLocation.forAddress === line.trim() ? addressLocation : null);
   // Delivery is priced from the shop to this point, so an order needs real coordinates.
-  const deliveryLocation = savedAddressLocation
-    ?? (addressMode === 'custom' && addressLocation && addressLocation.forAddress === customAddress.trim() ? addressLocation : null)
-    ?? customerLocation;
-  const locateCustomAddress = async () => {
-    setLocationMessage('');
+  const deliveryLocation = addressMode === 'current'
+    ? (currentAddress ? { latitude: currentAddress.latitude, longitude: currentAddress.longitude } : null)
+    : addressMode === 'saved'
+      ? savedAddressLocation ?? geocodedFor(selectedSavedAddress?.line ?? '')
+      : geocodedFor(customAddress);
+  const deliveryLine = addressMode === 'current' ? currentLine.trim() : addressMode === 'saved' ? selectedSavedAddress?.line ?? '' : customAddress.trim();
+
+  const locateAddressText = async (line: string, quiet = false) => {
+    if (line.trim().length < 5) return;
+    if (!quiet) setLocationMessage('');
     setLocatingAddress(true);
     try {
-      const found = await geocodeAddress(customAddress);
-      setAddressLocation({ ...found, forAddress: customAddress.trim() });
-      setLocationMessage(`Found: ${found.formattedAddress}. Check this is right before placing your request.`);
+      const found = await geocodeAddress(line);
+      setAddressLocation({ ...found, forAddress: line.trim() });
+      setLocationMessage(`Pinned on the map: ${found.formattedAddress}. Check the pin before placing your request.`);
     } catch (cause) {
-      setLocationMessage(cause instanceof Error ? cause.message : 'Address lookup is unavailable. Use your current location instead.');
+      setLocationMessage(cause instanceof Error ? cause.message : 'This address could not be found on the map. Add the street, area and city.');
     } finally {
       setLocatingAddress(false);
     }
   };
+  const locateCustomAddress = () => locateAddressText(customAddress);
+
+  /** Finds this device's position and fills in the street address there. */
+  const detectAddress = async () => {
+    setDetecting(true);
+    setDetectError('');
+    try {
+      const found = await detectCurrentAddress();
+      setCurrentAddress(found);
+      setCustomerLocation({ latitude: found.latitude, longitude: found.longitude });
+      setCurrentLine((line) => (found.addressFound ? found.formattedAddress : line));
+      if (!found.addressFound) setDetectError('We found your location but not the street address. Type the address below; the pin stays where you are.');
+    } catch (cause) {
+      setDetectError(cause instanceof Error ? cause.message : 'Your location could not be found.');
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  // Detect the address once, as soon as shops are being compared (so they are sorted by distance too).
+  useEffect(() => {
+    if (step >= 2 && !currentAddress && !detecting && !detectError) void detectAddress();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  // A typed address is pinned automatically shortly after the person stops typing.
+  useEffect(() => {
+    const line = addressMode === 'custom' ? customAddress : addressMode === 'saved' && !savedAddressLocation ? selectedSavedAddress?.line ?? '' : '';
+    if (step !== 3 || line.trim().length < 8 || geocodedFor(line)) return;
+    const timer = window.setTimeout(() => void locateAddressText(line, true), 900);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, addressMode, customAddress, selectedAddressId]);
 
   useEffect(() => {
     if (!file) {
@@ -563,8 +612,7 @@ export default function PrintRequestFlow({
 
   const placeOrder = async () => {
     const shop = shops.find((item) => item.id === selectedShopId);
-    const savedAddress = addresses.find((item) => item.id === selectedAddressId);
-    const deliveryAddress = addressMode === 'saved' ? savedAddress?.line ?? '' : customAddress.trim();
+    const deliveryAddress = deliveryLine;
     if (!shop || !savedDocument || !quote || deliveryAddress.length < 5) {
       setError('Choose an eligible shop and enter a complete delivery address.');
       return;
@@ -574,7 +622,9 @@ export default function PrintRequestFlow({
       return;
     }
     if (!deliveryLocation) {
-      setError('Share your delivery location so the rider can find you and delivery can be priced accurately.');
+      setError(addressMode === 'current'
+        ? 'We need your location to deliver here. Allow location access, or choose “A different address”.'
+        : 'Pin this address on the map so the rider can find it and delivery is priced correctly.');
       return;
     }
     if (Date.parse(quote.expiresAt) <= Date.now()) {
@@ -695,30 +745,35 @@ export default function PrintRequestFlow({
         <div className="request-layout">
           <div className="panel request-form">
             <h2>Delivery details</h2>
-            {addresses.length > 0 && <div className="address-choice"><label className="field-label">Delivery address<select value={addressMode === 'custom' ? 'custom' : selectedAddressId} onChange={(event) => {
-              if (event.target.value === 'custom') setAddressMode('custom');
-              else { setAddressMode('saved'); setSelectedAddressId(event.target.value); }
-            }}><option value="custom">Enter a different address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.line}</option>)}</select></label></div>}
-            {(!addresses.length || addressMode === 'custom') && <label className="field-label">Delivery address<textarea rows={3} value={customAddress} onChange={(event) => setCustomAddress(event.target.value)} placeholder="Building, street and area" /></label>}
-            <label className="consent-row recipient-toggle"><input type="checkbox" checked={forSomeoneElse} disabled={busy} onChange={(event) => setForSomeoneElse(event.target.checked)} /><span>Deliver to someone else (family, a colleague or an office)</span></label>
-            {forSomeoneElse && <p className="office-note">Enter the recipient’s address above, then use “Find this address on the map” instead of your current location.</p>}
+            <div className="deliver-choice" role="radiogroup" aria-label="Deliver to">
+              <button type="button" role="radio" aria-checked={addressMode === 'current'} className={addressMode === 'current' ? 'selected' : ''} onClick={() => setAddressMode('current')}><Icon name="pin" /><span><strong>My current location</strong><small>{detecting ? 'Finding your address…' : currentAddress ? 'Detected automatically' : 'Use where I am now'}</small></span></button>
+              {addresses.length > 0 && <button type="button" role="radio" aria-checked={addressMode === 'saved'} className={addressMode === 'saved' ? 'selected' : ''} onClick={() => { setAddressMode('saved'); if (!selectedAddressId) setSelectedAddressId(addresses[0].id); }}><Icon name="home" /><span><strong>A saved address</strong><small>{addresses.length} saved</small></span></button>}
+              <button type="button" role="radio" aria-checked={addressMode === 'custom'} className={addressMode === 'custom' ? 'selected' : ''} onClick={() => setAddressMode('custom')}><Icon name="arrow" /><span><strong>A different address</strong><small>Home, office or someone else</small></span></button>
+            </div>
+            {addressMode === 'current' && <>
+              {detectError && <p className="office-note" role="status">{detectError}</p>}
+              <label className="field-label">Delivery address<textarea rows={3} value={currentLine} onChange={(event) => setCurrentLine(event.target.value)} placeholder={detecting ? 'Finding your address…' : 'Building, street and area'} /><small>Filled in from your location. Add a flat or house number if needed.</small></label>
+              <button className="text-button" type="button" disabled={detecting || busy} onClick={() => void detectAddress()}>{detecting ? 'Locating…' : currentAddress ? 'Detect my location again' : 'Use my current location'}</button>
+            </>}
+            {addressMode === 'saved' && <label className="field-label">Saved address<select value={selectedAddressId} onChange={(event) => setSelectedAddressId(event.target.value)}>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.line}</option>)}</select></label>}
+            {addressMode === 'custom' && <>
+              <label className="field-label">Delivery address<textarea rows={3} value={customAddress} onChange={(event) => setCustomAddress(event.target.value)} placeholder="Building, street, area and city" /><small>{locatingAddress ? 'Finding it on the map…' : 'We pin it on the map automatically as you type.'}</small></label>
+              {customAddress.trim().length >= 5 && !geocodedFor(customAddress) && !locatingAddress && <button className="text-button" type="button" disabled={busy} onClick={() => void locateCustomAddress()}>Find this address on the map</button>}
+            </>}
+            {locationMessage && addressMode !== 'current' && <small className="location-message" role="status">{locationMessage}</small>}
+            {deliveryLocation && <div className="delivery-map"><LiveMap
+              ariaLabel="Delivery location"
+              fitKey={`${deliveryLocation.latitude},${deliveryLocation.longitude},${selectedShop?.id ?? ''}`}
+              markers={[
+                { id: 'drop', kind: 'destination', label: 'Delivery address', latitude: deliveryLocation.latitude, longitude: deliveryLocation.longitude },
+                ...(selectedShop?.latitude != null && selectedShop.longitude != null ? [{ id: 'shop', kind: 'shop' as const, label: selectedShop.name, latitude: Number(selectedShop.latitude), longitude: Number(selectedShop.longitude) }] : []),
+              ]}
+            /></div>}
+            <label className="consent-row recipient-toggle"><input type="checkbox" checked={forSomeoneElse} disabled={busy} onChange={(event) => { setForSomeoneElse(event.target.checked); if (event.target.checked && addressMode === 'current') setAddressMode('custom'); }} /><span>Someone else receives it (family, a colleague or an office)</span></label>
             {forSomeoneElse && <div className="booking-fields">
               <label className="field-label">Recipient name<input autoComplete="off" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Who receives it" /></label>
               <label className="field-label">Recipient phone<input type="tel" autoComplete="off" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="+94 77 123 4567" /><small>The rider calls this number and gives them the order.</small></label>
             </div>}
-            <div className="delivery-location">
-              <strong>Delivery location</strong>
-              {savedAddressLocation
-                ? <span>Using the location saved with this address.</span>
-                : deliveryLocation && deliveryLocation !== customerLocation
-                  ? <span>Using the map location found for this address.</span>
-                  : customerLocation
-                  ? <span>Using your current location ({customerLocation.latitude.toFixed(4)}, {customerLocation.longitude.toFixed(4)}).</span>
-                  : <span>Required so the rider can find you and delivery is priced by real distance.</span>}
-              {!savedAddressLocation && addressMode === 'custom' && <button className="button button--secondary button--small" type="button" disabled={busy || locatingAddress || customAddress.trim().length < 5} onClick={() => void locateCustomAddress()}>{locatingAddress ? 'Finding…' : 'Find this address on the map'}</button>}
-              {!savedAddressLocation && <button className="button button--secondary button--small" type="button" disabled={busy} onClick={requestCustomerLocation}>{customerLocation ? 'Update my location' : 'Use my current location'}</button>}
-              {locationMessage && <small role="status">{locationMessage}</small>}
-            </div>
             {quote && <p className="checkout-note">Delivery distance: {quote.deliveryDistanceKm ?? config.distance} km from the shop.</p>}
             <div className="payment-method" role="radiogroup" aria-label="Payment method">
               <strong>Payment</strong>
@@ -729,7 +784,7 @@ export default function PrintRequestFlow({
             </div>
             <label className="field-label">Delivery instructions <span className="field-label__optional">Optional</span><textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="Gate code, landmarks or other helpful details" /></label>
             {error && <p className="flow-error" role="alert">{error}</p>}
-            <div className="form-actions"><button className="button button--primary" type="button" disabled={busy || !selectedShop || !deliveryLocation} onClick={placeOrder}>{busy ? 'Placing request…' : quote ? `Place request · ${quote.currency} ${quote.total.toFixed(2)}` : 'Place print request'} <Icon name="arrow" /></button><button className="button button--quiet" type="button" onClick={onBack}>Return to dashboard</button></div>
+            <div className="form-actions"><button className="button button--primary" type="button" disabled={busy || !selectedShop || !deliveryLocation || deliveryLine.length < 5} onClick={placeOrder}>{busy ? 'Placing request…' : quote ? `Place request · ${quote.currency} ${quote.total.toFixed(2)}` : 'Place print request'} <Icon name="arrow" /></button><button className="button button--quiet" type="button" onClick={onBack}>Return to dashboard</button></div>
             <p className="checkout-note">You can cancel until the shop starts printing. After you place the request, your delivery PIN appears in My orders; give it to the rider only when you receive your documents.</p>
           </div>
           <aside className="shop-summary panel">

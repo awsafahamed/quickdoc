@@ -41,17 +41,49 @@ export class AttestationBookingDto {
   @IsIn(['09:00-12:00', '12:00-15:00', '15:00-18:00'])
   pickupSlot!: string;
 
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(200)
-  pickupDistanceKm!: number;
+  pickupDistanceKm?: number;
 
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(200)
-  returnDistanceKm!: number;
+  returnDistanceKm?: number;
+
+  /** Pickup position; with the agent's location, the server calculates the distance itself. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  pickupLatitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  pickupLongitude?: number;
+
+  /** Return position; defaults to the pickup position. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  returnLatitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  returnLongitude?: number;
 
   @IsBoolean()
   express!: boolean;

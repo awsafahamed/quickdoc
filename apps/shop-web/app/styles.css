@@ -602,3 +602,19 @@ a { color: inherit; }
   .pickup-code strong { font-size: 18px; }
 }
 .dispatch-action { display: block; margin: 6px 0 0 auto; }
+.wizard-progress { display: flex; gap: 6px; margin-bottom: 4px; }
+.wizard-progress span { display: flex; flex: 1; align-items: center; gap: 6px; padding-top: 8px; color: var(--muted); border-top: 3px solid var(--line); font-size: 12px; font-weight: 600; }
+.wizard-progress span i { display: grid; width: 20px; height: 20px; place-items: center; color: var(--muted); background: var(--surface-hover); border-radius: 50%; font-size: 11px; font-style: normal; }
+.wizard-progress span.current { color: var(--ink); border-top-color: var(--blue); }
+.wizard-progress span.current i { color: #fff; background: var(--blue); }
+.wizard-progress span.done { color: var(--ink); border-top-color: var(--blue); }
+.wizard-progress span.done i { color: #fff; background: var(--green, #12805c); }
+.wizard-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.location-card { display: grid; gap: 6px; padding: 14px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; }
+.location-card strong { font-size: 14px; }
+.location-card span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.location-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.coordinates summary { color: var(--muted); font-size: 12px; cursor: pointer; }
+.coordinates .location-fields { margin-top: 10px; }
+.form-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.form-error { font-size: 12px; }
