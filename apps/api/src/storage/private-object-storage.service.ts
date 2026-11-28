@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -116,6 +117,17 @@ export class PrivateObjectStorageService {
     const secretAccessKey = this.setting(STORAGE_SETTING_NAMES.secretAccessKey);
     if (!accessKeyId || !secretAccessKey) {
       throw new ServiceUnavailableException('Private document storage is not configured');
+    }
+    // Catch copy-paste mistakes with a clear message instead of a low-level network error.
+    // Values are never echoed back, only described.
+    if (!/^[a-z]{2}(-gov|-iso[a-z]*)?-[a-z]+-\d{1,2}$/.test(region) && !this.setting(STORAGE_SETTING_NAMES.endpoint)) {
+      throw new ServiceUnavailableException(`AWS_REGION must be a region code such as ap-southeast-2 (only lower-case letters, digits and dashes). The current value has ${region.length} characters and is not a valid code.`);
+    }
+    if (!/^[A-Za-z0-9]{16,128}$/.test(accessKeyId)) {
+      throw new ServiceUnavailableException('AWS_ACCESS_KEY_ID looks malformed. It should be only letters and digits (for example AKIA followed by 16 characters), with no spaces or quotes.');
+    }
+    if (/\s|^["']|["']$/.test(secretAccessKey)) {
+      throw new ServiceUnavailableException('AWS_SECRET_ACCESS_KEY contains spaces or quote marks. Paste the secret key exactly, without quotes.');
     }
     const endpoint = this.setting(STORAGE_SETTING_NAMES.endpoint);
     const forcePathStyle = this.config.get<string>('S3_FORCE_PATH_STYLE');
@@ -269,12 +281,31 @@ export class PrivateObjectStorageService {
     try {
       return await (await this.clientForBucket()).send(command as never) as T;
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       const s3 = this.s3Code(error);
-      if (!s3) throw error;
+      if (!s3) throw this.unreachableStorage(action, error);
       if (options.allowNotFound && (s3.status === 404 || s3.code === 'NotFound' || s3.code === 'NoSuchKey')) return null;
       this.logger.error(`S3 ${action} failed: ${s3.code} (HTTP ${s3.status ?? '?'}) ${error instanceof Error ? error.message : ''}`);
       throw this.storageException(s3.code);
     }
+  }
+
+  /** Errors raised before S3 answered (bad settings, DNS, network): log and explain them. */
+  private unreachableStorage(action: string, error: unknown) {
+    const name = error instanceof Error ? error.name : 'Error';
+    const code = (error as { code?: string } | null)?.code;
+    const detail = error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 160) : 'unknown error';
+    this.logger.error(`S3 ${action} failed before S3 responded: ${name}${code ? ` ${code}` : ''}: ${detail}`);
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+      return new ServiceUnavailableException('Document storage address could not be found. Check that AWS_REGION is a valid region code such as ap-southeast-2.');
+    }
+    if (/credential/i.test(name) || /credential/i.test(detail)) {
+      return new ServiceUnavailableException('Document storage credentials could not be loaded. Check AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.');
+    }
+    if (/header content|invalid character/i.test(detail)) {
+      return new ServiceUnavailableException('A storage setting contains an invalid character (often a stray space or line break in AWS_ACCESS_KEY_ID). Re-enter the access keys.');
+    }
+    return new ServiceUnavailableException(`Document storage could not be reached (${name}${code ? ` ${code}` : ''}: ${detail}).`);
   }
 
   private storageException(code: string) {
@@ -357,8 +388,9 @@ export class PrivateObjectStorageService {
           IfNoneMatch: '*',
         }));
       } catch (error) {
+        if (error instanceof HttpException) throw error;
         const s3 = this.s3Code(error);
-        if (!s3) throw error;
+        if (!s3) throw this.unreachableStorage('upload', error);
         if (s3.status === 412 || s3.code === 'PreconditionFailed') {
           throw new ConflictException('This upload link has already been used');
         }
