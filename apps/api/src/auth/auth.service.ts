@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 import * as bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Prisma } from '@prisma/client';
 import { ChangePasswordDto, LoginDto, RegisterDto, ResetPasswordDto, ResetRequestDto, OtpRequestDto, OtpVerifyDto, ShopOwnerRegisterDto } from './auth.dto';
 
 export type RegistrationRole = 'CUSTOMER' | 'SHOP_OWNER' | 'RIDER' | 'AGENT';
@@ -21,10 +22,43 @@ function sha256(value: string): string {
 export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
+  /**
+   * One QuickDoc account can be a customer, rider, shop owner and agent at once. Registering
+   * in another portal with an existing email adds that role, but only when the person proves
+   * they own the account with its current password; otherwise nothing is changed.
+   */
+  private async joinExistingAccount(
+    email: string,
+    password: string,
+    role: RegistrationRole,
+    extra?: (transaction: Prisma.TransactionClient, userId: string) => Promise<void>,
+  ) {
+    const existing = await this.prisma.user.findUnique({ where: { email }, include: { UserRole: true } });
+    if (!existing) return null;
+    const valid = await bcrypt.compare(password, existing.passwordHash);
+    if (existing.suspended) throw new UnauthorizedException('This account is suspended. Contact QuickDoc support.');
+    if (!valid) {
+      throw new ConflictException('This email already has a QuickDoc account. To use it here too, enter your existing QuickDoc password (or reset it from the sign-in page).');
+    }
+    const hasRole = existing.UserRole.some((item) => item.role === role);
+    await this.prisma.$transaction(async (transaction) => {
+      if (!hasRole) await transaction.userRole.create({ data: { userId: existing.id, role } });
+      if (extra) await extra(transaction, existing.id);
+    });
+    const roles = hasRole ? existing.UserRole.map((item) => item.role) : [...existing.UserRole.map((item) => item.role), role];
+    return this.issueSession(existing.id, existing.email, roles);
+  }
+
   async register(dto: RegisterDto, role: RegistrationRole = 'CUSTOMER') {
     const email = dto.email.trim().toLowerCase();
-    const existing = await this.prisma.user.findUnique({ where: { email } });
-    if (existing) throw new ConflictException('An account already uses this email');
+    const joined = await this.joinExistingAccount(email, dto.password, role, async (transaction, userId) => {
+      if (role === 'CUSTOMER' && dto.phone) {
+        await transaction.customerProfile.upsert({ where: { userId }, create: { userId, phone: dto.phone }, update: {} });
+      } else if (role === 'CUSTOMER') {
+        await transaction.customerProfile.upsert({ where: { userId }, create: { userId }, update: {} });
+      }
+    });
+    if (joined) return joined;
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.user.create({
       data: {
@@ -45,8 +79,16 @@ export class AuthService {
 
   async registerShopOwner(dto: ShopOwnerRegisterDto) {
     const email = dto.email.trim().toLowerCase();
-    const existing = await this.prisma.user.findUnique({ where: { email } });
-    if (existing) throw new ConflictException('An account already uses this email');
+    const joined = await this.joinExistingAccount(email, dto.password, 'SHOP_OWNER', async (transaction, userId) => {
+      // An existing account gets its shop created now, unless it already owns one.
+      const owned = await transaction.shop.findFirst({ where: { ownerId: userId }, select: { id: true } });
+      if (owned) return;
+      await transaction.shop.create({
+        data: { ownerId: userId, name: dto.name, address: dto.address, phone: dto.phone, latitude: dto.latitude, longitude: dto.longitude },
+      });
+      await transaction.customerProfile.upsert({ where: { userId }, create: { userId, phone: dto.phone }, update: {} });
+    });
+    if (joined) return joined;
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.$transaction(async (transaction) => {
       const createdUser = await transaction.user.create({
@@ -321,6 +363,14 @@ export class AuthService {
     }
     if (!user) throw new UnauthorizedException('Google account could not be resolved');
     if (user.suspended) throw new UnauthorizedException('This account is suspended');
+    // Google sign-in happens in the customer portal: give existing partner accounts customer access too.
+    if (!user.UserRole.some((item) => item.role === 'CUSTOMER')) {
+      const userId = user.id;
+      await this.prisma.$transaction([
+        this.prisma.userRole.create({ data: { userId, role: 'CUSTOMER' } }),
+        this.prisma.customerProfile.upsert({ where: { userId }, create: { userId }, update: {} }),
+      ]);
+    }
 
     const loginCode = randomBytes(32).toString('hex');
     await this.prisma.actionToken.create({
