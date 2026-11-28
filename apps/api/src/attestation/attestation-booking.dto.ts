@@ -4,6 +4,8 @@ import {
   IsDateString,
   IsIn,
   IsNumber,
+  IsOptional,
+  Matches,
   IsString,
   IsUUID,
   Length,
@@ -53,4 +55,14 @@ export class AttestationBookingDto {
 
   @IsBoolean()
   express!: boolean;
+
+  /** Optional: the person who hands over the originals (for customers booking from abroad). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  pickupContactName?: string;
+
+  @IsOptional()
+  @Matches(/^\+[1-9][0-9]{6,14}$/, { message: 'Enter the pickup contact phone number with its country code, for example +94771234567' })
+  pickupContactPhone?: string;
 }

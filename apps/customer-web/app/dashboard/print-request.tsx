@@ -84,18 +84,40 @@ function apiBase(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
 }
 
-/** Sends a PDF to its private upload link and turns failures into messages people can act on. */
-async function uploadPdf(uploadUrl: string, file: File): Promise<void> {
+/** File types QuickDoc can print. Images become a one-page PDF each; Office files are printed as they are. */
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'tif', 'tiff', 'avif'];
+const OFFICE_EXTENSIONS = ['docx', 'pptx', 'odt', 'odp'];
+const ACCEPTED_EXTENSIONS = ['pdf', ...IMAGE_EXTENSIONS, ...OFFICE_EXTENSIONS];
+const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(',') + ',application/pdf,image/*';
+type FileKind = 'pdf' | 'image' | 'office';
+
+function fileKind(name: string): FileKind | null {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? '';
+  if (ext === 'pdf') return 'pdf';
+  if (IMAGE_EXTENSIONS.includes(ext)) return 'image';
+  if (OFFICE_EXTENSIONS.includes(ext)) return 'office';
+  return null;
+}
+
+function fileKindLabel(name: string): string {
+  const kind = fileKind(name);
+  if (kind === 'image') return 'Image · printed as one A4 page';
+  if (kind === 'office') return /\.(pptx|odp)$/i.test(name) ? 'Presentation · one slide per page' : 'Word document';
+  return 'PDF';
+}
+
+/** Sends a document to its private upload link and turns failures into messages people can act on. */
+async function uploadFileTo(uploadUrl: string, file: File): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
+    response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
   } catch {
-    throw new Error('We couldn’t reach QuickDoc to upload your PDF. Check your internet connection and try again.');
+    throw new Error('We couldn’t reach QuickDoc to upload your document. Check your internet connection and try again.');
   }
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { message?: string | string[] } | null;
     const message = Array.isArray(result?.message) ? result?.message.join(' ') : result?.message;
-    throw new Error(message || `The PDF could not be uploaded (error ${response.status}). Try again.`);
+    throw new Error(message || `The document could not be uploaded (error ${response.status}). Try again.`);
   }
 }
 
@@ -120,7 +142,7 @@ function Stepper({ step }: { step: ViewStep }) {
       <span className={step >= 1 ? 'stepper__active' : ''}>1</span><span className="stepper__line" />
       <span className={step >= 2 ? 'stepper__active' : ''}>2</span><span className="stepper__line" />
       <span className={step >= 3 ? 'stepper__active' : ''}>3</span>
-      <div className="stepper__labels">{['PDF & options', 'Choose a shop', 'Delivery & payment'].map((label, index) => index + 1 === step ? <strong key={label} aria-current="step">{label}</strong> : <span key={label}>{label}</span>)}</div>
+      <div className="stepper__labels">{['Document & options', 'Choose a shop', 'Delivery & payment'].map((label, index) => index + 1 === step ? <strong key={label} aria-current="step">{label}</strong> : <span key={label}>{label}</span>)}</div>
     </div>
   );
 }
@@ -140,9 +162,9 @@ function UploadBox({ onSelect }: { onSelect: (file: File) => void }) {
   return (
     <label className="upload-box" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
       <span className="upload-box__icon"><Icon name="upload" /></span>
-      <strong>Drop your PDF here or browse</strong>
-      <span>PDF · Max 25 MB</span>
-      <input type="file" accept=".pdf,application/pdf" aria-label="Choose a PDF document" onChange={handleChange} />
+      <strong>Drop your document here or browse</strong>
+      <span>PDF, Word, PowerPoint, JPG, PNG · Max 25 MB</span>
+      <input type="file" accept={ACCEPT_ATTRIBUTE} aria-label="Choose a document to print" onChange={handleChange} />
     </label>
   );
 }
@@ -161,6 +183,9 @@ export default function PrintRequestFlow({
   const [step, setStep] = useState<ViewStep>(1);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [forSomeoneElse, setForSomeoneElse] = useState(false);
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
   const [savedDocument, setSavedDocument] = useState<SavedDocument | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -347,31 +372,34 @@ export default function PrintRequestFlow({
 
   const selectFile = async (selectedFile: File) => {
     setError('');
-    if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
-      setError('Choose a PDF file. Other formats are not supported.');
+    const kind = fileKind(selectedFile.name);
+    if (!kind) {
+      setError('This file type can’t be printed yet. Upload a PDF, Word (.docx), PowerPoint (.pptx), OpenDocument or image file (JPG, PNG). For other files, save or export them as PDF first.');
       return;
     }
     if (selectedFile.size < 1 || selectedFile.size > 25 * 1024 * 1024) {
-      setError('The PDF must be smaller than 25 MB.');
+      setError('The file must be smaller than 25 MB.');
       return;
     }
-    const signature = new TextDecoder().decode(await selectedFile.slice(0, 5).arrayBuffer());
-    if (signature !== '%PDF-') {
-      setError('This file does not have a valid PDF signature. Choose a different file.');
-      return;
+    if (kind === 'pdf') {
+      const signature = new TextDecoder().decode(await selectedFile.slice(0, 5).arrayBuffer());
+      if (signature !== '%PDF-') {
+        setError('This file is not a valid PDF. Choose a different file.');
+        return;
+      }
     }
     setFile(selectedFile);
     setSavedDocument(null);
     setQuote(null);
-    // Upload straight away so pricing uses the page count QuickDoc reads from the PDF itself.
+    // Upload straight away so pricing uses the page count QuickDoc reads from the document itself.
     setBusy(true);
     try {
       await uploadDocument(selectedFile);
     } catch (cause) {
       setFile(null);
       setError(cause instanceof TypeError
-        ? 'We couldn’t reach QuickDoc to upload your PDF. Check your internet connection and try again in a moment.'
-        : cause instanceof Error ? cause.message : 'The PDF could not be uploaded. Try again.');
+        ? 'We couldn’t reach QuickDoc to upload your document. Check your internet connection and try again in a moment.'
+        : cause instanceof Error ? cause.message : 'The document could not be uploaded. Try again.');
     } finally {
       setBusy(false);
     }
@@ -480,7 +508,7 @@ export default function PrintRequestFlow({
   const uploadDocument = async (selected: File | null = file): Promise<SavedDocument> => {
     if (!selected) {
       if (savedDocument) return savedDocument;
-      throw new Error('Choose a PDF before continuing.');
+      throw new Error('Choose a document before continuing.');
     }
     if (savedDocument && savedDocument.name === selected.name && savedDocument.sizeBytes === selected.size) {
       return savedDocument;
@@ -492,18 +520,18 @@ export default function PrintRequestFlow({
     const uploadRequest = await fetch(`${api}/customer/documents/upload-url`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ name: file.name, mimeType: 'application/pdf', sizeBytes: file.size }),
+      body: JSON.stringify({ name: file.name, mimeType: file.type || 'application/octet-stream', sizeBytes: file.size }),
     });
     if (!uploadRequest.ok) throw await getApiError(uploadRequest, 'Secure upload could not be started');
     const upload = await uploadRequest.json() as { data: { objectKey: string; uploadUrl: string } };
-    await uploadPdf(upload.data.uploadUrl, file);
+    await uploadFileTo(upload.data.uploadUrl, file);
 
     const saveResponse = await fetch(`${api}/customer/documents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         name: file.name,
-        mimeType: 'application/pdf',
+        mimeType: file.type || 'application/octet-stream',
         sizeBytes: file.size,
         objectKey: upload.data.objectKey,
       }),
@@ -518,7 +546,7 @@ export default function PrintRequestFlow({
 
   const continueToShops = async () => {
     if (!quote || !hasPrintDocument || !configIsValid || Date.parse(quote.expiresAt) <= Date.now()) {
-      setError('Choose a PDF, check the page and copy counts, and request a current quote.');
+      setError('Choose a document, check the page and copy counts, and request a current quote.');
       return;
     }
     setBusy(true);
@@ -539,6 +567,10 @@ export default function PrintRequestFlow({
     const deliveryAddress = addressMode === 'saved' ? savedAddress?.line ?? '' : customAddress.trim();
     if (!shop || !savedDocument || !quote || deliveryAddress.length < 5) {
       setError('Choose an eligible shop and enter a complete delivery address.');
+      return;
+    }
+    if (forSomeoneElse && (recipientName.trim().length < 2 || !/^\+[1-9][0-9]{6,14}$/.test(recipientPhone.replace(/[\s()-]/g, '')))) {
+      setError('Enter the recipient’s name and phone number with the country code (for example +94 77 123 4567).');
       return;
     }
     if (!deliveryLocation) {
@@ -577,6 +609,7 @@ export default function PrintRequestFlow({
           deliveryLongitude: deliveryLocation.longitude,
           expectedTotal: quote.total,
           instructions: instructions.trim() || undefined,
+          ...(forSomeoneElse ? { recipientName: recipientName.trim(), recipientPhone: recipientPhone.replace(/[\s()-]/g, '') } : {}),
           clientKey: key,
         }),
       });
@@ -601,6 +634,7 @@ export default function PrintRequestFlow({
         <div className="shop-layout">
           <div>
             <div className="shop-toolbar"><strong>{shopsLoading ? 'Finding eligible shops…' : `${shops.length} eligible shops`}</strong><span>Distance and turnaround are estimates</span></div>
+            {!shopsLoading && shops.length > 0 && shops.every((shop) => shop.distanceKm != null && shop.distanceKm > 300) && <p className="office-note">Ordering from abroad? Shops are listed by distance from you. Choose the shop nearest to where the order should be delivered; on the next step you can send it to someone else.</p>}
             {shops.map((shop) => {
               const printPrice = shop.printPrices.find((price) =>
                 price.paperSize === config.paperSize
@@ -642,7 +676,7 @@ export default function PrintRequestFlow({
             <span>{config.pages} pages · {config.copies} {config.copies === 1 ? 'copy' : 'copies'}</span>
             <div className="summary-rule" />
             <small>{config.paperSize} · {config.colour === 'COLOUR' ? 'Colour' : 'Black & white'} · {config.sides === 'DUPLEX' ? 'Double-sided' : 'Single-sided'}</small>
-            {(savedDocument || file) && <div className="checkout-document"><Icon name="file" /><span><strong>{savedDocument?.name ?? file?.name}</strong><small>PDF stored privately</small></span></div>}
+            {(savedDocument || file) && <div className="checkout-document"><Icon name="file" /><span><strong>{savedDocument?.name ?? file?.name}</strong><small>Stored privately</small></span></div>}
             {error && <p className="flow-error" role="alert">{error}</p>}
             <button className="button button--primary" type="button" disabled={!selectedShopId || !quote || quoteState === 'loading'} onClick={() => { setError(''); setStep(3); }}>Continue to delivery <Icon name="arrow" /></button>
           </aside>
@@ -666,6 +700,12 @@ export default function PrintRequestFlow({
               else { setAddressMode('saved'); setSelectedAddressId(event.target.value); }
             }}><option value="custom">Enter a different address</option>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.line}</option>)}</select></label></div>}
             {(!addresses.length || addressMode === 'custom') && <label className="field-label">Delivery address<textarea rows={3} value={customAddress} onChange={(event) => setCustomAddress(event.target.value)} placeholder="Building, street and area" /></label>}
+            <label className="consent-row recipient-toggle"><input type="checkbox" checked={forSomeoneElse} disabled={busy} onChange={(event) => setForSomeoneElse(event.target.checked)} /><span>Deliver to someone else (family, a colleague or an office)</span></label>
+            {forSomeoneElse && <p className="office-note">Enter the recipient’s address above, then use “Find this address on the map” instead of your current location.</p>}
+            {forSomeoneElse && <div className="booking-fields">
+              <label className="field-label">Recipient name<input autoComplete="off" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Who receives it" /></label>
+              <label className="field-label">Recipient phone<input type="tel" autoComplete="off" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="+94 77 123 4567" /><small>The rider calls this number and gives them the order.</small></label>
+            </div>}
             <div className="delivery-location">
               <strong>Delivery location</strong>
               {savedAddressLocation
@@ -698,7 +738,7 @@ export default function PrintRequestFlow({
             {quote?.shopServices?.map((service) => <span className="shop-summary__service" key={service.code}>{service.name} · LKR {service.price.toFixed(2)}</span>)}
             <div className="summary-rule" />
             <small>{config.pages} pages · {config.copies} copies · {config.paperSize} · {config.deliverySpeed === 'EXPRESS' ? 'Express delivery' : 'Standard delivery'}</small>
-            {(savedDocument || file) && <div className="checkout-document"><Icon name="file" /><span><strong>{savedDocument?.name ?? file?.name}</strong><small>PDF · {Math.ceil((savedDocument?.sizeBytes ?? file?.size ?? 0) / 1024)} KB</small></span></div>}
+            {(savedDocument || file) && <div className="checkout-document"><Icon name="file" /><span><strong>{savedDocument?.name ?? file?.name}</strong><small>{savedDocument?.pageCount ? `${savedDocument.pageCount} page${savedDocument.pageCount === 1 ? '' : 's'} · ` : ''}{Math.ceil((savedDocument?.sizeBytes ?? file?.size ?? 0) / 1024)} KB</small></span></div>}
           </aside>
         </div>
       </section>
@@ -708,12 +748,12 @@ export default function PrintRequestFlow({
   return (
     <section className="request-page">
       {backToDashboard}
-      <div className="request-heading"><h1>Print and deliver a document.</h1><p>Preview your PDF, choose print options and compare nearby eligible shops.</p></div>
+      <div className="request-heading"><h1>Print and deliver a document.</h1><p>Upload a PDF, Word, PowerPoint or photo, choose print options and compare nearby eligible shops.</p></div>
       <Stepper step={1} />
       <div className="request-layout">
         <div className="panel request-form">
           <div className="document-source-tabs" role="tablist" aria-label="Choose a document source">
-            <button type="button" role="tab" aria-selected={!catalogOpen} className={!catalogOpen ? 'selected' : ''} onClick={() => { setCatalogOpen(false); setError(''); }}>Upload your PDF</button>
+            <button type="button" role="tab" aria-selected={!catalogOpen} className={!catalogOpen ? 'selected' : ''} onClick={() => { setCatalogOpen(false); setError(''); }}>Upload a document</button>
             <button type="button" role="tab" aria-selected={catalogOpen} className={catalogOpen ? 'selected' : ''} onClick={() => { setCatalogOpen(true); setError(''); }}>Browse shop catalogue</button>
           </div>
           {catalogOpen ? <div className="catalog-browser">
@@ -728,17 +768,19 @@ export default function PrintRequestFlow({
               <div className="catalog-result-actions"><button className="text-button" type="button" disabled={catalogPreviewId === catalogDocument.id} onClick={() => void previewCatalogDocument(catalogDocument)}>{catalogPreviewId === catalogDocument.id ? 'Opening…' : 'Preview'}</button><button className="button button--primary button--small" type="button" disabled={!catalogDocument.shop.isOpen || Boolean(catalogSelectionId)} onClick={() => void selectCatalogDocument(catalogDocument)}>{catalogSelectionId === catalogDocument.id ? 'Adding…' : 'Select to print'}</button></div>
             </article>)}</div> : <div className="empty-panel"><h3>No matching documents</h3><p>Try a different search or ask a nearby shop to add the document you need.</p></div>}
           </div> : <>
-          <h2>Upload your PDF</h2><p className="form-copy">Your document stays private. It is shared with the selected shop only after you place a request.</p>
+          <h2>Upload your document</h2><p className="form-copy">Your document stays private. It is shared with the selected shop only after you place a request.</p>
           {savedDocument && !file ? <div className="uploaded-file"><span className="uploaded-file__icon"><Icon name="file" /></span><span><strong>{savedDocument.name}</strong><small>Private copy added from a shop catalogue</small></span><button type="button" aria-label="Remove selected catalogue document" onClick={() => { setSavedDocument(null); setQuote(null); setError(''); }}>×</button></div> : file ? (
             <div className="pdf-uploaded">
-              <div className="uploaded-file"><span className="uploaded-file__icon"><Icon name="file" /></span><span><strong>{file.name}</strong><small>{Math.ceil(file.size / 1024)} KB · PDF ready to preview</small></span><button type="button" aria-label="Remove PDF" disabled={busy || quoteState === 'loading'} onClick={() => { setFile(null); setSavedDocument(null); setQuote(null); setError(''); }}>×</button></div>
-              {previewUrl && <div className="pdf-preview"><div className="pdf-preview__bar"><strong>Document preview</strong><a href={previewUrl} target="_blank" rel="noreferrer">Open full preview</a></div><iframe title={`Preview of ${file.name}`} src={previewUrl} /></div>}
+              <div className="uploaded-file"><span className="uploaded-file__icon"><Icon name="file" /></span><span><strong>{file.name}</strong><small>{Math.ceil(file.size / 1024)} KB · {fileKindLabel(file.name)}</small></span><button type="button" aria-label="Remove document" disabled={busy || quoteState === 'loading'} onClick={() => { setFile(null); setSavedDocument(null); setQuote(null); setError(''); }}>×</button></div>
+              {previewUrl && fileKind(file.name) === 'pdf' && <div className="pdf-preview"><div className="pdf-preview__bar"><strong>Document preview</strong><a href={previewUrl} target="_blank" rel="noreferrer">Open full preview</a></div><iframe title={`Preview of ${file.name}`} src={previewUrl} /></div>}
+              {previewUrl && fileKind(file.name) === 'image' && <div className="pdf-preview pdf-preview--image"><div className="pdf-preview__bar"><strong>Image preview</strong><span>Printed on A4, fitted to the page</span></div><img src={previewUrl} alt={`Preview of ${file.name}`} /></div>}
+              {fileKind(file.name) === 'office' && <p className="office-note">Word and PowerPoint files are printed by the shop as they are. {savedDocument?.pageCount ? `QuickDoc counted ${savedDocument.pageCount} ${/\.(pptx|odp)$/i.test(file.name) ? 'slide' : 'page'}${savedDocument.pageCount === 1 ? '' : 's'} from the file.` : 'The page count is read from the file after upload.'} For an exact layout, upload a PDF instead.</p>}
             </div>
           ) : <UploadBox onSelect={(selectedFile) => { void selectFile(selectedFile); }} />}
           {error && <p className="flow-error" role="alert">{error}</p>}
           <div className="form-divider" />
           <div className="print-options">
-            <label className="field-label">Pages in PDF<input type="number" min="1" max="10000" step="1" readOnly={Boolean(savedDocument?.pageCount)} disabled={busy || quoteState === 'loading' || !savedDocument} value={savedDocument?.pageCount ?? config.pages} onChange={(event) => updateConfig('pages', Number(event.target.value))} aria-describedby="page-count-help" /><small id="page-count-help">{savedDocument?.pageCount ? 'Counted from your PDF' : busy ? 'Counting pages…' : 'Counted after upload'}</small></label>
+            <label className="field-label">Pages to print<input type="number" min="1" max="10000" step="1" readOnly={Boolean(savedDocument?.pageCount)} disabled={busy || quoteState === 'loading' || !savedDocument} value={savedDocument?.pageCount ?? config.pages} onChange={(event) => updateConfig('pages', Number(event.target.value))} aria-describedby="page-count-help" /><small id="page-count-help">{savedDocument?.pageCount ? 'Counted from your document' : busy ? 'Counting pages…' : 'Counted after upload'}</small></label>
             <label className="field-label">Copies<input type="number" min="1" max="100" step="1" disabled={busy || quoteState === 'loading'} value={config.copies} onChange={(event) => updateConfig('copies', Number(event.target.value))} /></label>
             <label className="field-label">Paper size<select disabled={busy || quoteState === 'loading'} value={config.paperSize} onChange={(event) => updateConfig('paperSize', event.target.value)}><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option></select></label>
             <label className="field-label">Colour<select disabled={busy || quoteState === 'loading'} value={config.colour} onChange={(event) => updateConfig('colour', event.target.value)}><option value="BLACK_WHITE">Black & white</option><option value="COLOUR">Colour</option></select></label>
@@ -749,10 +791,10 @@ export default function PrintRequestFlow({
             {quoteState === 'error' && !error && <p className="quote-error">The pricing service is unavailable. Check your connection and try again.</p>}
             {quote && <div className="quote-result"><span><strong>{quote.currency} {quote.total.toFixed(2)}</strong><small>{quote.sheets} physical sheets · Expires {new Date(quote.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></span><span className="quote-result__ready">Live quote</span></div>}
           </div>
-          <div className="form-actions"><button className="button button--primary" type="button" disabled={!quote || !hasPrintDocument || !configIsValid || busy} onClick={continueToShops}>{busy ? file ? 'Uploading PDF securely…' : 'Preparing document…' : 'Continue to shops'} <Icon name="arrow" /></button><button className="button button--quiet" type="button" disabled={busy} onClick={onBack}>Return to dashboard</button></div>
+          <div className="form-actions"><button className="button button--primary" type="button" disabled={!quote || !hasPrintDocument || !configIsValid || busy} onClick={continueToShops}>{busy ? file ? 'Uploading securely…' : 'Preparing document…' : 'Continue to shops'} <Icon name="arrow" /></button><button className="button button--quiet" type="button" disabled={busy} onClick={onBack}>Return to dashboard</button></div>
           </>}
         </div>
-        <aside className="request-aside"><div className="trust-note"><span className="trust-note__icon"><Icon name="shield" /></span><strong>Private by design</strong><p>Your PDF is stored in a private bucket. Shops receive short-lived access only for orders you place.</p></div><div className="request-help"><span>Need help?</span><button type="button" disabled={busy} onClick={onBack}>Return to dashboard</button></div></aside>
+        <aside className="request-aside"><div className="trust-note"><span className="trust-note__icon"><Icon name="shield" /></span><strong>Private by design</strong><p>Your document is stored in a private bucket. Shops receive short-lived access only for orders you place.</p></div><div className="request-help"><span>Need help?</span><button type="button" disabled={busy} onClick={onBack}>Return to dashboard</button></div></aside>
       </div>
     </section>
   );

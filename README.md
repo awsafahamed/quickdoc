@@ -86,7 +86,9 @@ The API accepts either naming style for the storage variables:
 - `AWS_ACCESS_KEY_ID` or `S3_ACCESS_KEY_ID`
 - `AWS_SECRET_ACCESS_KEY` or `S3_SECRET_ACCESS_KEY`
 
-Browsers upload PDFs to the QuickDoc API, not straight to the bucket. The API checks that each file is a real PDF under 25 MB and stores it privately in S3. The upload link points at the API's public URL, which Render provides automatically as `RENDER_EXTERNAL_URL`; set `API_PUBLIC_URL` on other hosts. Previews are short-lived signed S3 links that open in a new tab.
+Customers can upload PDF, Word (.docx), PowerPoint (.pptx), OpenDocument (.odt/.odp) and image files (JPG, PNG, WebP, GIF, TIFF, AVIF), up to 25 MB. Images are converted on upload to a one-page A4 PDF each (using `sharp`, a native module installed by `npm install`). Word, PowerPoint and OpenDocument files are stored as uploaded; the page or slide count is read from the file's own metadata, and the shop downloads the file to print it. Other formats (for example .doc or .xlsx) are refused with a message to save them as PDF. The shop catalogue remains PDF-only.
+
+Browsers upload documents to the QuickDoc API, not straight to the bucket. The API checks that each file really is the type its name claims and is under 25 MB, then stores it privately in S3. The upload link points at the API's public URL, which Render provides automatically as `RENDER_EXTERNAL_URL`; set `API_PUBLIC_URL` on other hosts. Previews are short-lived signed S3 links that open in a new tab.
 
 **Check storage after deploying:** open `https://<api-host>/api/v1/health/storage`. It writes, reads and deletes a tiny test file. `{"status":"ok",...}` means uploads will work. Otherwise the message names the problem, such as AccessDenied, InvalidAccessKeyId, NoSuchBucket or a region mismatch, and the same S3 error is logged on the API host.
 
@@ -106,6 +108,8 @@ Customers can order without registering: **Continue as guest**, on the home, sig
 - **Limits and clean-up.** Guest creation is rate-limited per IP. Guest accounts that never ordered anything, or were merged, are removed after 30 days.
 
 ## Order lifecycle and money flow
+
+Customers can sign up and order from any country: phone numbers are stored in international E.164 form (`+971…`, `+44…`), chosen with a country picker. A print order can be delivered to someone else (recipient name and phone are stored with the delivery address and shown to the shop and rider), and an attestation booking can name a contact who hands over the originals. Delivery still happens within `MAX_DELIVERY_DISTANCE_KM` of the chosen shop, and prices are in LKR.
 
 1. **Order placed.** Pricing is always recomputed on the server. The page count is read from the stored PDF, and the delivery distance is calculated from the shop's coordinates to the customer's delivery coordinates. Orders beyond `MAX_DELIVERY_DISTANCE_KM` (default 50) are refused. A pending cash-on-delivery `Payment` is created, along with an encrypted pickup code and delivery PIN.
 2. **Shop works the order.** Accept or decline, then printing, then ready for pickup. The customer is notified at each step. Only approved shops can handle orders. Declines void the pending payment.

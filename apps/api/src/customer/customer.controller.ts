@@ -20,6 +20,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PrintPricingService } from '../print/print-pricing.service';
 import { DeliverySpeed, PrintColour, PrintPaperSize, PrintSides } from '../print/print.types';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
+import { formatForFile, storedFileName, UNSUPPORTED_MESSAGE } from '../storage/document-formats';
 
 class ProfileDto {
   @IsOptional()
@@ -164,6 +165,17 @@ class PrintOrderDto {
   @IsString()
   @Length(5, 500)
   deliveryAddress!: string;
+
+  /** Optional: someone else receives the order (a relative, colleague or office). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  recipientName?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+[1-9][0-9]{6,14}$/, { message: 'Enter the recipient phone number with its country code, for example +94771234567' })
+  recipientPhone?: string;
 
   @IsOptional()
   @IsString()
@@ -314,23 +326,23 @@ export class CustomerController {
     @Req() request: { user: { id: string } },
     @Body() dto: DocumentUploadUrlDto,
   ) {
-    if (dto.mimeType !== 'application/pdf' || !dto.name.toLowerCase().endsWith('.pdf')) {
-      throw new BadRequestException('Only PDF documents are supported');
-    }
-    const objectKey = `private/customers/${request.user.id}/${randomUUID()}.pdf`;
-    return { data: { objectKey, uploadUrl: await this.storage.createUploadUrl(objectKey), expiresIn: 300 } };
+    const format = formatForFile(dto.name);
+    if (!format) throw new BadRequestException(UNSUPPORTED_MESSAGE);
+    const objectKey = `private/customers/${request.user.id}/${randomUUID()}.${format.storedExt}`;
+    return { data: { objectKey, uploadUrl: await this.storage.createUploadUrl(objectKey, format.ext), expiresIn: 300 } };
   }
 
   @Post('documents')
   async createDocument(@Req() request: { user: { id: string } }, @Body() dto: DocumentDto) {
-    if (dto.mimeType !== 'application/pdf') throw new BadRequestException('Only PDF documents are supported');
+    const format = formatForFile(dto.name);
+    if (!format) throw new BadRequestException(UNSUPPORTED_MESSAGE);
     if (dto.sizeBytes > 25 * 1024 * 1024) throw new BadRequestException('Document exceeds the 25 MB limit');
-    if (!dto.objectKey?.startsWith(`private/customers/${request.user.id}/`)) {
+    if (!dto.objectKey?.startsWith(`private/customers/${request.user.id}/`) || !dto.objectKey.endsWith(`.${format.storedExt}`)) {
       throw new BadRequestException('Document upload key is invalid');
     }
-    const pageCount = await this.storage.verifyPdfUpload(dto.objectKey, dto.sizeBytes);
     const objectKey = dto.objectKey;
-    return { data: await this.prisma.document.create({ data: { id: randomUUID(), userId: request.user.id, objectKey, name: dto.name.trim(), mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, pageCount, scanStatus: 'VERIFIED', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), updatedAt: new Date() } }) };
+    const stored = await this.storage.verifyUpload(objectKey, dto.sizeBytes, { converted: format.kind === 'image' });
+    return { data: await this.prisma.document.create({ data: { id: randomUUID(), userId: request.user.id, objectKey, name: storedFileName(dto.name, format), mimeType: stored.mimeType, sizeBytes: stored.sizeBytes, pageCount: stored.pageCount, scanStatus: 'VERIFIED', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), updatedAt: new Date() } }) };
   }
 
   @Get('documents/:id')
@@ -620,7 +632,13 @@ export class CustomerController {
             commission,
             deliverySpeed,
             deliveryDistanceKm: distanceKm,
-            deliveryAddress: { line: dto.deliveryAddress.trim(), latitude: dto.deliveryLatitude, longitude: dto.deliveryLongitude },
+            deliveryAddress: {
+              line: dto.deliveryAddress.trim(),
+              latitude: dto.deliveryLatitude,
+              longitude: dto.deliveryLongitude,
+              ...(dto.recipientName?.trim() ? { recipientName: dto.recipientName.trim() } : {}),
+              ...(dto.recipientPhone ? { recipientPhone: dto.recipientPhone } : {}),
+            },
             instructions: dto.instructions?.trim() || null,
             ...handoverFields,
             clientKey: dto.clientKey,

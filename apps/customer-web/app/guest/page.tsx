@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
+import { isInternationalPhone, PhoneInput } from '../phone-input';
 
 /** Checkout without an account: name and phone are enough to print, deliver and track. */
 export default function GuestCheckoutPage() {
@@ -27,7 +28,7 @@ export default function GuestCheckoutPage() {
     event.preventDefault();
     setError('');
     if (name.trim().length < 2) { setError('Enter your name so the rider knows who to ask for.'); return; }
-    if (!/^\+94[0-9]{9}$/.test(phone.trim())) { setError('Enter a Sri Lanka phone number so the rider can reach you.'); return; }
+    if (!isInternationalPhone(phone)) { setError('Choose your country and enter your mobile number so we can reach you about the order.'); return; }
     if (!consent) { setError('Accept the Terms and Privacy Policy to continue.'); return; }
     setLoading(true);
     try {
@@ -59,7 +60,7 @@ export default function GuestCheckoutPage() {
         <p className="auth-copy">Just your name and phone number. You can track your order on this device and save an account any time to keep your history.</p>
         <form onSubmit={submit}>
           <label className="field-label">Your name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Kasun Perera" /></label>
-          <label className="field-label">Sri Lanka phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label>
+          <PhoneInput label="Mobile number" value={phone} onChange={setPhone} />
           <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the Terms and Privacy Policy.</span></label>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="button button--primary auth-submit" type="submit" disabled={loading}>{loading ? 'Starting…' : 'Continue as guest'} <span>→</span></button>

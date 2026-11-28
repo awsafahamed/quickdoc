@@ -223,7 +223,11 @@ export class AttestationController {
           serviceCode: offer.code,
           serviceName: offer.name,
           status: 'PICKUP_SCHEDULED',
-          pickupAddress: { line: dto.pickupAddress },
+          pickupAddress: {
+            line: dto.pickupAddress,
+            ...(dto.pickupContactName?.trim() ? { contactName: dto.pickupContactName.trim() } : {}),
+            ...(dto.pickupContactPhone ? { contactPhone: dto.pickupContactPhone } : {}),
+          },
           returnAddress: { line: dto.returnAddress },
           pickupScheduledAt,
           pickupSlot: dto.pickupSlot,

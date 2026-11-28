@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
+import { isInternationalPhone, PhoneInput } from '../phone-input';
 
 export default function CustomerRegisterPage() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function CustomerRegisterPage() {
     setError('');
     if (name.trim().length < 2) { setError('Enter your full name.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Enter a valid email address.'); return; }
-    if (!/^\+94[0-9]{9}$/.test(phone.trim())) { setError('Enter a Sri Lanka phone number in +94 format.'); return; }
+    if (!isInternationalPhone(phone)) { setError('Choose your country and enter your mobile number.'); return; }
     if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
     if (!consent) { setError('Accept the Terms and Privacy Policy to continue.'); return; }
@@ -58,7 +59,7 @@ export default function CustomerRegisterPage() {
         <form onSubmit={submit}>
           <label className="field-label">Full name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Kasun Perera" /></label>
           <label className="field-label">Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gmail.com" /></label>
-          <label className="field-label">Sri Lanka phone number<div className="phone-field"><span>🇱🇰 +94</span><input autoComplete="tel" value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label>
+          <PhoneInput label="Mobile number" value={phone} onChange={setPhone} />
           <label className="field-label">Password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
           <label className="field-label">Confirm password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat password" /></label>
           <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the Terms and Privacy Policy.</span></label>

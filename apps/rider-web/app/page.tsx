@@ -109,9 +109,18 @@ function getCurrentLocation(): Promise<{ latitude: number; longitude: number }> 
 function addressText(address: unknown) {
   if (typeof address === 'string') return address;
   if (!address || typeof address !== 'object') return 'Address unavailable';
-  const values = Object.values(address as Record<string, unknown>)
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-  return values.join(', ') || 'Address unavailable';
+  const line = (address as { line?: unknown }).line;
+  return typeof line === 'string' && line.trim() ? line : 'Address unavailable';
+}
+
+/** Someone other than the customer may receive the order; the rider hands over to them. */
+function recipientOf(address: unknown): { name?: string; phone?: string } {
+  if (!address || typeof address !== 'object') return {};
+  const { recipientName, recipientPhone } = address as { recipientName?: unknown; recipientPhone?: unknown };
+  return {
+    name: typeof recipientName === 'string' && recipientName.trim() ? recipientName : undefined,
+    phone: typeof recipientPhone === 'string' && recipientPhone.trim() ? recipientPhone : undefined,
+  };
 }
 
 const nav: { id: RiderView; label: string; icon: string }[] = [
@@ -693,7 +702,8 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
       </section>;
     })()}<div className="active-layout">
       <section className="delivery-detail-card"><div className="delivery-detail-heading"><div><span>Order reference</span><h2>{selected.Order.reference}</h2></div><strong>{selected.Order.status.replaceAll('_', ' ')}</strong></div>{selected.Order.Shop && <div className="delivery-address"><span>Pick up from</span><p><strong>{selected.Order.Shop.name}</strong><br />{selected.Order.Shop.address}</p><p className="delivery-contact"><a href={`tel:${selected.Order.Shop.phone}`}>Call shop</a> · <a href={`https://www.google.com/maps/dir/?api=1&destination=${selected.Order.Shop.latitude},${selected.Order.Shop.longitude}`} target="_blank" rel="noreferrer">Directions</a></p></div>}
-        <div className="delivery-address"><span>Deliver to</span><p>{selected.Order.customer?.name && <><strong>{selected.Order.customer.name}</strong><br /></>}{addressText(selected.Order.deliveryAddress)}</p>{selected.Order.instructions && <p><small>Note: {selected.Order.instructions}</small></p>}<p className="delivery-contact">{[
+        <div className="delivery-address"><span>Deliver to</span><p>{recipientOf(selected.Order.deliveryAddress).name ? <><strong>{recipientOf(selected.Order.deliveryAddress).name}</strong><br /><small>Receiving for {selected.Order.customer?.name ?? 'the customer'}</small><br /></> : selected.Order.customer?.name && <><strong>{selected.Order.customer.name}</strong><br /></>}{addressText(selected.Order.deliveryAddress)}</p>{selected.Order.instructions && <p><small>Note: {selected.Order.instructions}</small></p>}<p className="delivery-contact">{[
+          recipientOf(selected.Order.deliveryAddress).phone ? <a key="recipient" href={`tel:${recipientOf(selected.Order.deliveryAddress).phone}`}>Call recipient</a> : null,
           selected.Order.customer?.CustomerProfile?.phone ? <a key="call" href={`tel:${selected.Order.customer.CustomerProfile.phone}`}>Call customer</a> : null,
           mapsLink(selected.Order.deliveryAddress) ? <a key="map" href={mapsLink(selected.Order.deliveryAddress)!} target="_blank" rel="noreferrer">Directions</a> : null,
         ].filter(Boolean).flatMap((link, index) => index ? [<span key={`sep-${index}`} aria-hidden="true">·</span>, link] : [link])}</p></div>

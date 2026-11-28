@@ -273,6 +273,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pdf-preview__bar strong { font-size: 12px; }
 .pdf-preview__bar a { color: var(--blue); font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
 .pdf-preview iframe { display: block; width: 100%; height: min(64vh, 680px); min-height: 340px; background: #f3f5f8; border: 0; }
+.pdf-preview--image img { display: block; max-width: 100%; max-height: min(64vh, 680px); margin: 0 auto; padding: 12px; object-fit: contain; }
+.pdf-preview__bar span { color: var(--muted, #667085); font-size: 13px; }
+.office-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #f3f5f8; color: #475467; font-size: 14px; line-height: 1.45; }
 .flow-error { margin: 14px 0 0; color: #a34116; font-size: 12px; line-height: 1.5; }
 .checkout-document { display: flex; align-items: center; gap: 9px; margin-top: 16px; padding: 11px; color: var(--blue); background: #f5f8fe; border: 1px solid #e4ecfa; border-radius: 8px; }
 .checkout-document > span { display: grid; min-width: 0; gap: 3px; }
@@ -641,3 +644,9 @@ textarea, input, select, button { font-family: inherit; }
   .save-account-sheet .bottom-sheet__handle { display: block; justify-self: center; width: 40px; height: 4px; margin: -8px 0 10px; background: #d5dbe1; border-radius: 2px; }
   .marketing-link { display: block; margin: 12px 0 0; }
 }
+.recipient-toggle { margin: 16px 0 12px; color: var(--ink); font-size: 13px; }
+.phone-field--intl select { max-width: 118px; height: 100%; padding: 12px 6px 12px 10px; color: var(--ink); background: #f7f8fa; border: 0; border-right: 1px solid #d8dfe7; border-radius: 0; font-size: 13px; text-overflow: ellipsis; }
+.phone-field--intl select:focus { outline: none; }
+.request-form .booking-fields .field-label input { width: 100%; margin-top: 8px; padding: 11px 12px; color: var(--ink); background: #fff; border: 1px solid #d8dfe7; border-radius: 7px; outline: none; font: inherit; font-size: 14px; }
+.request-form .booking-fields .field-label input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef1a; }
+.request-form .booking-fields .field-label small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
