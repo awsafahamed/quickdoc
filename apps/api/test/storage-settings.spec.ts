@@ -12,8 +12,11 @@ const awsNames = {
   AWS_SECRET_ACCESS_KEY: 'example-secret-key-for-signing-only-000000',
 };
 
-function storageWith(values: Record<string, string>) {
-  return new PrivateObjectStorageService({ get: (key: string) => values[key] } as unknown as ConfigService);
+function storageWith(values: Record<string, string>, { detectRegion = false } = {}) {
+  const storage = new PrivateObjectStorageService({ get: (key: string) => values[key] } as unknown as ConfigService);
+  // Unit tests never reach AWS; region detection is exercised separately with a mock.
+  if (!detectRegion) (storage as unknown as { regionResolved: boolean }).regionResolved = true;
+  return storage;
 }
 
 describe('S3 storage settings', () => {
@@ -85,6 +88,23 @@ describe('S3 storage settings', () => {
     (storage as unknown as { client: unknown }).client = { send: jest.fn(async (command: { constructor: { name: string } }) => { names.push(command.constructor.name); return {}; }) };
     await expect(storage.checkHealth()).resolves.toEqual({ status: 'ok', driver: 's3', bucket: 'quickdoc-storage-unique-id', region: 'ap-south-1' });
     expect(names).toEqual(['PutObjectCommand', 'GetObjectCommand', 'DeleteObjectCommand']);
+  });
+
+  it('detects the bucket region from S3 and signs links for it when AWS_REGION is wrong', async () => {
+    const storage = storageWith({ ...awsNames, AWS_REGION: 'ap-south-1' }, { detectRegion: true });
+    const redirect = Object.assign(new Error('Moved Permanently'), {
+      name: 'PermanentRedirect',
+      $metadata: { httpStatusCode: 301 },
+      $response: { headers: { 'x-amz-bucket-region': 'us-east-1' } },
+    });
+    const send = jest.fn().mockRejectedValue(redirect);
+    (storage as unknown as { client: unknown }).client = { send };
+    const key = `private/customers/${randomUUID()}/${randomUUID()}.pdf`;
+    const url = new URL(await storage.createPreviewUrl(key, 'file.pdf'));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].constructor.name).toBe('HeadBucketCommand');
+    expect(url.hostname).toBe('quickdoc-storage-unique-id.s3.us-east-1.amazonaws.com');
+    expect(url.searchParams.get('X-Amz-Credential')).toContain('/us-east-1/s3/');
   });
 
   it('does not warn about missing storage when only AWS_* names are configured', () => {

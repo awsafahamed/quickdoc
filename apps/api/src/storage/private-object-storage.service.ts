@@ -11,6 +11,7 @@ import {
   DeleteObjectCommand,
   CopyObjectCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -63,6 +64,8 @@ const SHOP_CATALOG_PDF_KEY = new RegExp(CUSTOMER_PDF_KEY.source.replace('custome
 @Injectable()
 export class PrivateObjectStorageService {
   private client: S3Client | null = null;
+  private regionResolved = false;
+  private bucketRegion: string | undefined;
   private readonly logger = new Logger('DocumentStorage');
   private readonly ephemeralSigningSecret = randomBytes(32);
 
@@ -108,30 +111,65 @@ export class PrivateObjectStorageService {
     return bucket;
   }
 
-  private getClient(): S3Client {
-    if (this.client) return this.client;
-
-    const region = this.setting(STORAGE_SETTING_NAMES.region);
+  private buildClient(region: string): S3Client {
     const accessKeyId = this.setting(STORAGE_SETTING_NAMES.accessKeyId);
     const secretAccessKey = this.setting(STORAGE_SETTING_NAMES.secretAccessKey);
-    if (!region || !accessKeyId || !secretAccessKey) {
+    if (!accessKeyId || !secretAccessKey) {
       throw new ServiceUnavailableException('Private document storage is not configured');
     }
-
     const endpoint = this.setting(STORAGE_SETTING_NAMES.endpoint);
     const forcePathStyle = this.config.get<string>('S3_FORCE_PATH_STYLE');
-    this.client = new S3Client({
+    return new S3Client({
       // Only add checksums where S3 requires them. Recent SDK versions otherwise attach
       // checksum parameters that S3-compatible services and signed links reject.
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
+      // Retry against the bucket's real region if S3 answers with a region redirect.
+      followRegionRedirects: true,
       region,
       endpoint,
       forcePathStyle: forcePathStyle ? forcePathStyle === 'true' : Boolean(endpoint),
       credentials: { accessKeyId, secretAccessKey },
     });
+  }
+
+  private getClient(): S3Client {
+    if (this.client) return this.client;
+    const region = this.setting(STORAGE_SETTING_NAMES.region);
+    if (!region) throw new ServiceUnavailableException('Private document storage is not configured');
+    this.client = this.buildClient(region);
     return this.client;
   }
+
+  /**
+   * AWS buckets live in one region and signed links only work when signed for it. Ask S3
+   * once which region the bucket is in (S3 reports it even to keys without ListBucket
+   * permission) and use that, so a wrong AWS_REGION setting cannot break uploads or previews.
+   */
+  private async clientForBucket(): Promise<S3Client> {
+    const client = this.getClient();
+    if (this.regionResolved || this.setting(STORAGE_SETTING_NAMES.endpoint)) return client;
+    let detected: string | undefined;
+    try {
+      const output = await client.send(new HeadBucketCommand({ Bucket: this.bucket })) as { BucketRegion?: string } | undefined;
+      detected = output?.BucketRegion;
+    } catch (error) {
+      const failure = error as { BucketRegion?: string; $response?: { headers?: Record<string, string> }; $metadata?: unknown };
+      detected = failure.BucketRegion ?? failure.$response?.headers?.['x-amz-bucket-region'];
+      if (!detected && !failure.$metadata) return client; // network problem: try again next time
+    }
+    this.regionResolved = true;
+    const configured = this.setting(STORAGE_SETTING_NAMES.region);
+    if (detected && detected !== configured) {
+      this.bucketRegion = detected;
+      this.logger.warn(`AWS_REGION is "${configured}" but bucket "${this.bucket}" is in "${detected}". Using "${detected}". Update AWS_REGION to remove this warning.`);
+      this.client = this.buildClient(detected);
+    } else if (detected) {
+      this.bucketRegion = detected;
+    }
+    return this.client ?? client;
+  }
+
 
   private localObjectPath(objectKey: string): string {
     if (!CUSTOMER_PDF_KEY.test(objectKey) && !SHOP_CATALOG_PDF_KEY.test(objectKey)) {
@@ -229,7 +267,7 @@ export class PrivateObjectStorageService {
    */
   private async s3<T>(command: object, action: string, options: { allowNotFound?: boolean } = {}): Promise<T | null> {
     try {
-      return await this.getClient().send(command as never) as T;
+      return await (await this.clientForBucket()).send(command as never) as T;
     } catch (error) {
       const s3 = this.s3Code(error);
       if (!s3) throw error;
@@ -254,13 +292,23 @@ export class PrivateObjectStorageService {
   }
 
   /** Round-trips a tiny private object so operators can verify storage settings. */
-  async checkHealth(): Promise<{ status: 'ok'; driver: string; bucket?: string; region?: string }> {
+  async checkHealth(): Promise<{ status: 'ok'; driver: string; bucket?: string; region?: string; configuredRegion?: string; note?: string }> {
     if (this.driver === 'local') return { status: 'ok', driver: 'local' };
     const key = `private/healthcheck/${randomUUID()}.txt`;
     await this.s3(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: 'ok', ContentType: 'text/plain' }), 'health write');
     await this.s3(new GetObjectCommand({ Bucket: this.bucket, Key: key }), 'health read');
     await this.s3(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), 'health delete');
-    return { status: 'ok', driver: 's3', bucket: this.bucket, region: this.setting(STORAGE_SETTING_NAMES.region) };
+    const configuredRegion = this.setting(STORAGE_SETTING_NAMES.region);
+    const region = this.bucketRegion ?? configuredRegion;
+    return {
+      status: 'ok',
+      driver: 's3',
+      bucket: this.bucket,
+      region,
+      ...(region !== configuredRegion
+        ? { configuredRegion, note: `Working, using the bucket's real region. Set AWS_REGION=${region} in your host settings to match.` }
+        : {}),
+    };
   }
 
   /**
@@ -300,7 +348,7 @@ export class PrivateObjectStorageService {
       // Conditional write: refuse to overwrite instead of a separate existence check,
       // which needs extra (ListBucket) permission to answer correctly.
       try {
-        await this.getClient().send(new PutObjectCommand({
+        await (await this.clientForBucket()).send(new PutObjectCommand({
           Bucket: this.bucket,
           Key: objectKey,
           Body: body,
@@ -422,7 +470,7 @@ export class PrivateObjectStorageService {
       ResponseContentType: 'application/pdf',
       ResponseContentDisposition: `inline; filename*=UTF-8''${safeFileName}`,
     });
-    return getSignedUrl(this.getClient(), command, { expiresIn: 300 });
+    return getSignedUrl(await this.clientForBucket(), command, { expiresIn: 300 });
   }
 
   async readLocalPreview(token: string): Promise<{ body: Buffer; fileName: string }> {

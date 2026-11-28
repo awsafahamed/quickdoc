@@ -90,6 +90,8 @@ Browsers upload PDFs to the QuickDoc API, not straight to the bucket. The API ch
 
 **Check storage after deploying:** open `https://<api-host>/api/v1/health/storage`. It writes, reads and deletes a tiny test file. `{"status":"ok",...}` means uploads will work. Otherwise the message names the problem, such as AccessDenied, InvalidAccessKeyId, NoSuchBucket or a region mismatch, and the same S3 error is logged on the API host.
 
+On AWS, the API asks S3 which region the bucket is in and uses that region, so a wrong `AWS_REGION` does not break uploads. The self-test then shows a `note` with the value to put in `AWS_REGION`.
+
 As a result, the bucket needs no CORS rules. It does need:
 
 1. **Block all public access** turned on.
