@@ -45,6 +45,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
       const completed = await this.autoCompleteDeliveredOrders();
       const expired = await this.cancelUnacceptedOrders();
       const removed = await this.removeExpiredDocuments();
+      await this.pruneLocationTrails();
       if (completed || expired || removed) {
         this.logger.log(`Maintenance: completed ${completed} delivered order(s), cancelled ${expired} unaccepted order(s), removed ${removed} expired document(s)`);
       }
@@ -112,6 +113,17 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
       if (done) cancelled += 1;
     }
     return cancelled;
+  }
+
+  /** Location history is only needed while a delivery runs; keep it 7 days for disputes, then delete. */
+  async pruneLocationTrails(now = new Date()): Promise<number> {
+    const result = await this.prisma.deliveryLocation.deleteMany({
+      where: {
+        recordedAt: { lte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
+        DeliveryAssignment: { Order: { status: { notIn: ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'] } } },
+      },
+    });
+    return result.count;
   }
 
   async removeExpiredDocuments(now = new Date()): Promise<number> {

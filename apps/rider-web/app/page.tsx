@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { LiveMap, type MapMarker } from './live-map';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
 type RiderProfile = {
@@ -33,8 +34,28 @@ type RiderOffer = {
   distanceKm: number | string;
   earnings: number | string;
   createdAt: string;
-  Order: { reference: string; Shop: { name: string; address: string } };
+  Order: { reference: string; deliveryDistanceKm?: number | string; deliverySpeed?: string; Shop: { name: string; address: string; latitude?: number | string; longitude?: number | string } };
 };
+
+type Position = { latitude: number; longitude: number; accuracy?: number; heading?: number | null; speed?: number | null; at: number };
+const ACTIVE_STATUSES = ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'];
+
+function addressPoint(address: unknown): { latitude: number; longitude: number } | null {
+  if (!address || typeof address !== 'object') return null;
+  const { latitude, longitude } = address as { latitude?: unknown; longitude?: unknown };
+  return typeof latitude === 'number' && typeof longitude === 'number' ? { latitude, longitude } : null;
+}
+
+function toPoint(latitude: unknown, longitude: unknown) {
+  const lat = Number(latitude); const lng = Number(longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { latitude: lat, longitude: lng } : null;
+}
+
+function kmBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const rad = (value: number) => value * Math.PI / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 type RiderNotification = { id: string; title: string; body: string; readAt: string | null; createdAt: string };
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
@@ -195,23 +216,58 @@ export default function RiderPortal() {
     };
   }, [profile, reloadKey]);
 
+  const [position, setPosition] = useState<Position | null>(null);
+  const [sharing, setSharing] = useState<'off' | 'live' | 'error'>('off');
+  const activeAssignment = assignments.find((item) => ACTIVE_STATUSES.includes(item.Order.status));
+  const lastSent = useRef<{ at: number; latitude: number; longitude: number } | null>(null);
+  const activeIdRef = useRef<string | null>(null);
+  activeIdRef.current = activeAssignment?.id ?? null;
+
+  // One GPS watcher: keeps the rider's availability fresh while online and streams live
+  // location for the active delivery so the customer, shop and QuickDoc can follow it.
   useEffect(() => {
-    if (!online || !profile) return;
-    if (!navigator.geolocation) return;
+    if (!profile || (!online && !activeAssignment)) { setSharing('off'); return; }
+    if (!navigator.geolocation) { setSharing('error'); return; }
     const watchId = navigator.geolocation.watchPosition(({ coords }) => {
-      if (Date.now() - lastLocationUpdate.current < 60000) return;
-      lastLocationUpdate.current = Date.now();
-      void riderRequest('/riders/availability', {
-        method: 'POST',
-        bodyData: { online: true, latitude: coords.latitude, longitude: coords.longitude },
-      }).catch(() => {
-        setAvailabilityError('Your location could not be refreshed. New nearby requests may not reach you until location is available.');
-      });
+      const now = Date.now();
+      const next: Position = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, heading: coords.heading, speed: coords.speed, at: now };
+      setPosition(next);
+      setAvailabilityError('');
+      const assignmentId = activeIdRef.current;
+      if (assignmentId) {
+        const previous = lastSent.current;
+        const moved = previous ? kmBetween(previous, next) * 1000 : Infinity;
+        if (!previous || now - previous.at >= 8000 || moved >= 20) {
+          lastSent.current = { at: now, latitude: next.latitude, longitude: next.longitude };
+          void riderRequest(`/riders/assignments/${encodeURIComponent(assignmentId)}/location`, {
+            method: 'POST',
+            bodyData: {
+              latitude: next.latitude,
+              longitude: next.longitude,
+              ...(Number.isFinite(coords.accuracy) ? { accuracy: coords.accuracy } : {}),
+              ...(typeof coords.heading === 'number' && Number.isFinite(coords.heading) ? { heading: coords.heading } : {}),
+              ...(typeof coords.speed === 'number' && Number.isFinite(coords.speed) ? { speed: coords.speed } : {}),
+            },
+          }).then(() => setSharing('live')).catch(() => setSharing('error'));
+        }
+      } else {
+        setSharing('off');
+      }
+      if (online && now - lastLocationUpdate.current >= 60000) {
+        lastLocationUpdate.current = now;
+        void riderRequest('/riders/availability', {
+          method: 'POST',
+          bodyData: { online: true, latitude: next.latitude, longitude: next.longitude },
+        }).catch(() => {
+          setAvailabilityError('Your location could not be refreshed. New nearby requests may not reach you until location is available.');
+        });
+      }
     }, () => {
-      setAvailabilityError('Location access was stopped. New nearby requests may not reach you until location is available.');
-    }, { enableHighAccuracy: true, maximumAge: 30000 });
+      setSharing('error');
+      setAvailabilityError('Location access is off. Allow location for QuickDoc Rider so customers can track deliveries and nearby requests reach you.');
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [online, profile]);
+  }, [online, profile, Boolean(activeAssignment)]);
 
   const toggleAvailability = async () => {
     if (updatingAvailability) return;
@@ -291,8 +347,8 @@ export default function RiderPortal() {
         {workspaceError && <p className="registration-error rider-workspace-error" role="alert">{workspaceError}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
         {availabilityError && <p className="registration-error" role="alert">{availabilityError}</p>}
         {view === 'dashboard' && <Dashboard online={online} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
-        {view === 'requests' && <RequestsPage offers={offers} assignments={assignments} loading={workspaceLoading} onUpdated={() => setReloadKey((key) => key + 1)} />}
-        {view === 'active' && <ActiveDeliveryPage assignments={assignments} onUpdated={() => setReloadKey((key) => key + 1)} />}
+        {view === 'requests' && <RequestsPage offers={offers} assignments={assignments} loading={workspaceLoading} position={position} onUpdated={() => setReloadKey((key) => key + 1)} onOpenActive={() => setView('active')} />}
+        {view === 'active' && <ActiveDeliveryPage assignments={assignments} position={position} sharing={sharing} onUpdated={() => setReloadKey((key) => key + 1)} />}
         {view === 'history' && <HistoryPage assignments={assignments} loading={workspaceLoading} />}
         {view === 'earnings' && <EarningsPage />}
         {view === 'profile' && <ProfilePage profile={profile} onSaved={(updated) => setProfile((current) => current ? { ...updated, RiderAvailability: current.RiderAvailability } : updated)} onSignOut={() => void signOut()} onHistory={() => setView('history')} />}
@@ -502,35 +558,59 @@ function Dashboard({ online, status, assignments, offers, loading, onToggleOnlin
   </section>;
 }
 
-function RequestsPage({ offers, assignments, loading, onUpdated }: {
+function RequestsPage({ offers, assignments, loading, position, onUpdated, onOpenActive }: {
   offers: RiderOffer[];
   assignments: RiderAssignment[];
   loading: boolean;
+  position: Position | null;
   onUpdated: () => void;
+  onOpenActive: () => void;
 }) {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
-  const activeAssignments = assignments.filter((item) => ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(item.Order.status));
+  const activeAssignments = assignments.filter((item) => ACTIVE_STATUSES.includes(item.Order.status));
   const respond = async (offer: RiderOffer, accepted: boolean) => {
     setBusyId(offer.id);
     setError('');
     try {
       await riderRequest(`/riders/me/offers/${encodeURIComponent(offer.id)}/${accepted ? 'accept' : 'reject'}`, { method: 'POST' });
       onUpdated();
+      if (accepted) onOpenActive();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'This delivery request could not be updated.');
     } finally {
       setBusyId('');
     }
   };
+  const markers: MapMarker[] = [
+    ...(position ? [{ id: 'me', kind: 'rider' as const, label: 'You', latitude: position.latitude, longitude: position.longitude, heading: position.heading }] : []),
+    ...offers.flatMap((offer) => {
+      const shop = toPoint(offer.Order.Shop.latitude, offer.Order.Shop.longitude);
+      return shop ? [{ id: offer.id, kind: 'shop' as const, label: `${offer.Order.Shop.name} · LKR ${Number(offer.earnings).toFixed(2)}`, ...shop }] : [];
+    }),
+  ];
   return <section className="rider-content"><div className="shop-heading"><div><p>Available work</p><h1>Delivery requests</h1></div><button className="rider-refresh" type="button" onClick={onUpdated} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>
     {error && <p className="registration-error" role="alert">{error}</p>}
-    {loading && offers.length === 0 ? <div className="empty-workspace" role="status">Loading nearby requests…</div> : offers.length ? <div className="delivery-list">{offers.map((offer) => <article className="delivery-request" key={offer.id}><div className="delivery-request-copy"><strong>{offer.Order.reference}</strong><p>Pickup: {offer.Order.Shop.name} · {offer.Order.Shop.address}</p><small>{Number(offer.distanceKm).toFixed(1)} km away</small></div><div className="delivery-request-actions"><strong>LKR {Number(offer.earnings).toFixed(2)}</strong><button type="button" disabled={busyId === offer.id} onClick={() => void respond(offer, true)}>{busyId === offer.id ? 'Saving…' : 'Accept ride'}</button><button type="button" className="decline" disabled={busyId === offer.id} onClick={() => void respond(offer, false)}>Decline</button></div></article>)}</div> : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
+    {activeAssignments.length > 0 && <button type="button" className="active-banner" onClick={onOpenActive}><span className="active-banner__dot" /><span><strong>Delivery in progress · {activeAssignments[0].Order.reference}</strong><small>Finish it before taking another request</small></span><span aria-hidden="true">›</span></button>}
+    {markers.length > 0 && <LiveMap className="requests-map" markers={markers} ariaLabel="Nearby pickups" fitKey={markers.map((marker) => marker.id).join('|')} />}
+    {loading && offers.length === 0 ? <div className="empty-workspace" role="status">Loading nearby requests…</div> : offers.length ? <div className="offer-list">{offers.map((offer) => {
+      const shop = toPoint(offer.Order.Shop.latitude, offer.Order.Shop.longitude);
+      const toPickup = position && shop ? kmBetween(position, shop) * 1.3 : Number(offer.distanceKm);
+      const trip = Number(offer.Order.deliveryDistanceKm ?? 0);
+      return <article className="offer-card" key={offer.id}>
+        <header><div><span className="offer-card__earn">LKR {Number(offer.earnings).toFixed(2)}</span><small>Delivery earnings{offer.Order.deliverySpeed === 'EXPRESS' ? ' · Express' : ''}</small></div><span className="offer-card__ref">{offer.Order.reference}</span></header>
+        <ol className="offer-route">
+          <li><i className="offer-route__dot offer-route__dot--pickup" /><span><strong>{offer.Order.Shop.name}</strong><small>{offer.Order.Shop.address}</small></span><em>{toPickup.toFixed(1)} km away</em></li>
+          <li><i className="offer-route__dot offer-route__dot--drop" /><span><strong>Customer drop-off</strong><small>Address shown after you accept</small></span><em>{trip ? `${trip.toFixed(1)} km trip` : 'Trip'}</em></li>
+        </ol>
+        <div className="offer-card__actions"><button type="button" className="decline" disabled={busyId === offer.id} onClick={() => void respond(offer, false)}>Decline</button><button type="button" disabled={busyId === offer.id || activeAssignments.length > 0} onClick={() => void respond(offer, true)}>{busyId === offer.id ? 'Saving…' : 'Accept ride'}</button></div>
+      </article>;
+    })}</div> : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
   </section>;
 }
 
-function ActiveDeliveryPage({ assignments, onUpdated }: { assignments: RiderAssignment[]; onUpdated: () => void }) {
-  const activeAssignments = assignments.filter((item) => ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(item.Order.status));
+function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { assignments: RiderAssignment[]; position: Position | null; sharing: 'off' | 'live' | 'error'; onUpdated: () => void }) {
+  const activeAssignments = assignments.filter((item) => ACTIVE_STATUSES.includes(item.Order.status));
   const [selectedId, setSelectedId] = useState('');
   const [handoverCode, setHandoverCode] = useState('');
   const [failureReason, setFailureReason] = useState('');
@@ -575,7 +655,43 @@ function ActiveDeliveryPage({ assignments, onUpdated }: { assignments: RiderAssi
   };
   return <section className="rider-content"><div className="shop-heading"><div><p>Current task</p><h1>Active delivery</h1></div></div>
     {error && <p className="registration-error" role="alert">{error}</p>}
-    {!selected ? <div className="empty-workspace"><h2>No active delivery</h2><p>Accept a nearby request to start a delivery.</p></div> : <div className="active-layout">
+    {!selected ? <div className="empty-workspace"><h2>No active delivery</h2><p>Accept a nearby request to start a delivery.</p></div> : <>{(() => {
+      const shop = toPoint(selected.Order.Shop?.latitude, selected.Order.Shop?.longitude);
+      const drop = addressPoint(selected.Order.deliveryAddress);
+      const toShop = selected.Order.status === 'RIDER_ASSIGNED';
+      const target = toShop ? shop : drop;
+      const markers: MapMarker[] = [
+        ...(shop ? [{ id: 'shop', kind: 'shop' as const, label: selected.Order.Shop?.name ?? 'Shop', ...shop }] : []),
+        ...(drop ? [{ id: 'drop', kind: 'destination' as const, label: selected.Order.customer?.name ?? 'Customer', ...drop }] : []),
+        ...(position ? [{ id: 'me', kind: 'rider' as const, label: 'You', latitude: position.latitude, longitude: position.longitude, heading: position.heading }] : []),
+      ];
+      const route: [number, number][] = [
+        ...(position ? [[position.latitude, position.longitude] as [number, number]] : []),
+        ...(toShop && shop ? [[shop.latitude, shop.longitude] as [number, number]] : []),
+        ...(drop ? [[drop.latitude, drop.longitude] as [number, number]] : []),
+      ];
+      const remainingKm = position && target ? kmBetween(position, target) * 1.3 : null;
+      const steps = [
+        { label: 'Accepted', done: true },
+        { label: 'Picked up', done: !toShop },
+        { label: 'On the way', done: selected.Order.status === 'OUT_FOR_DELIVERY' },
+        { label: 'Delivered', done: false },
+      ];
+      const navigateUrl = toShop
+        ? (shop ? `https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}&travelmode=driving` : null)
+        : mapsLink(selected.Order.deliveryAddress);
+      return <section className="trip-card">
+        <LiveMap className="trip-map" markers={markers} route={route} ariaLabel="Live delivery map" fitKey={`${selected.id}:${selected.Order.status}`} />
+        <div className="trip-card__body">
+          <div className="trip-card__top">
+            <div><span className="trip-card__label">{toShop ? 'Head to pickup' : 'Deliver to customer'}</span><strong>{toShop ? selected.Order.Shop?.name : selected.Order.customer?.name ?? 'Customer'}</strong>{remainingKm !== null && <small>{remainingKm.toFixed(1)} km · about {Math.max(2, Math.round(remainingKm / 22 * 60))} min</small>}</div>
+            <span className={`share-chip share-chip--${sharing}`}>{sharing === 'live' ? 'Sharing live location' : sharing === 'error' ? 'Location off' : 'Starting GPS…'}</span>
+          </div>
+          <ol className="trip-steps" aria-label="Delivery progress">{steps.map((step) => <li key={step.label} className={step.done ? 'done' : ''}><i />{step.label}</li>)}</ol>
+          {navigateUrl && <a className="trip-navigate" href={navigateUrl} target="_blank" rel="noreferrer">Navigate to {toShop ? 'shop' : 'customer'}</a>}
+        </div>
+      </section>;
+    })()}<div className="active-layout">
       <section className="delivery-detail-card"><div className="delivery-detail-heading"><div><span>Order reference</span><h2>{selected.Order.reference}</h2></div><strong>{selected.Order.status.replaceAll('_', ' ')}</strong></div>{selected.Order.Shop && <div className="delivery-address"><span>Pick up from</span><p><strong>{selected.Order.Shop.name}</strong><br />{selected.Order.Shop.address}</p><p className="delivery-contact"><a href={`tel:${selected.Order.Shop.phone}`}>Call shop</a> · <a href={`https://www.google.com/maps/dir/?api=1&destination=${selected.Order.Shop.latitude},${selected.Order.Shop.longitude}`} target="_blank" rel="noreferrer">Directions</a></p></div>}
         <div className="delivery-address"><span>Deliver to</span><p>{selected.Order.customer?.name && <><strong>{selected.Order.customer.name}</strong><br /></>}{addressText(selected.Order.deliveryAddress)}</p>{selected.Order.instructions && <p><small>Note: {selected.Order.instructions}</small></p>}<p className="delivery-contact">{[
           selected.Order.customer?.CustomerProfile?.phone ? <a key="call" href={`tel:${selected.Order.customer.CustomerProfile.phone}`}>Call customer</a> : null,
@@ -591,7 +707,7 @@ function ActiveDeliveryPage({ assignments, onUpdated }: { assignments: RiderAssi
           ? <form className="delivery-failure-form" onSubmit={(event) => { event.preventDefault(); void release(); }}><label>Can’t make this pickup?<textarea value={failureReason} onChange={(event) => setFailureReason(event.target.value)} maxLength={500} placeholder="Optional: tell the shop why" /></label><small>The order goes back to other nearby riders. Only release it before you collect the documents.</small><button type="submit" className="failure-action" disabled={busy}>{busy ? 'Releasing…' : 'Release this delivery'}</button></form>
           : <form className="delivery-failure-form" onSubmit={(event) => { event.preventDefault(); void updateStatus('FAILED', { reason: failureReason.trim() }); }}><label>Report a failed delivery<textarea value={failureReason} onChange={(event) => setFailureReason(event.target.value)} maxLength={500} required placeholder="Explain what prevented delivery" /></label><button type="submit" className="failure-action" disabled={busy || failureReason.trim().length < 3}>{busy ? 'Saving…' : 'Report issue'}</button></form>}
       </aside>
-    </div>}
+    </div></>}
   </section>;
 }
 

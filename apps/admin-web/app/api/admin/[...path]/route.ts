@@ -8,6 +8,7 @@ const allowedSections = new Set([
   'riders',
   'agents',
   'orders',
+  'deliveries',
   'services',
   'catalog',
   'finance',

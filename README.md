@@ -121,6 +121,18 @@ Set `GOOGLE_MAPS_API_KEY` in the Vercel projects for **customer-web** and **shop
 
 Without the key, the portals fall back to the device-location buttons. The route accepts same-origin requests only and allows 20 lookups per minute per IP per server instance.
 
+## Live delivery tracking
+
+While a rider has an accepted delivery, the rider portal shares the phone's GPS every few seconds, or whenever the rider moves about 20 m. Each point records accuracy, heading and speed, and is stored as a trail.
+
+- **Customers** tap **Track rider** on an order to open a live map. It shows the rider's trail, distance and ETA, the rider's name and vehicle with a call button, and their delivery PIN.
+- **Shops** can read the same information from `GET /shop/me/orders/:id/tracking`.
+- **Operations** staff use **Live deliveries** in the admin portal: a map of every delivery in progress, flagging riders whose location is out of date.
+
+Location is only shown while the order is with a rider (assigned, picked up or out for delivery). Location reports are refused once the delivery ends. Trails are deleted 7 days after the order is finished.
+
+Maps use Leaflet with OpenStreetMap tiles by default and need no key. For high-traffic production use, set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` on the customer, rider and admin Vercel projects to a commercial tile provider such as MapTiler, Stadia or Mapbox. OpenStreetMap's public tile servers have a fair-use policy.
+
 ## Production operations
 
 - **Security headers and limits.** The API sends Helmet security headers and caps JSON bodies at 100 KB. It applies a per-IP rate limit of `RATE_LIMIT_PER_MINUTE` (default 240), with much tighter limits on login, registration and password reset. Render terminates TLS at one proxy hop; set `TRUST_PROXY_HOPS` if that changes, so rate limits see real client IPs.

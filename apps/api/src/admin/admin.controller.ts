@@ -33,6 +33,7 @@ import {
 } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { applyAdminStatusSideEffects, notifyCustomerOfStatus, notifyUsers } from '../orders/order-lifecycle';
+import { describeTracking, TRACKABLE_STATUSES, trackingInclude } from '../orders/tracking';
 import { PrismaService } from '../prisma/prisma.service';
 
 const approvalStatuses = ['APPROVED', 'REJECTED', 'SUSPENDED'] as const;
@@ -606,6 +607,21 @@ export class AdminController {
         });
         return { id: order.id, reference: order.reference, status: order.status };
       }),
+    };
+  }
+
+  /** Every delivery in progress with the rider's live position, for the operations map. */
+  @Get('deliveries/live')
+  async liveDeliveries(@Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    const orders = await this.prisma.order.findMany({
+      where: { status: { in: [...TRACKABLE_STATUSES] } },
+      include: { ...trackingInclude, customer: { select: { name: true } } },
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+    });
+    return {
+      data: orders.map((order) => ({ ...describeTracking(order), customerName: order.customer.name })),
     };
   }
 

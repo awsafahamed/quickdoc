@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { deliveryDistanceKm, maxDeliveryDistanceKm } from '../common/geo';
 import { issueHandoverCodes } from '../orders/handover-codes';
+import { loadTracking } from '../orders/tracking';
 import {
   initialPayment,
   notifyUsers,
@@ -408,6 +409,14 @@ export class CustomerController {
     const order = await this.prisma.order.findFirst({ where: { id, customerId: request.user.id }, include: customerOrderInclude });
     if (!order) throw new NotFoundException('Order was not found');
     return { data: serializeOrder(order, 'customer') };
+  }
+
+  /** Live delivery tracking for the customer's own order (rider shown only while en route). */
+  @Get('orders/:id/tracking')
+  async orderTracking(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: { user: { id: string } }) {
+    const tracking = await loadTracking(this.prisma, { id, customerId: request.user.id });
+    if (!tracking) throw new NotFoundException('Order was not found');
+    return { data: tracking };
   }
 
   @Post('orders/:id/cancel')

@@ -5,6 +5,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOpt
 import { Prisma, type Order, type Shop } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { offerToNearbyRiders } from '../orders/dispatch';
+import { loadTracking } from '../orders/tracking';
 import { issueHandoverCodes } from '../orders/handover-codes';
 import { notifyCustomerOfStatus, serializeOrder, voidPendingPayment } from '../orders/order-lifecycle';
 import { PrismaService } from '../prisma/prisma.service';
@@ -367,6 +368,15 @@ export class ShopPortalController {
         take: 200,
       });
     return { data: orders.map((order) => serializeOrder(order, 'shop')) };
+  }
+
+  /** Where the assigned rider is, so staff know when to have the order at the counter. */
+  @Get('orders/:id/tracking')
+  async orderTracking(@Req() req: { user: { id: string } }, @Param('id', new ParseUUIDPipe()) id: string) {
+    const shop = await this.shopForOwner(req.user.id);
+    const tracking = await loadTracking(this.prisma, { id, shopId: shop.id });
+    if (!tracking) throw new BadRequestException('Order was not found for this shop');
+    return { data: tracking };
   }
 
   @Post('orders/:id/pickup-code')

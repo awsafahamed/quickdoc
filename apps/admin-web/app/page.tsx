@@ -9,6 +9,7 @@ import {
 } from './admin-api';
 import PlatformCatalogPage from './catalog-page';
 import SupportAdminPage from './support-page';
+import { LiveDeliveriesPage } from './live-deliveries';
 
 type AdminView =
   | 'overview'
@@ -17,6 +18,7 @@ type AdminView =
   | 'riders'
   | 'agents'
   | 'orders'
+  | 'live'
   | 'services'
   | 'finance'
   | 'support'
@@ -38,6 +40,7 @@ const nav: { id: AdminView; label: string; icon: string }[] = [
   { id: 'shops', label: 'Print shops', icon: 'shop' },
   { id: 'riders', label: 'Riders', icon: 'route' },
   { id: 'agents', label: 'Attestation agents', icon: 'agents' },
+  { id: 'live', label: 'Live deliveries', icon: 'route' },
   { id: 'orders', label: 'All orders', icon: 'orders' },
   { id: 'services', label: 'Service catalogue', icon: 'tag' },
   { id: 'finance', label: 'Finance', icon: 'wallet' },
@@ -164,6 +167,7 @@ export default function AdminPortal() {
         {view === 'agents' && <AgentsPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
         {view === 'orders' && <OrdersPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
         {view === 'services' && <PlatformCatalogPage onSessionExpired={handleSessionExpired} />}
+        {view === 'live' && <LiveDeliveriesPage onSessionExpired={handleSessionExpired} />}
         {view === 'finance' && <FinancePage onSessionExpired={handleSessionExpired} />}
         {view === 'support' && <SupportAdminPage adminId={session.id} onSessionExpired={handleSessionExpired} />}
         {view === 'audit' && <AuditPage reloadKey={reloadKey} onSessionExpired={handleSessionExpired} />}
