@@ -30,6 +30,8 @@ import { randomUUID } from 'node:crypto';
 import { handoverCodeMatches, MAX_HANDOVER_ATTEMPTS } from '../orders/handover-codes';
 import { markCashCollected, notifyUsers } from '../orders/order-lifecycle';
 import { offerToNearbyRiders } from '../orders/dispatch';
+import { MIN_PING_INTERVAL_MS, TRACKABLE_STATUSES } from '../orders/tracking';
+import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service';
 import { calculateDeliveryFare } from './delivery-pricing';
 
@@ -113,6 +115,27 @@ class LocationDto {
   @Min(-180)
   @Max(180)
   longitude!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  accuracy?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  heading?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  speed?: number;
 }
 
 type AuthenticatedRequest = { user: { id: string; roles: string[] } };
@@ -331,7 +354,9 @@ export class RidersController {
           Order: {
             select: {
               reference: true,
-              Shop: { select: { name: true, address: true } },
+              deliveryDistanceKm: true,
+              deliverySpeed: true,
+              Shop: { select: { name: true, address: true, latitude: true, longitude: true } },
             },
           },
         },
@@ -694,8 +719,13 @@ export class RidersController {
     };
   }
 
+  /**
+   * Live GPS from the rider's phone while a delivery is in progress. Points are stored as a
+   * trail so the customer, shop and operations team can follow the delivery on a map.
+   */
   @Post('assignments/:id/location')
   @UseGuards(AuthGuard('jwt'))
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async location(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: LocationDto,
@@ -704,26 +734,39 @@ export class RidersController {
     const profile = await this.approvedProfileFor(request);
     const assignment = await this.prisma.deliveryAssignment.findFirst({
       where: { id, riderId: profile.userId },
-      select: { id: true },
+      select: { id: true, Order: { select: { status: true } } },
     });
     if (!assignment) throw new NotFoundException('Delivery assignment was not found');
-    return {
-      data: await this.prisma.riderAvailability.upsert({
+    if (!(TRACKABLE_STATUSES as readonly string[]).includes(assignment.Order.status)) {
+      throw new ConflictException('Location sharing ends when the delivery is finished');
+    }
+    const now = new Date();
+    const last = await this.prisma.deliveryLocation.findFirst({
+      where: { assignmentId: id },
+      orderBy: { recordedAt: 'desc' },
+      select: { recordedAt: true },
+    });
+    const recorded = !last || now.getTime() - last.recordedAt.getTime() >= MIN_PING_INTERVAL_MS;
+    await this.prisma.$transaction([
+      ...(recorded ? [this.prisma.deliveryLocation.create({
+        data: {
+          id: randomUUID(),
+          assignmentId: id,
+          latitude: dto.latitude,
+          longitude: dto.longitude,
+          accuracyM: dto.accuracy === undefined ? null : Math.round(dto.accuracy * 10) / 10,
+          headingDeg: dto.heading === undefined ? null : Math.round(dto.heading * 10) / 10,
+          speedMps: dto.speed === undefined ? null : Math.round(dto.speed * 100) / 100,
+          recordedAt: now,
+        },
+      })] : []),
+      this.prisma.riderAvailability.upsert({
         where: { riderId: profile.userId },
-        create: {
-          riderId: profile.userId,
-          online: true,
-          latitude: dto.latitude,
-          longitude: dto.longitude,
-          updatedAt: new Date(),
-        },
-        update: {
-          latitude: dto.latitude,
-          longitude: dto.longitude,
-          updatedAt: new Date(),
-        },
+        create: { riderId: profile.userId, online: true, latitude: dto.latitude, longitude: dto.longitude, updatedAt: now },
+        update: { latitude: dto.latitude, longitude: dto.longitude, updatedAt: now },
       }),
-    };
+    ]);
+    return { data: { recorded, recordedAt: now } };
   }
 
   @Get('me/earnings')

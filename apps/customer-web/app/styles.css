@@ -577,3 +577,40 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .payment-option strong { display: block; font-size: 14px; }
 .payment-option small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 textarea, input, select, button { font-family: inherit; }
+
+/* ===== Live delivery tracking ===== */
+.track-button { gap: 8px; }
+.track-button__dot { width: 8px; height: 8px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px #ffffff55; animation: share-blink 1.4s ease-in-out infinite; }
+@keyframes share-blink { 50% { opacity: .3; } }
+.tracking-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; }
+.tracking-backdrop { position: absolute; inset: 0; border: 0; background: #17212b80; }
+.tracking-sheet { position: relative; display: grid; grid-template-rows: auto minmax(280px, 1fr) auto; width: min(720px, 94vw); height: min(820px, 92vh); overflow: hidden; background: #fff; border-radius: 20px; box-shadow: 0 24px 60px #17212b40; }
+.tracking-sheet__header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.tracking-sheet__header strong, .tracking-sheet__header small { display: block; }
+.tracking-sheet__header small { color: var(--muted); font-size: 12px; }
+.tracking-close { display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink); background: var(--surface); border: 0; border-radius: 50%; font-size: 24px; line-height: 1; cursor: pointer; }
+.tracking-map { height: 100%; border-radius: 0; }
+.tracking-panel { display: grid; gap: 12px; max-height: 46vh; overflow: auto; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+.tracking-panel h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.tracking-sub { margin: -6px 0 0; color: var(--muted); font-size: 14px; }
+.tracking-warning { margin: 0; padding: 10px 12px; color: #8a5a00; background: #fff7e6; border-radius: 10px; font-size: 13px; }
+.tracking-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tracking-steps li { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.tracking-steps i { height: 4px; background: var(--line); border-radius: 2px; }
+.tracking-steps li.done { color: var(--ink); }
+.tracking-steps li.done i { background: var(--blue); }
+.tracking-rider { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 12px; background: var(--surface); border-radius: 14px; }
+.tracking-rider strong, .tracking-rider small { display: block; }
+.tracking-rider small { color: var(--muted); font-size: 12px; }
+.tracking-rider__avatar { display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue); background: var(--blue-soft); border-radius: 50%; font-weight: 800; }
+.tracking-call { display: grid; place-items: center; min-width: 64px; min-height: 40px; padding: 0 14px; color: #fff; background: var(--green); border-radius: 20px; font-weight: 700; text-decoration: none; }
+.tracking-pin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.tracking-pin span, .tracking-pin small { color: var(--muted); font-size: 12px; }
+.tracking-pin strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; letter-spacing: .2em; }
+.tracking-pin small { flex-basis: 100%; }
+@media (max-width: 680px) {
+  .tracking-layer { display: block; }
+  .tracking-sheet { width: 100vw; height: 100dvh; border-radius: 0; grid-template-rows: auto 1fr auto; padding-top: env(safe-area-inset-top); }
+  .tracking-panel { border-radius: 20px 20px 0 0; margin-top: -18px; background: #fff; position: relative; z-index: 600; box-shadow: 0 -8px 24px #17212b14; }
+}
+@media (prefers-reduced-motion: reduce) { .track-button__dot { animation: none; } }

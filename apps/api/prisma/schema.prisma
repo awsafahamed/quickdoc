@@ -351,8 +351,24 @@ model DeliveryAssignment {
   Order                 Order                   @relation(fields: [orderId], references: [id])
   RiderProfile          RiderProfile            @relation(fields: [riderId], references: [userId])
   DeliveryStatusHistory DeliveryStatusHistory[]
+  DeliveryLocation      DeliveryLocation[]
 
   @@index([riderId, assignedAt])
+}
+
+/// GPS points reported by the rider while a delivery is in progress (live tracking trail).
+model DeliveryLocation {
+  id                 String             @id @db.Uuid
+  assignmentId       String             @db.Uuid
+  latitude           Decimal            @db.Decimal(10, 7)
+  longitude          Decimal            @db.Decimal(10, 7)
+  accuracyM          Decimal?           @db.Decimal(8, 1)
+  headingDeg         Decimal?           @db.Decimal(5, 1)
+  speedMps           Decimal?           @db.Decimal(6, 2)
+  recordedAt         DateTime           @default(now())
+  DeliveryAssignment DeliveryAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, recordedAt])
 }
 
 model DeliveryStatusHistory {

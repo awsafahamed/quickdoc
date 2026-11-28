@@ -1,6 +1,7 @@
 'use client';
 
 import { geocodeAddress } from '../geocode';
+import { TrackingSheet } from './tracking-sheet';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import CustomerSupportPage from './support-page';
 import PrintRequestFlow, { type PrintOrderSummary, type SavedDocument } from './print-request';
@@ -131,7 +132,9 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
   const [comment, setComment] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [open, setOpen] = useState(false);
+  const [tracking, setTracking] = useState(false);
   const isPrint = order.type === 'Print & Deliver';
+  const trackable = isPrint && Boolean(order.backendId) && ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(order.status);
   const problem = ['REJECTED', 'CANCELLED', 'DELIVERY_FAILED'].includes(order.status);
   const lastReason = order.details?.timeline.find((event) => event.reason && ['REJECTED', 'CANCELLED', 'DELIVERY_FAILED', 'CANCELLED_BY_CUSTOMER'].includes(event.status))?.reason;
   const cancellable = order.backendId && (isPrint ? PRINT_CANCELLABLE.includes(order.status) : order.status === 'PICKUP_SCHEDULED');
@@ -151,6 +154,7 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
       </div>
       <div className="order-row__status"><span className={`status-dot status-dot--${order.tone}`} />{statusText[order.status] ?? order.status.replaceAll('_', ' ').toLowerCase()}<small>{order.date}</small></div>
       <div className="order-row__actions">
+        {trackable && <button className="button button--secondary button--small track-button" type="button" onClick={() => setTracking(true)}><span className="track-button__dot" aria-hidden="true" />Track rider</button>}
         {order.details && <button className="button button--quiet button--small" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Hide details' : 'Details'}</button>}
         {order.status === 'DELIVERED' && order.backendId && actions && <button className="button button--secondary button--small" type="button" onClick={() => actions.onConfirmDelivery(order)}>Confirm delivery</button>}
         {showPin && actions && <button className="button button--quiet button--small" type="button" onClick={() => actions.onNewPin(order)}>{order.deliveryPin ? 'New PIN' : 'Issue PIN'}</button>}
@@ -163,6 +167,7 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
             </form>
           : <button className="button button--quiet button--small" type="button" onClick={() => setReviewing(true)}>Rate order</button>)}
       </div>
+      {tracking && order.backendId && <TrackingSheet orderId={order.backendId} deliveryPin={order.deliveryPin} onClose={() => setTracking(false)} />}
       {open && order.details && <div className="order-details">
         {order.details.lines.length > 0 && <dl className="order-details__lines">{order.details.lines.map((line, index) => <div key={`${line.label}-${index}`}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}</dl>}
         {order.details.breakdown.length > 0 && <dl className="order-details__money">{order.details.breakdown.map((line) => <div key={line.label} className={line.label.startsWith('Total') || line.label.startsWith('Quoted') ? 'order-details__total' : ''}><dt>{line.label}</dt><dd>{money(order.details!.currency, line.amount)}</dd></div>)}</dl>}
