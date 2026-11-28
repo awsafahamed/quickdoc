@@ -12,10 +12,12 @@ export class HealthController {
   ) {}
 
   @Get()
-  getHealth(): { status: 'ok'; service: string; timestamp: string } {
+  getHealth(): { status: 'ok'; service: string; version: string; timestamp: string } {
     return {
       status: 'ok',
       service: 'print-attest-api',
+      // Render sets RENDER_GIT_COMMIT, so operators can confirm which commit is live.
+      version: (process.env.RENDER_GIT_COMMIT ?? process.env.APP_VERSION ?? 'development').slice(0, 7),
       timestamp: new Date().toISOString(),
     };
   }
