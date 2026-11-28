@@ -9,6 +9,8 @@ export interface AgentProfile {
   id: string;
   businessName: string;
   address: string;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
   phone: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
   isOpen: boolean;
@@ -195,3 +197,6 @@ export async function apiRequest<T>(
 
   return parseResponse<T>(response);
 }
+
+/** Details an agent submits or edits; the location lets customers' distances be calculated. */
+export type AgentProfileValues = Pick<AgentProfile, 'businessName' | 'address' | 'phone'> & { latitude?: number; longitude?: number };

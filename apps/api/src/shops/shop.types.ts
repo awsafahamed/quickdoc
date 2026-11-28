@@ -3,6 +3,9 @@ export interface PrintShop {
   name: string;
   description: string;
   address: string;
+  /** Public shop location, shown on the customer's delivery map. */
+  latitude: number;
+  longitude: number;
   distanceKm: number | null;
   rating: number;
   reviewCount: number;

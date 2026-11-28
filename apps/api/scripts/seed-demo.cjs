@@ -293,6 +293,8 @@ async function seedPartnerProfiles() {
       userId: ids.agent,
       businessName: 'ClearPath Document Services',
       address: '21 Ward Place, Colombo 07, Sri Lanka',
+      latitude: 6.9135,
+      longitude: 79.8687,
       phone: '+94112345680',
       status: 'APPROVED',
       isOpen: true,
@@ -300,6 +302,8 @@ async function seedPartnerProfiles() {
     update: {
       businessName: 'ClearPath Document Services',
       address: '21 Ward Place, Colombo 07, Sri Lanka',
+      latitude: 6.9135,
+      longitude: 79.8687,
       phone: '+94112345680',
       status: 'APPROVED',
       isOpen: true,

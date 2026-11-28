@@ -528,3 +528,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.wizard-progress { display: flex; gap: 6px; margin: 14px 0 4px; }
+.wizard-progress span { display: flex; flex: 1; align-items: center; gap: 6px; padding-top: 8px; color: #657280; border-top: 3px solid #e3e8ee; font-size: 12px; font-weight: 600; }
+.wizard-progress span i { display: grid; width: 20px; height: 20px; place-items: center; color: #fff; background: #155eef; border-radius: 50%; font-size: 11px; font-style: normal; }
+.wizard-progress span.done, .wizard-progress span.current { color: #17212b; border-top-color: #155eef; }
+.wizard-progress span:not(.done):not(.current) i { color: #657280; background: #eef1f4; }
+.wizard-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: end; }
+.wizard-actions .secondary-action { min-height: 42px; }
+.location-card { display: grid; gap: 6px; padding: 14px; background: #f8fafc; border: 1px solid #e3e8ee; border-radius: 10px; }
+.location-card strong { font-size: 13px; }
+.location-card span { color: #657280; font-size: 12px; line-height: 1.45; }
+.location-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.location-actions .secondary-action { margin-top: 4px; }
+.form-note { margin: 0; color: #657280; font-size: 12px; line-height: 1.5; }

@@ -45,6 +45,8 @@ model AgentProfile {
   user           User         @relation(fields: [userId], references: [id])
   businessName   String
   address        String
+  latitude       Decimal?     @db.Decimal(10, 7)
+  longitude      Decimal?     @db.Decimal(10, 7)
   phone          String
   status         ApprovalStatus @default(PENDING)
   isOpen         Boolean      @default(false)
