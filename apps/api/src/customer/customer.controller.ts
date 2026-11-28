@@ -249,7 +249,7 @@ export class CustomerController {
       data: await this.prisma.user.findUnique({
         where: { id: request.user.id },
         select: {
-          id: true, email: true, name: true, emailVerified: true, createdAt: true, updatedAt: true,
+          id: true, email: true, name: true, emailVerified: true, isGuest: true, createdAt: true, updatedAt: true,
           CustomerProfile: true, UserRole: true,
         },
       }),
@@ -259,8 +259,9 @@ export class CustomerController {
   @Patch('me')
   async updateMe(@Req() request: { user: { id: string } }, @Body() dto: ProfileDto) {
     const email = dto.email?.trim().toLowerCase();
-    const current = await this.prisma.user.findUniqueOrThrow({ where: { id: request.user.id }, select: { email: true } });
-    const emailChanged = Boolean(email && email !== current.email);
+    const current = await this.prisma.user.findUniqueOrThrow({ where: { id: request.user.id }, select: { email: true, isGuest: true } });
+    // Guests add an email by saving their account, which also sets a password.
+    const emailChanged = Boolean(email && email !== current.email && !current.isGuest);
     if (emailChanged) {
       const taken = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
       if (taken) throw new ConflictException('Another account already uses this email');

@@ -5,7 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
-import { ChangePasswordDto, LoginDto, RegisterDto, ResetPasswordDto, ResetRequestDto, OtpRequestDto, OtpVerifyDto, ShopOwnerRegisterDto } from './auth.dto';
+import { ChangePasswordDto, ClaimGuestDto, GuestDto, LoginDto, RegisterDto, ResetPasswordDto, ResetRequestDto, OtpRequestDto, OtpVerifyDto, ShopOwnerRegisterDto } from './auth.dto';
 
 export type RegistrationRole = 'CUSTOMER' | 'SHOP_OWNER' | 'RIDER' | 'AGENT';
 
@@ -263,6 +263,81 @@ export class AuthService {
       this.prisma.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
     return this.issueSession(user.id, user.email, user.UserRole.map((role) => role.role));
+  }
+
+  /**
+   * Guest checkout: a lightweight customer account identified only by name and phone. It uses
+   * every normal customer feature on this device and can be saved as a full account later.
+   */
+  async createGuest(dto: GuestDto) {
+    const user = await this.prisma.user.create({
+      data: {
+        email: `guest-${randomUUID()}@guest.quickdoc.invalid`,
+        name: dto.name.trim(),
+        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 12),
+        isGuest: true,
+        CustomerProfile: { create: { phone: dto.phone.trim() } },
+        UserRole: { create: { role: 'CUSTOMER' } },
+      },
+    });
+    const session = await this.issueSession(user.id, user.email, ['CUSTOMER']);
+    return { ...session, user: { ...session.user, isGuest: true } };
+  }
+
+  /**
+   * Saves a guest's orders under a real account. A new email upgrades the guest in place; an
+   * email that already has an account requires that account's password, and the guest's
+   * orders, documents, addresses, bookings and notifications are moved into it.
+   */
+  async claimGuest(guestId: string, dto: ClaimGuestDto) {
+    const guest = await this.prisma.user.findUnique({ where: { id: guestId }, include: { CustomerProfile: true } });
+    if (!guest || guest.suspended) throw new UnauthorizedException('This guest session has ended. Sign in again.');
+    if (!guest.isGuest) throw new BadRequestException('This account is already saved');
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email }, include: { UserRole: true, CustomerProfile: true } });
+
+    if (!existing) {
+      const passwordHash = await bcrypt.hash(dto.password, 12);
+      const user = await this.prisma.$transaction(async (transaction) => {
+        await transaction.refreshSession.updateMany({ where: { userId: guest.id, revokedAt: null }, data: { revokedAt: new Date() } });
+        return transaction.user.update({
+          where: { id: guest.id },
+          data: { email, passwordHash, isGuest: false, emailVerified: false, ...(dto.name ? { name: dto.name.trim() } : {}) },
+          include: { UserRole: true },
+        });
+      });
+      return { ...(await this.issueSession(user.id, user.email, user.UserRole.map((item) => item.role))), merged: false };
+    }
+
+    const valid = await bcrypt.compare(dto.password, existing.passwordHash);
+    if (existing.suspended) throw new UnauthorizedException('That account is suspended. Contact QuickDoc support.');
+    if (!valid) {
+      throw new ConflictException('This email already has a QuickDoc account. Enter that account’s password to move your guest orders into it.');
+    }
+    const target = existing.id;
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.order.updateMany({ where: { customerId: guest.id }, data: { customerId: target } });
+      await transaction.attestationJob.updateMany({ where: { customerId: guest.id }, data: { customerId: target } });
+      await transaction.document.updateMany({ where: { userId: guest.id }, data: { userId: target } });
+      await transaction.address.updateMany({ where: { userId: guest.id }, data: { userId: target } });
+      await transaction.notification.updateMany({ where: { userId: guest.id }, data: { userId: target } });
+      await transaction.review.updateMany({ where: { userId: guest.id }, data: { userId: target } });
+      await transaction.supportTicket.updateMany({ where: { customerId: guest.id }, data: { customerId: target } });
+      await transaction.supportTicketMessage.updateMany({ where: { senderId: guest.id }, data: { senderId: target } });
+      if (!existing.UserRole.some((item) => item.role === 'CUSTOMER')) {
+        await transaction.userRole.create({ data: { userId: target, role: 'CUSTOMER' } });
+      }
+      await transaction.customerProfile.upsert({
+        where: { userId: target },
+        create: { userId: target, phone: guest.CustomerProfile?.phone ?? null },
+        update: existing.CustomerProfile?.phone ? {} : { phone: guest.CustomerProfile?.phone ?? null },
+      });
+      // Retire the guest identity; its sessions stop working immediately.
+      await transaction.refreshSession.updateMany({ where: { userId: guest.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await transaction.user.update({ where: { id: guest.id }, data: { suspended: true } });
+    });
+    const roles = [...new Set([...existing.UserRole.map((item) => item.role), 'CUSTOMER'])];
+    return { ...(await this.issueSession(target, existing.email, roles)), merged: true };
   }
 
   async requestOtp(_dto: OtpRequestDto) {

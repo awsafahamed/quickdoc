@@ -66,6 +66,8 @@ export default function CustomerRegisterPage() {
           <button className="button button--primary auth-submit" type="submit" disabled={loading}>{loading ? 'Creating account…' : 'Create account'} <span>→</span></button>
         </form>
         <button className="auth-back" type="button" onClick={() => router.push('/login')}>Already have an account? Sign in</button>
+        <div className="auth-or"><span>or</span></div>
+        <button className="button button--secondary auth-guest" type="button" onClick={() => router.push('/guest')}>Continue as guest</button>
       </section>
     </main>
   );

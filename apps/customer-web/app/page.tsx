@@ -50,6 +50,7 @@ export default function HomePage() {
           </p>
           <div className="marketing-hero__actions">
             <a className="marketing-button" href="/register">Create your account <ArrowIcon /></a>
+            <a className="marketing-link" href="/guest">or continue as guest</a>
             <a className="marketing-text-link" href="#services">Explore services</a>
           </div>
 
@@ -121,7 +122,7 @@ export default function HomePage() {
                 <h3>Print &amp; Deliver</h3>
                 <p>Upload a PDF, choose print details, get a quote and select an eligible nearby shop.</p>
               </div>
-              <a href="/register" aria-label="Create an account to start Print and Deliver">Start a print request <ArrowIcon /></a>
+              <a href="/guest?next=print" aria-label="Start a print request, no account needed">Start a print request <ArrowIcon /></a>
             </article>
             <article className="service-row">
               <span className="service-row__icon service-row__icon--return" aria-hidden="true"><ReturnIcon /></span>
