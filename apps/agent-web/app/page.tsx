@@ -89,10 +89,9 @@ function formatDate(value: string) {
 
 function getAddress(value: Record<string, unknown> | string) {
   if (typeof value === 'string') return value;
-  const parts = Object.values(value).filter(
-    (part): part is string | number => typeof part === 'string' || typeof part === 'number',
-  );
-  return parts.join(', ') || 'Address details unavailable';
+  const line = typeof value?.line === 'string' ? value.line : '';
+  const contact = [value?.contactName, value?.contactPhone].filter((part): part is string => typeof part === 'string' && part.length > 0).join(' · ');
+  return [line, contact && `Contact: ${contact}`].filter(Boolean).join(' — ') || 'Address details unavailable';
 }
 
 export default function AgentPortal() {

@@ -38,8 +38,8 @@ export class PrivateLocalStorageController {
       `%${character.charCodeAt(0).toString(16).toUpperCase()}`
     ));
     response
-      .setHeader('Content-Type', 'application/pdf')
-      .setHeader('Content-Disposition', `inline; filename*=UTF-8''${safeFileName}`)
+      .setHeader('Content-Type', document.mimeType)
+      .setHeader('Content-Disposition', `${document.inline ? 'inline' : 'attachment'}; filename*=UTF-8''${safeFileName}`)
       .setHeader('Cache-Control', 'private, no-store')
       .status(200)
       .send(document.body);
@@ -59,7 +59,7 @@ export class PrivateUploadController {
   ): Promise<void> {
     const body: unknown = request.body;
     if (!Buffer.isBuffer(body)) {
-      throw new BadRequestException('PDF upload body is missing or larger than 25 MB');
+      throw new BadRequestException('The upload is empty or larger than 25 MB');
     }
     await this.storage.writeUpload(token, request.get('content-type'), body);
     response.status(204).end();

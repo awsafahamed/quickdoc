@@ -76,6 +76,9 @@ export default function AttestationRequestFlow({
   const [agentsLoading, setAgentsLoading] = useState(false);
   const [agentId, setAgentId] = useState('');
   const [pickupAddress, setPickupAddress] = useState('');
+  const [someoneElseAtPickup, setSomeoneElseAtPickup] = useState(false);
+  const [pickupContactName, setPickupContactName] = useState('');
+  const [pickupContactPhone, setPickupContactPhone] = useState('');
   const [returnAddress, setReturnAddress] = useState('');
   const [pickupDistanceKm, setPickupDistanceKm] = useState('5');
   const [returnDistanceKm, setReturnDistanceKm] = useState('5');
@@ -145,6 +148,7 @@ export default function AttestationRequestFlow({
     && Number.isFinite(returnDistance) && returnDistance >= 0 && returnDistance <= 200;
   const today = localDateValue(new Date());
   const detailsValid = Boolean(selectedAgent && pickupAddress.trim().length >= 5
+    && (!someoneElseAtPickup || (pickupContactName.trim().length >= 2 && /^\+[1-9][0-9]{6,14}$/.test(pickupContactPhone.replace(/[\s()-]/g, ''))))
     && returnAddress.trim().length >= 5 && pickupDate >= today && pickupSlot && distancesValid);
   const quoteExpiresAt = quote ? Date.parse(quote.expiresAt) : Number.NaN;
   const quoteIsCurrent = Boolean(quote && Number.isFinite(quoteExpiresAt) && quoteExpiresAt > Date.now());
@@ -164,6 +168,7 @@ export default function AttestationRequestFlow({
           pickupDistanceKm: pickupDistance,
           returnDistanceKm: returnDistance,
           express,
+          ...(someoneElseAtPickup ? { pickupContactName: pickupContactName.trim(), pickupContactPhone: pickupContactPhone.replace(/[\s()-]/g, '') } : {}),
         }),
       });
       if (!response.ok) throw await getApiError(response, 'A booking quote could not be calculated');
@@ -208,6 +213,7 @@ export default function AttestationRequestFlow({
           pickupDistanceKm: pickupDistance,
           returnDistanceKm: returnDistance,
           express,
+          ...(someoneElseAtPickup ? { pickupContactName: pickupContactName.trim(), pickupContactPhone: pickupContactPhone.replace(/[\s()-]/g, '') } : {}),
         }),
       });
       if (!response.ok) throw await getApiError(response, 'Your booking could not be placed');
@@ -301,6 +307,11 @@ export default function AttestationRequestFlow({
               <label className="field-label">Return address
                 <input autoComplete="street-address" value={returnAddress} onChange={(event) => setReturnAddress(event.target.value)} placeholder="Where should we return your originals?" />
               </label>
+              <label className="consent-row recipient-toggle"><input type="checkbox" checked={someoneElseAtPickup} onChange={(event) => setSomeoneElseAtPickup(event.target.checked)} /><span>Someone else will hand over and receive the documents (for example, family while you are abroad)</span></label>
+              {someoneElseAtPickup && <div className="booking-fields">
+                <label className="field-label">Contact name<input value={pickupContactName} onChange={(event) => setPickupContactName(event.target.value)} placeholder="Who meets the rider" /></label>
+                <label className="field-label">Contact phone<input type="tel" value={pickupContactPhone} onChange={(event) => setPickupContactPhone(event.target.value)} placeholder="+94 77 123 4567" /></label>
+              </div>}
               {pickupAddress.trim().length >= 5 && pickupAddress !== returnAddress && (
                 <button className="text-button text-button--muted" type="button" onClick={() => setReturnAddress(pickupAddress)}>Use pickup address for return</button>
               )}

@@ -88,7 +88,7 @@ describe('CustomerController private documents', () => {
     );
 
     expect(result.data.objectKey).toMatch(/^private\/customers\/customer-id\/[0-9a-f-]+\.pdf$/);
-    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.data.objectKey);
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(result.data.objectKey, 'pdf');
     expect(result.data.expiresIn).toBe(300);
   });
 

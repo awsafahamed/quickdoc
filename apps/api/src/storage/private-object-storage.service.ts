@@ -22,6 +22,7 @@ import { createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from '
 import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
+import { assertFileMatches, countOfficePages, formatForFile, formatForStoredKey, imageToPdf } from './document-formats';
 
 type LocalStorageOperation = 'upload' | 'preview';
 type LocalStorageToken = {
@@ -29,6 +30,8 @@ type LocalStorageToken = {
   operation: LocalStorageOperation;
   expiresAt: number;
   fileName?: string;
+  /** Extension of the file the customer selected (images are converted on upload). */
+  source?: string;
 };
 
 const MAX_DOCUMENT_SIZE_BYTES = 25 * 1024 * 1024;
@@ -47,7 +50,7 @@ export async function countPdfPages(document: Uint8Array): Promise<number> {
   if (pageCount > MAX_PDF_PAGES) throw new BadRequestException(`PDFs can have at most ${MAX_PDF_PAGES} pages`);
   return pageCount;
 }
-const CUSTOMER_PDF_KEY = /^private\/customers\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i;
+const CUSTOMER_PDF_KEY = /^private\/customers\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:pdf|docx|pptx|odt|odp)$/i;
 /**
  * Each storage setting accepts the QuickDoc name or the standard AWS name, so either
  * S3_BUCKET or AWS_S3_BUCKET (and so on) works in the host's environment settings.
@@ -367,14 +370,14 @@ export class PrivateObjectStorageService {
    * only talk to an origin that already allows the portals (no bucket CORS needed), and the
    * API validates the PDF before it is stored privately.
    */
-  async createUploadUrl(objectKey: string): Promise<string> {
+  async createUploadUrl(objectKey: string, sourceExt = 'pdf'): Promise<string> {
     if (!CUSTOMER_PDF_KEY.test(objectKey) && !SHOP_CATALOG_PDF_KEY.test(objectKey)) {
       throw new BadRequestException('Private document key is invalid');
     }
     // Fail fast when the configured backend is unusable (missing path or bucket settings).
     if (this.driver === 'local') this.localObjectPath(objectKey);
     else void this.bucket;
-    const token = this.createLocalToken({ objectKey, operation: 'upload', expiresAt: Math.floor(Date.now() / 1000) + 300 });
+    const token = this.createLocalToken({ objectKey, operation: 'upload', expiresAt: Math.floor(Date.now() / 1000) + 300, source: sourceExt });
     return `${this.apiBaseUrl()}/storage/upload/${token}`;
   }
 
@@ -383,17 +386,19 @@ export class PrivateObjectStorageService {
     return this.writeUpload(token, contentType, body);
   }
 
-  async writeUpload(token: string, contentType: string | undefined, body: Buffer): Promise<void> {
-    const { objectKey } = this.verifyLocalToken(token, 'upload');
-    if (contentType?.split(';', 1)[0].trim().toLowerCase() !== 'application/pdf') {
-      throw new BadRequestException('Only PDF documents are supported');
+  async writeUpload(token: string, _contentType: string | undefined, upload: Buffer): Promise<void> {
+    const { objectKey, source } = this.verifyLocalToken(token, 'upload');
+    const format = formatForFile(`upload.${source ?? 'pdf'}`);
+    if (!format || format.storedExt !== objectKey.split('.').pop()?.toLowerCase()) {
+      throw new BadRequestException('Storage link is invalid or expired');
     }
-    if (!Buffer.isBuffer(body) || body.length === 0 || body.length > MAX_DOCUMENT_SIZE_BYTES) {
-      throw new BadRequestException('PDF must be between 1 byte and 25 MB');
+    if (!Buffer.isBuffer(upload) || upload.length === 0 || upload.length > MAX_DOCUMENT_SIZE_BYTES) {
+      throw new BadRequestException('Files must be between 1 byte and 25 MB');
     }
-    if (body.subarray(0, 5).toString('ascii') !== '%PDF-') {
-      throw new BadRequestException('The uploaded file is not a valid PDF');
-    }
+    // The file's own bytes decide its type; browsers report content types inconsistently.
+    assertFileMatches(upload, format);
+    const body = format.kind === 'image' ? Buffer.from(await imageToPdf(upload)) : upload;
+    const storedMime = format.storedMime;
 
     if (this.driver === 's3') {
       // Conditional write: refuse to overwrite instead of a separate existence check,
@@ -403,7 +408,7 @@ export class PrivateObjectStorageService {
           Bucket: this.bucket,
           Key: objectKey,
           Body: body,
-          ContentType: 'application/pdf',
+          ContentType: storedMime,
           ContentLength: body.length,
           IfNoneMatch: '*',
         }));
@@ -436,45 +441,50 @@ export class PrivateObjectStorageService {
    * Confirms the uploaded object matches the declared size, is a readable PDF, and
    * returns the page count taken from the file itself (never from the client).
    */
-  async verifyPdfUpload(objectKey: string, expectedSizeBytes: number): Promise<number> {
+  /** Reads a stored object's bytes, or null when it does not exist. */
+  private async readObject(objectKey: string): Promise<Uint8Array | null> {
+    if (this.driver === 'local') {
+      try {
+        return await readFile(this.localObjectPath(objectKey));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+      }
+    }
+    const response = await this.s3<{ Body?: { transformToByteArray(): Promise<Uint8Array> } }>(
+      new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }),
+      'read uploaded document',
+      { allowNotFound: true },
+    );
+    return response ? (await response.Body?.transformToByteArray()) ?? null : null;
+  }
+
+  /**
+   * Confirms an uploaded document is complete and readable, and returns the page count taken
+   * from the file itself (never from the client). Converted images are checked as PDFs and
+   * report their stored size, since conversion changes the size.
+   */
+  async verifyUpload(objectKey: string, expectedSizeBytes: number, options: { converted?: boolean } = {}): Promise<{ pageCount: number; sizeBytes: number; mimeType: string }> {
     if (!CUSTOMER_PDF_KEY.test(objectKey) && !SHOP_CATALOG_PDF_KEY.test(objectKey)) {
       throw new BadRequestException('Private document key is invalid');
     }
-    if (this.driver === 'local') {
-      let document: Buffer;
-      try {
-        document = await readFile(this.localObjectPath(objectKey));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          throw new BadRequestException('Uploaded PDF was not found');
-        }
-        throw error;
-      }
-      if (document.length !== expectedSizeBytes) {
-        throw new BadRequestException('Uploaded PDF metadata does not match the selected file');
-      }
-      if (document.subarray(0, 5).toString('ascii') !== '%PDF-') {
-        throw new BadRequestException('The uploaded file is not a valid PDF');
-      }
-      return countPdfPages(document);
+    const document = await this.readObject(objectKey);
+    if (!document) throw new BadRequestException('The uploaded file was not found. Upload it again.');
+    if (!options.converted && document.length !== expectedSizeBytes) {
+      throw new BadRequestException('The uploaded file does not match the selected file. Upload it again.');
     }
-
-    // One read returns both the bytes and the stored content type.
-    const response = await this.s3<{ ContentType?: string; Body?: { transformToByteArray(): Promise<Uint8Array> } }>(
-      new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }),
-      'read uploaded PDF',
-      { allowNotFound: true },
-    );
-    if (!response) throw new BadRequestException('Uploaded PDF was not found. Upload it again.');
-    const document = await response.Body?.transformToByteArray();
-    if (!document || document.length !== expectedSizeBytes) {
-      throw new BadRequestException('Uploaded PDF metadata does not match the selected file');
-    }
-    if (new TextDecoder().decode(document.subarray(0, 5)) !== '%PDF-') {
-      throw new BadRequestException('The uploaded file is not a valid PDF');
-    }
-    return countPdfPages(document);
+    const format = formatForStoredKey(objectKey);
+    assertFileMatches(document, format);
+    const pageCount = format.kind === 'office' ? countOfficePages(document, format) : await countPdfPages(document);
+    return { pageCount, sizeBytes: document.length, mimeType: format.storedMime };
   }
+
+  /** PDF-only check kept for the shop catalogue. */
+  async verifyPdfUpload(objectKey: string, expectedSizeBytes: number): Promise<number> {
+    if (!objectKey.toLowerCase().endsWith('.pdf')) throw new BadRequestException('Only PDF documents are supported here');
+    return (await this.verifyUpload(objectKey, expectedSizeBytes)).pageCount;
+  }
+
 
   async copyCatalogPdfToCustomer(sourceKey: string, destinationKey: string): Promise<void> {
     if (!SHOP_CATALOG_PDF_KEY.test(sourceKey) || !CUSTOMER_PDF_KEY.test(destinationKey)) {
@@ -504,6 +514,9 @@ export class PrivateObjectStorageService {
   }
 
   async createPreviewUrl(objectKey: string, fileName: string): Promise<string> {
+    const format = formatForStoredKey(objectKey);
+    // PDFs open in the browser; Office files download so the viewer's own app opens them.
+    const disposition = format.kind === 'pdf' ? 'inline' : 'attachment';
     if (this.driver === 'local') {
       this.localObjectPath(objectKey);
       return this.localUrl({
@@ -519,13 +532,13 @@ export class PrivateObjectStorageService {
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: objectKey,
-      ResponseContentType: 'application/pdf',
-      ResponseContentDisposition: `inline; filename*=UTF-8''${safeFileName}`,
+      ResponseContentType: format.storedMime,
+      ResponseContentDisposition: `${disposition}; filename*=UTF-8''${safeFileName}`,
     });
     return getSignedUrl(await this.clientForBucket(), command, { expiresIn: 300 });
   }
 
-  async readLocalPreview(token: string): Promise<{ body: Buffer; fileName: string }> {
+  async readLocalPreview(token: string): Promise<{ body: Buffer; fileName: string; mimeType: string; inline: boolean }> {
     if (this.driver !== 'local') {
       throw new ServiceUnavailableException('Local document storage is disabled');
     }
@@ -534,7 +547,8 @@ export class PrivateObjectStorageService {
       throw new BadRequestException('Storage link is invalid or expired');
     }
     try {
-      return { body: await readFile(this.localObjectPath(objectKey)), fileName };
+      const format = formatForStoredKey(objectKey);
+      return { body: await readFile(this.localObjectPath(objectKey)), fileName, mimeType: format.storedMime, inline: format.kind === 'pdf' };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new NotFoundException('Uploaded PDF was not found');

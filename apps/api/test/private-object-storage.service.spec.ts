@@ -55,6 +55,8 @@ describe('PrivateObjectStorageService local test backend', () => {
     await expect(storage.readLocalPreview(previewToken)).resolves.toEqual({
       body: pdf,
       fileName: 'local test.pdf',
+      mimeType: 'application/pdf',
+      inline: true,
     });
 
     await storage.deleteObject(key);
@@ -91,6 +93,8 @@ describe('PrivateObjectStorageService local test backend', () => {
     await expect(storage.readLocalPreview(previewToken)).resolves.toEqual({
       body: pdf,
       fileName: 'selected.pdf',
+      mimeType: 'application/pdf',
+      inline: true,
     });
   });
 
