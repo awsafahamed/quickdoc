@@ -288,7 +288,7 @@ export default function ShopPortal() {
         if (!session.data.roles.includes('SHOP_OWNER')) {
           window.sessionStorage.removeItem('shop-access-token');
           if (active) {
-            setAuthError('This account does not have shop-owner access.');
+            setAuthError('This email isn’t registered as a shop yet. Choose Create shop account with the same email and password to add shop access.');
             setAuth('anonymous');
           }
           return;
@@ -404,7 +404,7 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
       } else {
         const loggedIn = await api<Envelope<{ accessToken: string; refreshToken: string; user: { roles: string[] } }>>('/auth/login', { method: 'POST', json: { email: email.trim(), password } });
         if (!loggedIn.data.user.roles.includes('SHOP_OWNER')) {
-          setError('This account does not have shop-owner access. Use a shop-owner account or create one.');
+          setError('This email isn’t registered as a shop yet. Choose Create shop account and use the same email and password to add a shop to your QuickDoc account.');
           return;
         }
         window.sessionStorage.setItem('shop-access-token', loggedIn.data.accessToken);

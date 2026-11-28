@@ -127,7 +127,7 @@ export default function AgentPortal() {
         const identity = await apiRequest<{ id: string; roles: string[] }>('/auth/session');
         if (!identity.roles.includes('AGENT')) {
           clearSession();
-          throw new Error('This account does not have agent access.');
+          throw new Error('This email isn’t registered as an agent yet. Create an agent account with the same email and password to add agent access.');
         }
         if (!active) return;
         setSession(current);
@@ -188,7 +188,7 @@ export default function AgentPortal() {
         body: { email: values.email, password: values.password },
       });
       if (!signedIn.user.roles.includes('AGENT')) {
-        throw new Error('This account does not have agent access. Sign in with an agent account.');
+        throw new Error('This email isn’t registered as an agent yet. Choose Create account and use the same email and password to add agent access to your QuickDoc account.');
       }
       saveSession(signedIn);
       setSession(signedIn);

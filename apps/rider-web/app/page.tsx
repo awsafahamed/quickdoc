@@ -463,7 +463,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           data: { accessToken: string; refreshToken: string; user: { roles: string[] } };
         };
         if (!result.data.user.roles.includes('RIDER')) {
-          throw new Error('This account does not have a rider profile. Create a rider account to apply.');
+          throw new Error('This email isn’t registered as a rider yet. Choose Create account and use the same email and password to add rider access to your QuickDoc account.');
         }
         const profileResponse = await fetch(`${API_URL}/riders/me`, {
           headers: { Authorization: `Bearer ${result.data.accessToken}` },
