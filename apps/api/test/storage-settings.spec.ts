@@ -107,6 +107,22 @@ describe('S3 storage settings', () => {
     expect(url.searchParams.get('X-Amz-Credential')).toContain('/us-east-1/s3/');
   });
 
+  it('explains settings mistakes and network failures instead of returning a 500', async () => {
+    const badRegion = storageWith({ ...awsNames, AWS_REGION: 'Asia Pacific (Sydney)' });
+    await expect(badRegion.checkHealth()).rejects.toThrow('AWS_REGION must be a region code');
+
+    const badKey = storageWith({ ...awsNames, AWS_ACCESS_KEY_ID: 'AKIA EXAMPLE 123456' });
+    await expect(badKey.checkHealth()).rejects.toThrow('AWS_ACCESS_KEY_ID looks malformed');
+
+    const offline = storageWith(awsNames);
+    (offline as unknown as { client: unknown }).client = {
+      send: jest.fn().mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND bucket.s3.example'), { code: 'ENOTFOUND' })),
+    };
+    const error = await offline.checkHealth().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect((error as Error).message).toContain('address could not be found');
+  });
+
   it('does not warn about missing storage when only AWS_* names are configured', () => {
     const warn = jest.spyOn(require('@nestjs/common').Logger.prototype, 'warn').mockImplementation(() => undefined);
     validateEnvironment({ ...awsNames, DATABASE_URL: 'postgresql://x', JWT_SECRET: 'x'.repeat(40), WEB_ORIGINS: 'https://a.example' });
