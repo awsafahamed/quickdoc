@@ -108,8 +108,31 @@ describe('S3 storage settings', () => {
   });
 
   it('explains settings mistakes and network failures instead of returning a 500', async () => {
-    const badRegion = storageWith({ ...awsNames, AWS_REGION: 'Asia Pacific (Sydney)' });
-    await expect(badRegion.checkHealth()).rejects.toThrow('AWS_REGION must be a region code');
+    // An unusable region with no way to detect the real one is explained, showing the value.
+    const badRegion = storageWith({ ...awsNames, AWS_REGION: 'ap-south-east-2' }, { detectRegion: true });
+    (badRegion as unknown as { client: unknown }).client = null;
+    jest.spyOn(badRegion as unknown as { getClient: () => unknown }, 'getClient').mockImplementation(function (this: { invalidRegion?: string; client: unknown }) {
+      this.invalidRegion = 'ap-south-east-2';
+      this.client = { send: jest.fn().mockRejectedValue(new Error('offline')) };
+      return this.client;
+    });
+    await expect(badRegion.checkHealth()).rejects.toThrow('AWS_REGION is "ap-south-east-2"');
+
+    // A mistyped region is recovered by asking S3 where the bucket is.
+    const typo = storageWith({ ...awsNames, AWS_REGION: 'ap-south-east-2' }, { detectRegion: true });
+    const sends: string[] = [];
+    jest.spyOn(typo as unknown as { buildClient: (region: string) => unknown }, 'buildClient').mockImplementation((region: string) => ({
+      region,
+      send: jest.fn(async (command: { constructor: { name: string } }) => {
+        sends.push(`${command.constructor.name}@${region}`);
+        if (command.constructor.name === 'HeadBucketCommand') {
+          throw Object.assign(new Error('Moved'), { name: 'PermanentRedirect', $metadata: { httpStatusCode: 301 }, $response: { headers: { 'x-amz-bucket-region': 'ap-southeast-2' } } });
+        }
+        return {};
+      }),
+    }));
+    await expect(typo.checkHealth()).resolves.toEqual(expect.objectContaining({ status: 'ok', region: 'ap-southeast-2', note: expect.stringContaining('AWS_REGION=ap-southeast-2') }));
+    expect(sends).toEqual(['HeadBucketCommand@us-east-1', 'PutObjectCommand@ap-southeast-2', 'GetObjectCommand@ap-southeast-2', 'DeleteObjectCommand@ap-southeast-2']);
 
     const badKey = storageWith({ ...awsNames, AWS_ACCESS_KEY_ID: 'AKIA EXAMPLE 123456' });
     await expect(badKey.checkHealth()).rejects.toThrow('AWS_ACCESS_KEY_ID looks malformed');

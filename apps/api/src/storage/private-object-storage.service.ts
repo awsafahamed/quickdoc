@@ -66,6 +66,7 @@ const SHOP_CATALOG_PDF_KEY = new RegExp(CUSTOMER_PDF_KEY.source.replace('custome
 export class PrivateObjectStorageService {
   private client: S3Client | null = null;
   private regionResolved = false;
+  private invalidRegion: string | undefined;
   private bucketRegion: string | undefined;
   private readonly logger = new Logger('DocumentStorage');
   private readonly ephemeralSigningSecret = randomBytes(32);
@@ -120,9 +121,6 @@ export class PrivateObjectStorageService {
     }
     // Catch copy-paste mistakes with a clear message instead of a low-level network error.
     // Values are never echoed back, only described.
-    if (!/^[a-z]{2}(-gov|-iso[a-z]*)?-[a-z]+-\d{1,2}$/.test(region) && !this.setting(STORAGE_SETTING_NAMES.endpoint)) {
-      throw new ServiceUnavailableException(`AWS_REGION must be a region code such as ap-southeast-2 (only lower-case letters, digits and dashes). The current value has ${region.length} characters and is not a valid code.`);
-    }
     if (!/^[A-Za-z0-9]{16,128}$/.test(accessKeyId)) {
       throw new ServiceUnavailableException('AWS_ACCESS_KEY_ID looks malformed. It should be only letters and digits (for example AKIA followed by 16 characters), with no spaces or quotes.');
     }
@@ -145,11 +143,29 @@ export class PrivateObjectStorageService {
     });
   }
 
+  /** AWS_REGION with copy-paste noise removed (case, quotes, invisible characters). */
+  private configuredRegion(): string | undefined {
+    const raw = this.setting(STORAGE_SETTING_NAMES.region);
+    return raw?.toLowerCase().replace(/[\u200B-\u200D\uFEFF"'`.,;]/g, '').trim();
+  }
+
+  private static isRegionCode(region: string | undefined): region is string {
+    return Boolean(region && /^[a-z]{2}(-gov|-iso[a-z]*)?-[a-z]+-\d{1,2}$/.test(region));
+  }
+
   private getClient(): S3Client {
     if (this.client) return this.client;
-    const region = this.setting(STORAGE_SETTING_NAMES.region);
-    if (!region) throw new ServiceUnavailableException('Private document storage is not configured');
-    this.client = this.buildClient(region);
+    const region = this.configuredRegion();
+    const custom = Boolean(this.setting(STORAGE_SETTING_NAMES.endpoint));
+    if (!region && custom) throw new ServiceUnavailableException('Private document storage is not configured');
+    if (!custom && !PrivateObjectStorageService.isRegionCode(region)) {
+      // Keep working: start from us-east-1 and let bucket region detection find the real one.
+      this.invalidRegion = this.setting(STORAGE_SETTING_NAMES.region) ?? '';
+      this.logger.warn(`AWS_REGION "${this.invalidRegion}" is not a valid region code; detecting the bucket's region instead.`);
+      this.client = this.buildClient('us-east-1');
+      return this.client;
+    }
+    this.client = this.buildClient(region!);
     return this.client;
   }
 
@@ -168,13 +184,17 @@ export class PrivateObjectStorageService {
     } catch (error) {
       const failure = error as { BucketRegion?: string; $response?: { headers?: Record<string, string> }; $metadata?: unknown };
       detected = failure.BucketRegion ?? failure.$response?.headers?.['x-amz-bucket-region'];
-      if (!detected && !failure.$metadata) return client; // network problem: try again next time
+      // Network problem: try again next time, unless the configured region is unusable anyway.
+      if (!detected && !failure.$metadata && this.invalidRegion === undefined) return client;
+    }
+    if (!detected && this.invalidRegion !== undefined) {
+      throw new ServiceUnavailableException(`AWS_REGION is "${this.invalidRegion}", which is not a valid region code, and the bucket's region could not be detected. Set AWS_REGION to your bucket's region code, for example ap-southeast-2.`);
     }
     this.regionResolved = true;
-    const configured = this.setting(STORAGE_SETTING_NAMES.region);
+    const configured = this.invalidRegion === undefined ? this.configuredRegion() : undefined;
     if (detected && detected !== configured) {
       this.bucketRegion = detected;
-      this.logger.warn(`AWS_REGION is "${configured}" but bucket "${this.bucket}" is in "${detected}". Using "${detected}". Update AWS_REGION to remove this warning.`);
+      this.logger.warn(`AWS_REGION is "${this.invalidRegion ?? configured}" but bucket "${this.bucket}" is in "${detected}". Using "${detected}". Set AWS_REGION=${detected} to remove this warning.`);
       this.client = this.buildClient(detected);
     } else if (detected) {
       this.bucketRegion = detected;
@@ -330,14 +350,14 @@ export class PrivateObjectStorageService {
     await this.s3(new GetObjectCommand({ Bucket: this.bucket, Key: key }), 'health read');
     await this.s3(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }), 'health delete');
     const configuredRegion = this.setting(STORAGE_SETTING_NAMES.region);
-    const region = this.bucketRegion ?? configuredRegion;
+    const region = this.bucketRegion ?? this.configuredRegion();
     return {
       status: 'ok',
       driver: 's3',
       bucket: this.bucket,
       region,
       ...(region !== configuredRegion
-        ? { configuredRegion, note: `Working, using the bucket's real region. Set AWS_REGION=${region} in your host settings to match.` }
+        ? { configuredRegion, note: `Working, using the bucket's real region. Set AWS_REGION=${region} (exactly ${region?.length ?? 0} characters) in your host settings to match.` }
         : {}),
     };
   }
