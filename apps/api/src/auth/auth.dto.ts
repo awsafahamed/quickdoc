@@ -123,3 +123,11 @@ export class ClaimGuestDto {
   @Length(2, 120)
   name?: string;
 }
+
+export class DeleteAccountDto {
+  /** Required for full accounts; guests have no password. */
+  @IsOptional()
+  @IsString()
+  @Length(1, 128)
+  password?: string;
+}

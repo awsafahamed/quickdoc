@@ -863,6 +863,47 @@ function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: stri
   </div>;
 }
 
+/** Self-service deletion, required for apps on the App Store and Google Play. */
+function DeleteAccountCard({ guest }: { guest: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const remove = async () => {
+    if (!window.confirm('Delete your QuickDoc account? Your profile, saved addresses and documents are removed and you are signed out. This cannot be undone.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
+      const response = await fetch(`${apiUrl}/auth/account/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.sessionStorage.getItem('print-attest-access-token') ?? ''}` },
+        body: JSON.stringify(guest ? {} : { password }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { message?: string | string[] } | null;
+        throw new Error((Array.isArray(result?.message) ? result?.message.join(' ') : result?.message) || 'Your account could not be deleted.');
+      }
+      window.sessionStorage.clear();
+      ['print-attest-refresh-token', 'print-attest-session'].forEach((key) => window.localStorage.removeItem(key));
+      window.location.href = '/app';
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your account could not be deleted.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="panel delete-account">
+    <h3>Delete account</h3>
+    <p>Removes your name, contact details, saved addresses and uploaded files. Past orders stay with the shop without your details.</p>
+    {!open ? <button className="button button--quiet delete-account__open" type="button" onClick={() => setOpen(true)}>Delete my account</button> : <>
+      {!guest && <label className="field-label">Current password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+      {error && <p className="flow-error" role="alert">{error}</p>}
+      <div className="form-actions"><button className="button delete-account__confirm" type="button" disabled={busy || (!guest && !password)} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete permanently'}</button><button className="button button--quiet" type="button" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>Cancel</button></div>
+    </>}
+  </div>;
+}
+
 function ChangePasswordCard() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -933,5 +974,5 @@ function ProfilePage({ session, onSave, onLogout, onSaveAccount }: { session: Cu
       setSaving(false);
     }
   };
-  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>{session?.guest ? 'Guest checkout' : 'Customer account'}</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><PhoneInput value={form.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />{!session?.guest && <label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>}{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div>{session?.guest ? <div className="profile-security panel"><span className="trust-note__icon"><Icon name="shield" /></span><h3>Save your account</h3><p>Add an email and password to keep your orders, see them on any device and order faster next time.</p><button className="button button--primary" type="button" onClick={onSaveAccount}>Save account</button></div> : <ChangePasswordCard />}</div></section>;
+  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>{session?.guest ? 'Guest checkout' : 'Customer account'}</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><PhoneInput value={form.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />{!session?.guest && <label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>}{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div>{session?.guest ? <div className="profile-security panel"><span className="trust-note__icon"><Icon name="shield" /></span><h3>Save your account</h3><p>Add an email and password to keep your orders, see them on any device and order faster next time.</p><button className="button button--primary" type="button" onClick={onSaveAccount}>Save account</button></div> : <ChangePasswordCard />}<DeleteAccountCard guest={Boolean(session?.guest)} /></div></section>;
 }

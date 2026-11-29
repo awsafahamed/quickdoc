@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { ChangePasswordDto, ClaimGuestDto, GoogleExchangeDto, GuestDto, LoginDto, OtpRequestDto, OtpVerifyDto, RefreshDto, RegisterDto, ResetPasswordDto, ResetRequestDto, ShopOwnerRegisterDto } from './auth.dto';
+import { ChangePasswordDto, DeleteAccountDto, ClaimGuestDto, GoogleExchangeDto, GuestDto, LoginDto, OtpRequestDto, OtpVerifyDto, RefreshDto, RegisterDto, ResetPasswordDto, ResetRequestDto, ShopOwnerRegisterDto } from './auth.dto';
 
 // Credential endpoints are attractive brute-force targets; keep their per-IP budget small.
 @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -88,6 +88,13 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async claimGuest(@Req() request: { user: { id: string } }, @Body() dto: ClaimGuestDto) {
     return { data: await this.auth.claimGuest(request.user.id, dto) };
+  }
+
+  @Post('account/delete')
+  @UseGuards(AuthGuard('jwt'))
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async deleteAccount(@Req() request: { user: { id: string } }, @Body() dto: DeleteAccountDto) {
+    return { data: await this.auth.deleteAccount(request.user.id, dto) };
   }
 
   @Post('password/change')

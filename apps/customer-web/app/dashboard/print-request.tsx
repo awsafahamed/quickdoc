@@ -2,6 +2,7 @@
 
 import { detectCurrentAddress, geocodeAddress, type CurrentAddress, type GeocodedAddress as FoundAddress } from '../geocode';
 import { LiveMap } from '../live-map';
+import { currentPosition } from '../native';
 import { ChangeEvent, DragEvent, useEffect, useState } from 'react';
 
 type ViewStep = 1 | 2 | 3;
@@ -456,18 +457,12 @@ export default function PrintRequestFlow({
 
   const requestCustomerLocation = () => {
     setLocationMessage('');
-    if (!navigator.geolocation) {
-      setLocationMessage('Location is not available here. Search by document, shop, or area instead.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setCustomerLocation({ latitude: coords.latitude, longitude: coords.longitude });
+    currentPosition({ highAccuracy: false })
+      .then((position) => {
+        setCustomerLocation({ latitude: position.latitude, longitude: position.longitude });
         setLocationMessage(step === 3 ? 'Delivery location set. Your total has been updated for this location.' : 'Showing the closest matching documents and shops first.');
-      },
-      () => setLocationMessage('Location access was not available. Search by document, shop, or area instead.'),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-    );
+      })
+      .catch((cause: unknown) => setLocationMessage(cause instanceof Error ? cause.message : 'Location access was not available. Search by document, shop, or area instead.'));
   };
 
   const previewCatalogDocument = async (catalogDocument: CatalogDocument) => {

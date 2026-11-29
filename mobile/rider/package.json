@@ -1,0 +1,38 @@
+{
+  "name": "quickdoc-mobile-rider",
+  "private": true,
+  "version": "1.0.0",
+  "description": "QuickDoc Rider native app for iOS and Android (Capacitor).",
+  "quickdoc": {
+    "displayName": "QuickDoc Rider",
+    "startUrl": "https://rider-web-blue.vercel.app/",
+    "brand": "#16A34A"
+  },
+  "scripts": {
+    "web": "node ../scripts/prepare-web.mjs",
+    "brand": "node ../scripts/brand.mjs rider",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#16A34A' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0B1220'",
+    "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs rider",
+    "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
+    "ios:open": "npm run sync && cap open ios",
+    "configure": "node ../scripts/configure-native.mjs rider"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/geolocation": "8.2.6",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/network": "8.0.1",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4",
+    "@capacitor-community/background-geolocation": "1.3.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.3",
+    "sharp": "0.33.5",
+    "typescript": "5.6.3"
+  }
+}

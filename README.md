@@ -109,6 +109,8 @@ Customers can order without registering: **Continue as guest**, on the home, sig
 
 ## Order lifecycle and money flow
 
+**Mobile apps.** `mobile/customer` (QuickDoc) and `mobile/rider` (QuickDoc Rider) are Capacitor apps for iOS and Android. The **Mobile apps** GitHub Action builds them and publishes Android test APKs as a GitHub release. See [mobile/README.md](mobile/README.md) for building, signing and publishing to the App Store and Google Play.
+
 **Super admin panel** (admin portal) manages the whole platform. Every change is written to the audit log.
 - **Operations:**
   - Overview: today's orders, this month's value and commission, live status counts, and items needing attention.
