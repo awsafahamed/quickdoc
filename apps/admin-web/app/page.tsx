@@ -490,9 +490,30 @@ function SettingsPage({ onSessionExpired }: { onSessionExpired: () => void }) {
     }
   };
   return <section className="admin-content"><PageHeading title="Platform settings" description="Stored platform defaults." />
+    <DeploymentVersions />
     {error && <ErrorNotice message={error} onRetry={() => window.location.reload()} />}
     <form className="settings-card" onSubmit={save} aria-busy={loading || saving}><label>Currency code<input autoComplete="off" maxLength={8} required value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></label><label>Default country<input autoComplete="country-name" maxLength={80} required value={country} onChange={(event) => setCountry(event.target.value)} /></label><p className="operational-note">These defaults are stored in the platform settings record. Payment routing, tax, and legal configuration are not implemented here.</p>{message && <p className="success-notice" role="status">{message}</p>}<button className="primary-action" type="submit" disabled={loading || saving || !currency.trim() || !country.trim()}>{saving ? 'Saving…' : 'Save settings'}</button></form>
   </section>;
+}
+
+/** Which code each service is running; the two should come from the same commit after a release. */
+function DeploymentVersions() {
+  const [api, setApi] = useState<{ version?: string; ok: boolean } | null>(null);
+  const [adminFeatures, setAdminFeatures] = useState<boolean | null>(null);
+  useEffect(() => {
+    const base = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+    fetch(`${base}/health`, { cache: 'no-store' })
+      .then(async (response) => setApi({ ok: response.ok, ...(await response.json().catch(() => ({}))) }))
+      .catch(() => setApi({ ok: false }));
+    adminRequest('/admin/rules').then(() => setAdminFeatures(true)).catch((reason: unknown) => setAdminFeatures(!(reason instanceof AdminApiError && reason.status === 404)));
+  }, []);
+  const portal = process.env.NEXT_PUBLIC_BUILD_VERSION ?? 'local';
+  return <div className="settings-card version-card">
+    <div><span>Admin portal</span><strong>{portal}</strong></div>
+    <div><span>API server</span><strong>{api ? (api.ok ? api.version ?? 'unknown' : 'unreachable') : 'checking…'}</strong></div>
+    {adminFeatures === false && <p className="error-notice" role="alert"><span>The API server is older than this admin panel: People, Business rules, Attestation bookings, Reviews and Announcements will not load. Redeploy the API on Render (Manual Deploy → Deploy latest commit), then reload.</span></p>}
+    {adminFeatures && api?.ok && <p className="operational-note">API and admin portal are compatible.</p>}
+  </div>;
 }
 
 function StatusBadge({ status }: { status: string }) {

@@ -9,6 +9,8 @@ const apiUrl =
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
+    // Shown in Settings so a stale API or portal deploy is easy to spot.
+    NEXT_PUBLIC_BUILD_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7),
   },
 };
 
