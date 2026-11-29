@@ -2,6 +2,7 @@
 
 import 'leaflet/dist/leaflet.css';
 import './live-map.css';
+import { resolvedTheme, useResolvedTheme } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLngExpression, Map as LeafletMap, Marker, Polyline } from 'leaflet';
 
@@ -33,8 +34,12 @@ type Props = {
   minimal?: boolean;
 };
 
-// Muted basemap so pins and routes carry the colour (CARTO Positron). Override with NEXT_PUBLIC_MAP_TILE_URL.
-const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+// Muted basemaps so pins and routes carry the colour (CARTO Positron / Dark Matter), switched with
+// the app theme. NEXT_PUBLIC_MAP_TILE_URL overrides both.
+const TILE_URLS = {
+  light: process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  dark: process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+};
 const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 const glyphs: Record<MapMarker['kind'], string> = {
@@ -64,6 +69,9 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
   const leaflet = useRef<typeof import('leaflet') | null>(null);
   const markerLayers = useRef(new Map<string, Marker>());
   const iconCache = useRef(new Map<string, string>());
+  const tiles = useRef<import('leaflet').TileLayer | null>(null);
+  const theme = useResolvedTheme();
+  useEffect(() => { tiles.current?.setUrl(TILE_URLS[theme]); }, [theme]);
   const trailLayer = useRef<Polyline | null>(null);
   const routeLayer = useRef<Polyline | null>(null);
   const lastFit = useRef<string | undefined>(undefined);
@@ -76,7 +84,7 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
       leaflet.current = L;
       map.current = L.map(container.current, { zoomControl: !minimal, attributionControl: true }).setView([7.8731, 80.7718], 7);
       map.current.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
-      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map.current);
+      tiles.current = L.tileLayer(TILE_URLS[resolvedTheme()], { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map.current);
       // Pins glide between GPS fixes, but must snap while the camera zooms.
       const host = container.current;
       map.current.on('zoomstart', () => host.classList.add('live-map--zooming'));

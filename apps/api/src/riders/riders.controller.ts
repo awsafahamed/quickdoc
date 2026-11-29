@@ -210,7 +210,12 @@ export class RidersController {
   @Post('register')
   @UseGuards(AuthGuard('jwt'))
   async register(@Req() request: AuthenticatedRequest, @Body() dto: RiderProfileDto) {
-    this.assertRider(request);
+    // Any signed-in QuickDoc account (for example one created with Google) can apply to ride:
+    // the application starts PENDING and an admin approves it. Refresh the session afterwards
+    // so the new RIDER role is in the access token.
+    if (!request.user.roles.includes('RIDER')) {
+      await this.prisma.userRole.upsert({ where: { userId_role: { userId: request.user.id, role: 'RIDER' } }, create: { userId: request.user.id, role: 'RIDER' }, update: {} });
+    }
     return {
       data: await this.prisma.riderProfile.upsert({
         where: { userId: request.user.id },
@@ -241,6 +246,33 @@ export class RidersController {
         where: { userId: profile.userId },
         include: { RiderAvailability: true },
       }),
+    };
+  }
+
+  /** Profile numbers: completed rides, document runs, customer rating, member since. */
+  @Get('me/stats')
+  @UseGuards(AuthGuard('jwt'))
+  async stats(@Req() request: AuthenticatedRequest) {
+    const profile = await this.profileFor(request);
+    const riderId = profile.userId;
+    const [deliveries, documentRuns, ratings, user, firstAssignment] = await Promise.all([
+      this.prisma.deliveryAssignment.count({ where: { riderId, Order: { status: { in: ['DELIVERED', 'COMPLETED'] } } } }),
+      this.prisma.courierTask.count({ where: { riderId, status: 'DELIVERED' } }),
+      this.prisma.review.aggregate({ where: { riderRating: { not: null }, Order: { DeliveryAssignment: { riderId } } }, _avg: { riderRating: true }, _count: { riderRating: true } }),
+      this.prisma.user.findUnique({ where: { id: riderId }, select: { name: true, email: true, createdAt: true } }),
+      this.prisma.deliveryAssignment.findFirst({ where: { riderId }, orderBy: { assignedAt: 'asc' }, select: { assignedAt: true } }),
+    ]);
+    return {
+      data: {
+        name: user?.name ?? 'Rider',
+        email: user?.email ?? null,
+        memberSince: user?.createdAt ?? firstAssignment?.assignedAt ?? null,
+        totalRides: deliveries + documentRuns,
+        deliveries,
+        documentRuns,
+        rating: ratings._count.riderRating ? Number((ratings._avg.riderRating ?? 0).toFixed(1)) : null,
+        ratingCount: ratings._count.riderRating,
+      },
     };
   }
 

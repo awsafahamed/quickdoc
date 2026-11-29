@@ -18,6 +18,14 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+
+/** Which app started Google sign-in, so the callback returns there (web page or mobile deep link). */
+export type GoogleOAuthTarget = { app: 'customer' | 'rider'; native: boolean };
+const DEFAULT_GOOGLE_TARGET: GoogleOAuthTarget = { app: 'customer', native: false };
+export function parseGoogleOAuthTarget(value: unknown): GoogleOAuthTarget {
+  const [app, mode] = typeof value === 'string' ? value.split(':') : [];
+  return { app: app === 'rider' ? 'rider' : 'customer', native: mode === 'native' };
+}
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
@@ -169,7 +177,7 @@ export class AuthService {
     if (!apiKey || !sender) {
       throw new ServiceUnavailableException('Password reset email delivery is not configured');
     }
-    const resetUrl = new URL('/reset-password', this.getCustomerWebOrigin());
+    const resetUrl = new URL('/reset-password', dto.app === 'rider' ? this.getRiderWebOrigin() : this.getCustomerWebOrigin());
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
@@ -525,16 +533,28 @@ export class AuthService {
     return this.issueSession(user.id, user.email, user.UserRole.map((role) => role.role));
   }
 
-  getGoogleLoginRedirect(loginCode: string) {
-    const redirect = new URL('/login', this.getCustomerWebOrigin());
-    redirect.searchParams.set('google_code', loginCode);
+  getGoogleLoginRedirect(loginCode: string, target: GoogleOAuthTarget = DEFAULT_GOOGLE_TARGET) {
+    return this.googleReturnUrl(target, 'google_code', loginCode);
+  }
+
+  getGoogleLoginErrorRedirect(target: GoogleOAuthTarget = DEFAULT_GOOGLE_TARGET) {
+    return this.googleReturnUrl(target, 'google_error', 'sign_in_failed');
+  }
+
+  /** Where Google sign-in returns: the app's login page, or its deep link when started from the mobile app. */
+  private googleReturnUrl(target: GoogleOAuthTarget, key: string, value: string) {
+    const redirect = target.native
+      ? new URL(`lk.quickdoc.${target.app}://auth`)
+      : new URL(target.app === 'rider' ? '/' : '/login', target.app === 'rider' ? this.getRiderWebOrigin() : this.getCustomerWebOrigin());
+    redirect.searchParams.set(key, value);
     return redirect.toString();
   }
 
-  getGoogleLoginErrorRedirect() {
-    const redirect = new URL('/login', this.getCustomerWebOrigin());
-    redirect.searchParams.set('google_error', 'sign_in_failed');
-    return redirect.toString();
+  private getRiderWebOrigin() {
+    const origin = process.env.RIDER_WEB_ORIGIN
+      ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3003');
+    if (!origin) throw new ServiceUnavailableException('Rider web origin is not configured');
+    return new URL(origin).origin;
   }
 
   private async issueSession(userId: string, email: string, roles: string[], familyId: string = randomUUID()) {

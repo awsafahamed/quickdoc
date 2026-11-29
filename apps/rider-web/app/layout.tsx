@@ -3,6 +3,8 @@ import './styles.css';
 import './theme.css';
 import { SessionRefresh } from './session-refresh';
 import { UiHost } from './ui';
+import { ThemeSync } from './theme';
+import { themeBootScript } from './theme-script';
 
 export const metadata: Metadata = {
   title: 'QuickDoc Rider',
@@ -17,5 +19,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head><body><ThemeSync /><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
 }

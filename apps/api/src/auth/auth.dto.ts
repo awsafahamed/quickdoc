@@ -1,4 +1,4 @@
-import { IsEmail, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { IsEmail, IsIn, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -75,6 +75,11 @@ export class GoogleExchangeDto {
 export class ResetRequestDto {
   @IsEmail()
   email!: string;
+
+  /** Which app the reset link opens (defaults to the customer app). */
+  @IsOptional()
+  @IsIn(['customer', 'rider'])
+  app?: 'customer' | 'rider';
 }
 
 export class ResetPasswordDto {

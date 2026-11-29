@@ -74,5 +74,14 @@
 	<string>QuickDoc opens your photos when you choose an image to print.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>lk.quickdoc.customer</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

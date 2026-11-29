@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { startGoogleSignIn } from '../native';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
 
@@ -95,7 +96,7 @@ export default function LoginPage() {
         <div className="auth-social">
           <button type="button" onClick={() => {
             const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
-            window.location.assign(`${apiUrl}/auth/oauth/google`);
+            startGoogleSignIn(apiUrl, 'customer', '/login');
           }}>
             <span className="google-mark" aria-hidden="true">G</span>
             Continue with Google

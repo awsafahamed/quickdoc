@@ -5,7 +5,8 @@ import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { OrderChatSheet, ShopsView } from './shops';
 import { AdaptiveHome } from './adaptive-home';
-import { confirmDialog, DayPicker, Select, toast } from '../ui';
+import { confirmDialog, Segmented, toast } from '../ui';
+import { useThemeChoice, type ThemeChoice } from '../theme';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import CustomerSupportPage from './support-page';
 import PrintRequestFlow, { type PrintOrderSummary, type SavedDocument } from './print-request';
@@ -89,7 +90,7 @@ export type OrderActions = {
   onConfirmDelivery: (order: Order) => void;
   onCancel: (order: Order) => void;
   onNewPin: (order: Order) => void;
-  onReview: (order: Order, shopRating: number, comment: string) => Promise<void>;
+  onReview: (order: Order, shopRating: number, comment: string, riderRating?: number) => Promise<void>;
 };
 type CustomerSession = { name: string; email: string; phone: string; guest?: boolean };
 
@@ -135,6 +136,7 @@ function Icon({ name }: { name: IconName }) {
 
 function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) {
   const [rating, setRating] = useState(0);
+  const [riderRating, setRiderRating] = useState(0);
   const [comment, setComment] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [open, setOpen] = useState(false);
@@ -170,8 +172,9 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
         {showPin && actions && <button className="button button--quiet button--small" type="button" onClick={() => actions.onNewPin(order)}>{order.deliveryPin ? 'New PIN' : 'Issue PIN'}</button>}
         {cancellable && actions && <button className="button button--quiet button--small" type="button" onClick={() => void confirmDialog({ title: `Cancel ${order.id}?`, body: 'The shop stops work on it and you won’t be charged. This can’t be undone.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order', tone: 'danger' }).then((ok) => { if (ok) actions.onCancel(order); })}>Cancel</button>}
         {isPrint && order.status === 'COMPLETED' && !order.reviewed && actions && (reviewing
-          ? <form className="review-form" onSubmit={(event) => { event.preventDefault(); if (rating) void actions.onReview(order, rating, comment).then(() => setReviewing(false)); }}>
-              <span role="radiogroup" aria-label="Rate the shop">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} className={value <= rating ? 'star star--on' : 'star'} onClick={() => setRating(value)}>★</button>)}</span>
+          ? <form className="review-form" onSubmit={(event) => { event.preventDefault(); if (rating) void actions.onReview(order, rating, comment, riderRating || undefined).then(() => setReviewing(false)); }}>
+              <span className="review-row"><small>Shop</small><span role="radiogroup" aria-label="Rate the shop">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`Shop ${value} star${value === 1 ? '' : 's'}`} className={value <= rating ? 'star star--on' : 'star'} onClick={() => setRating(value)}>★</button>)}</span></span>
+              <span className="review-row"><small>Rider</small><span role="radiogroup" aria-label="Rate the rider">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={riderRating === value} aria-label={`Rider ${value} star${value === 1 ? '' : 's'}`} className={value <= riderRating ? 'star star--on' : 'star'} onClick={() => setRiderRating(value)}>★</button>)}</span></span>
               <input value={comment} maxLength={1000} onChange={(event) => setComment(event.target.value)} placeholder="Optional comment" aria-label="Review comment" />
               <button className="button button--secondary button--small" type="submit" disabled={!rating}>Send</button>
             </form>
@@ -474,9 +477,9 @@ export default function CustomerDashboardPage() {
       setCustomerOrders((items) => items.map((item) => item.backendId === order.backendId ? { ...item, deliveryPin, handoverLocked: false } : item));
       setOrderNotice(`A new delivery PIN was issued for ${order.id}. The previous PIN no longer works.`);
     }),
-    onReview: (order, shopRating, comment) => runOrderAction(async () => {
+    onReview: (order, shopRating, comment, riderRating) => runOrderAction(async () => {
       if (!order.backendId) return;
-      await orderRequest(`/customer/orders/${encodeURIComponent(order.backendId)}/review`, { shopRating, comment: comment.trim() || undefined });
+      await orderRequest(`/customer/orders/${encodeURIComponent(order.backendId)}/review`, { shopRating, riderRating, comment: comment.trim() || undefined });
       setCustomerOrders((items) => items.map((item) => item.backendId === order.backendId ? { ...item, reviewed: true } : item));
       setOrderNotice(`Thanks for rating ${order.id}.`);
     }),
@@ -916,6 +919,13 @@ function ChangePasswordCard() {
   </form>;
 }
 
+function AppearanceSetting() {
+  const [choice, setChoice] = useThemeChoice();
+  return <section className="panel appearance-panel"><div><strong>Appearance</strong><small>Dark is easier on the eyes at night. Auto follows your phone.</small></div>
+    <Segmented ariaLabel="Appearance" value={choice} onChange={(value) => setChoice(value as ThemeChoice)} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'Auto' }]} />
+  </section>;
+}
+
 function ProfilePage({ session, onSave, onLogout, onSaveAccount }: { session: CustomerSession | null; onSave: (session: CustomerSession) => Promise<void>; onLogout: () => void; onSaveAccount: () => void }) {
   const [form, setForm] = useState<CustomerSession>(session ?? { name: '', email: '', phone: '' });
   const [saving, setSaving] = useState(false);
@@ -937,5 +947,5 @@ function ProfilePage({ session, onSave, onLogout, onSaveAccount }: { session: Cu
       setSaving(false);
     }
   };
-  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>{session?.guest ? 'Guest checkout' : 'Customer account'}</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><PhoneInput value={form.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />{!session?.guest && <label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>}{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div>{session?.guest ? <div className="profile-security panel"><span className="trust-note__icon"><Icon name="shield" /></span><h3>Save your account</h3><p>Add an email and password to keep your orders, see them on any device and order faster next time.</p><button className="button button--primary" type="button" onClick={onSaveAccount}>Save account</button></div> : <ChangePasswordCard />}<DeleteAccountCard guest={Boolean(session?.guest)} /></div></section>;
+  return <section className="simple-page"><p className="section-label">Account</p><h1>My profile</h1><p className="simple-page__description">Keep your contact details current so riders and support can reach you.</p><AppearanceSetting /><div className="profile-layout"><div className="panel profile-form"><div className="profile-heading"><span className="profile-large-avatar">{form.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'C'}</span><div><h2>{form.name || 'Your profile'}</h2><p>{session?.guest ? 'Guest checkout' : 'Customer account'}</p></div></div><label className="field-label">Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><PhoneInput value={form.phone} onChange={(phone) => setForm((current) => ({ ...current, phone }))} />{!session?.guest && <label className="field-label">Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="name@example.com" /></label>}{saveError && <p className="flow-error" role="alert">{saveError}</p>}{saved && <p className="profile-saved" role="status">Profile saved.</p>}<div className="form-actions"><button className="button button--primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button><button className="button button--quiet" type="button" onClick={onLogout}>Log out</button></div></div>{session?.guest ? <div className="profile-security panel"><span className="trust-note__icon"><Icon name="shield" /></span><h3>Save your account</h3><p>Add an email and password to keep your orders, see them on any device and order faster next time.</p><button className="button button--primary" type="button" onClick={onSaveAccount}>Save account</button></div> : <ChangePasswordCard />}<DeleteAccountCard guest={Boolean(session?.guest)} /></div></section>;
 }

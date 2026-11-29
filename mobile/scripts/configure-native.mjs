@@ -21,6 +21,17 @@ await edit('android/app/src/main/AndroidManifest.xml', (xml) => {
   for (const permission of permissions) {
     if (!xml.includes(`"${permission}"`)) xml = xml.replace('<uses-permission android:name="android.permission.INTERNET" />', `<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="${permission}" />`);
   }
+  // Deep link back from the system browser after Google sign-in: lk.quickdoc.<app>://auth?google_code=…
+  const scheme = `lk.quickdoc.${app}`;
+  if (!xml.includes(`android:scheme="${scheme}"`)) {
+    xml = xml.replace(/(<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>)/, `$1
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${scheme}" android:host="auth" />
+            </intent-filter>`);
+  }
   if (!xml.includes('android.hardware.location.gps')) xml = xml.replace('</manifest>', '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
   return xml;
 });
@@ -67,6 +78,7 @@ await edit('ios/App/App/Info.plist', (plist) => {
     if (!plist.includes(`<key>${key}</key>`)) entries += `\t<key>${key}</key>\n\t<string>${value}</string>\n`;
   }
   if (!plist.includes('<key>ITSAppUsesNonExemptEncryption</key>')) entries += '\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n';
+  if (!plist.includes('<key>CFBundleURLTypes</key>')) entries += `\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lk.quickdoc.${app}</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n`;
   if (rider && !plist.includes('<key>UIBackgroundModes</key>')) entries += '\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>location</string>\n\t</array>\n';
   return entries ? plist.replace(/<\/dict>\s*<\/plist>\s*$/, `${entries}</dict>\n</plist>\n`) : plist;
 });
