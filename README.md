@@ -111,6 +111,28 @@ Customers can order without registering: **Continue as guest**, on the home, sig
 
 ## Order lifecycle and money flow
 
+**Shops, items and chat.**
+- **Shops page:** customers browse every approved shop. Each shop's page shows:
+  - location and map
+  - opening hours
+  - printing prices and services
+  - rating and recent reviews
+  - ready-to-print catalogue documents
+  - **items for sale**
+- **Items for sale:** shops list items such as folders, pens, A4 paper and books under *Items for sale* (`ShopProduct`). Stock is optional.
+- **Ordering items:** customers can order items on their own from the shop page (cart → checkout), or add them to a print order. The order holds `OrderProductItem` lines and a `productSubtotal`.
+- **Order chat:** the customer and the shop can message each other on every order (`OrderMessage`). The shop sees an unread badge.
+
+**Riders carry attestation documents.** Each booking opens a `CourierTask` for the pickup (customer → agent). When the agent marks the documents ready for return, a second task opens for the return (agent → customer). Nearby online riders are notified and accept the task in the rider portal. The customer's pickup or return code confirms the handover at their end of each leg. Riders are paid their share of that leg's delivery fee. A rider-delivered return completes the booking and creates the agent's payout.
+
+**Business plans (Admin → Plans & fees).**
+- **Commission:** shops pay a commission on printing and items, using the standard rate or their plan's rate.
+- **Subscription:** shops on a subscription plan are billed a monthly fee. The maintenance job creates one `SUBSCRIPTION_FEE` settlement per shop per month, and the admin records the payment in Finance.
+- **Customer service fee:** a flat `SHOP_SERVICE_FEE` plus an optional percentage (`CUSTOMER_SERVICE_FEE_RATE`).
+- **Rider share:** `RIDER_DELIVERY_SHARE`. It also applies to attestation pickup and return legs.
+
+**One email, several roles.** A shop owner can deliver as a rider: in the rider portal, they sign up with the same email and password, and the account gains the rider role. Shop → Settings links to the rider portal.
+
 **Mobile apps.** `mobile/customer` (QuickDoc) and `mobile/rider` (QuickDoc Rider) are Capacitor apps for iOS and Android. The **Mobile apps** GitHub Action builds them and publishes Android test APKs as a GitHub release. See [mobile/README.md](mobile/README.md) for building, signing and publishing to the App Store and Google Play.
 
 **Super admin panel** (admin portal) manages the whole platform. Every change is written to the audit log.

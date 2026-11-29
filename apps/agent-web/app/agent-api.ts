@@ -34,6 +34,8 @@ export interface AttestationJob {
   estimatedReadyAt: string | null;
   createdAt: string;
   custodyEvents: CustodyEvent[];
+  /** Rider legs: collect originals from the customer, and return them. */
+  courierTasks?: { id: string; kind: 'ATTESTATION_PICKUP' | 'ATTESTATION_RETURN'; status: string; pickedUpAt: string | null; deliveredAt: string | null; rider: { phone: string | null; User: { name: string } } | null }[];
 }
 
 export interface AgentService {

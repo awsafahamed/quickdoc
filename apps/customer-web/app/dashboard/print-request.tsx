@@ -28,6 +28,8 @@ type Quote = {
   expiresAt: string;
   shopServiceTotal?: number;
   shopServices?: { code: string; name: string; price: number }[];
+  productSubtotal?: number;
+  products?: { productId: string; name: string; quantity: number; total: number }[];
 };
 
 type Shop = {
@@ -180,7 +182,9 @@ export default function PrintRequestFlow({
   onDocumentSaved,
   onOrderPlaced,
   onBack,
+  preferredShopId,
 }: {
+  preferredShopId?: string;
   addresses: SavedAddress[];
   onDocumentSaved: (document: SavedDocument) => void;
   onOrderPlaced: (order: PrintOrderSummary) => void;
@@ -221,6 +225,19 @@ export default function PrintRequestFlow({
   const [shops, setShops] = useState<Shop[]>([]);
   const [shopsLoading, setShopsLoading] = useState(false);
   const [selectedShopId, setSelectedShopId] = useState('');
+  // Items from the selected shop (folders, pens, paper…) added to this order: productId → quantity.
+  const [items, setItems] = useState<Record<string, number>>({});
+  const [shopProducts, setShopProducts] = useState<{ id: string; name: string; category: string; price: number; unit: string; inStock: boolean; stock: number | null }[]>([]);
+  const productLines = Object.entries(items).filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity }));
+  const itemsKey = productLines.map((line) => `${line.productId}:${line.quantity}`).join(',');
+  useEffect(() => {
+    setItems({});
+    setShopProducts([]);
+    if (!selectedShopId) return;
+    fetch(`${apiBase()}/shops/${selectedShopId}/storefront`).then((response) => response.ok ? response.json() : null)
+      .then((result: { data?: { products?: typeof shopProducts } } | null) => setShopProducts(result?.data?.products ?? []))
+      .catch(() => setShopProducts([]));
+  }, [selectedShopId]);
   const [selectedShopServiceCodes, setSelectedShopServiceCodes] = useState<string[]>([]);
   // Where the order goes: the address detected from this device, a saved address, or another address.
   const [addressMode, setAddressMode] = useState<'current' | 'saved' | 'custom'>('current');
@@ -348,7 +365,11 @@ export default function PrintRequestFlow({
         if (!response.ok) throw await getApiError(response, 'Eligible shops could not be loaded');
         return response.json() as Promise<{ data: Shop[] }>;
       })
-      .then((result) => setShops(result.data))
+      .then((result) => {
+        setShops(result.data);
+        // Opened from a shop's page: choose that shop when it can do this job.
+        if (preferredShopId && result.data.some((shop) => shop.id === preferredShopId)) setSelectedShopId((current) => current || preferredShopId);
+      })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === 'AbortError') return;
         setError(cause instanceof Error ? cause.message : 'Eligible shops could not be loaded.');
@@ -383,6 +404,7 @@ export default function PrintRequestFlow({
         ...(deliveryLocation ? { deliveryLatitude: deliveryLocation.latitude, deliveryLongitude: deliveryLocation.longitude } : {}),
         shopId: selectedShopId,
         shopServiceCodes: selectedShopServiceCodes,
+        ...(productLines.length ? { products: productLines } : {}),
       }),
     })
       .then(async (response) => {
@@ -402,6 +424,7 @@ export default function PrintRequestFlow({
   }, [
     step,
     selectedShopId,
+    itemsKey,
     selectedShopServiceCodes,
     config.pages,
     config.copies,
@@ -654,6 +677,7 @@ export default function PrintRequestFlow({
           deliveryLongitude: deliveryLocation.longitude,
           expectedTotal: quote.total,
           instructions: instructions.trim() || undefined,
+          ...(productLines.length ? { products: productLines } : {}),
           ...(forSomeoneElse ? { recipientName: recipientName.trim(), recipientPhone: recipientPhone.replace(/[\s()-]/g, '') } : {}),
           clientKey: key,
         }),
@@ -770,6 +794,14 @@ export default function PrintRequestFlow({
               <label className="field-label">Recipient phone<input type="tel" autoComplete="off" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="+94 77 123 4567" /><small>The rider calls this number and gives them the order.</small></label>
             </div>}
             {quote && <p className="checkout-note">Delivery distance: {quote.deliveryDistanceKm ?? config.distance} km from the shop.</p>}
+            {shopProducts.length > 0 && <div className="add-items">
+              <strong>Add items from {selectedShop?.name ?? 'this shop'}</strong>
+              <span>Delivered together with your prints.</span>
+              <div className="add-items__list">{shopProducts.map((product) => <div key={product.id} className="add-items__row"><span><strong>{product.name}</strong><small>LKR {product.price.toFixed(2)} / {product.unit}{product.inStock ? '' : ' · out of stock'}</small></span>
+                <QuantityStepper value={items[product.id] ?? 0} max={product.stock ?? 99} disabled={!product.inStock || busy} onChange={(quantity) => setItems((current) => ({ ...current, [product.id]: quantity }))} label={product.name} />
+              </div>)}</div>
+              {productLines.length > 0 && quote && <small>Items LKR {(quote.productSubtotal ?? 0).toFixed(2)} are included in the total.</small>}
+            </div>}
             <div className="payment-method" role="radiogroup" aria-label="Payment method">
               <strong>Payment</strong>
               <label className="payment-option payment-option--selected">
@@ -848,4 +880,12 @@ export default function PrintRequestFlow({
       </div>
     </section>
   );
+}
+
+export function QuantityStepper({ value, onChange, max = 99, disabled, label }: { value: number; onChange: (value: number) => void; max?: number; disabled?: boolean; label: string }) {
+  return <div className="qty" role="group" aria-label={`Quantity of ${label}`}>
+    <button type="button" aria-label={`Remove one ${label}`} disabled={disabled || value <= 0} onClick={() => onChange(Math.max(0, value - 1))}>−</button>
+    <output aria-live="polite">{value}</output>
+    <button type="button" aria-label={`Add one ${label}`} disabled={disabled || value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+  </div>;
 }

@@ -154,6 +154,67 @@ export class ShopsService {
     ));
   }
 
+  /** Every approved shop (open or closed) for the customer's Shops page. */
+  async findDirectory(search?: string, latitude?: number, longitude?: number) {
+    const normalizedSearch = search?.trim();
+    const shops = await this.prisma.shop.findMany({
+      where: {
+        status: 'APPROVED',
+        ...(normalizedSearch ? { OR: [{ name: { contains: normalizedSearch, mode: 'insensitive' } }, { address: { contains: normalizedSearch, mode: 'insensitive' } }] } : {}),
+      },
+      include: { services: true, ShopPrice: true, _count: { select: { products: { where: { active: true } }, catalogDocuments: { where: { isPublished: true } } } } },
+    });
+    const ratings = await this.ratingsFor(shops.map((shop) => shop.id));
+    return shops.map((shop) => ({
+      ...this.toPrintShop(shop, ratings, latitude, longitude),
+      isOpen: shop.isOpen,
+      productCount: shop._count.products,
+      catalogCount: shop._count.catalogDocuments,
+    })).sort((left, right) => {
+      if (left.isOpen !== right.isOpen) return left.isOpen ? -1 : 1;
+      if (left.distanceKm === null) return right.distanceKm === null ? left.name.localeCompare(right.name) : 1;
+      if (right.distanceKm === null) return -1;
+      return left.distanceKm - right.distanceKm;
+    });
+  }
+
+  /** Everything the customer's shop page shows: details, prices, items for sale, reviews, hours, catalogue. */
+  async storefront(id: string, latitude?: number, longitude?: number) {
+    const shop = await this.prisma.shop.findFirst({
+      where: { id, status: 'APPROVED' },
+      include: {
+        services: true,
+        ShopPrice: true,
+        openingHours: { orderBy: { dayOfWeek: 'asc' } },
+        products: { where: { active: true }, orderBy: [{ category: 'asc' }, { name: 'asc' }] },
+      },
+    });
+    if (!shop) throw new NotFoundException('Print shop was not found');
+    const [ratings, reviews, catalog] = await Promise.all([
+      this.ratingsFor([shop.id]),
+      this.prisma.review.findMany({
+        where: { shopId: id },
+        select: { id: true, shopRating: true, comment: true, createdAt: true, User: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+      this.findCatalogDocuments(undefined, latitude, longitude, id),
+    ]);
+    return {
+      ...this.toPrintShop(shop, ratings, latitude, longitude),
+      isOpen: shop.isOpen,
+      phone: shop.phone,
+      openingHours: shop.openingHours.map(({ dayOfWeek, opensAt, closesAt, isClosed }) => ({ dayOfWeek, opensAt, closesAt, isClosed })),
+      products: shop.products.map((product) => ({
+        id: product.id, name: product.name, category: product.category, description: product.description,
+        price: Number(product.price), unit: product.unit, inStock: product.stock === null || product.stock > 0, stock: product.stock,
+      })),
+      // Reviewers are shown by first name only.
+      reviews: reviews.map((review) => ({ id: review.id, rating: review.shopRating, comment: review.comment, createdAt: review.createdAt, author: review.User.name.split(' ')[0] || 'Customer' })),
+      catalog,
+    };
+  }
+
   async findById(id: string, latitude?: number, longitude?: number): Promise<PrintShop> {
     const shop = await this.prisma.shop.findFirst({
       where: { id, status: 'APPROVED' },

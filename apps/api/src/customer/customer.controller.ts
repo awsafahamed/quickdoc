@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsEmail, IsEnum, IsOptional, IsString, Length, IsNumber, Min, IsUUID, IsBoolean, Max, IsInt, Matches, MaxLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsEmail, IsEnum, IsOptional, IsString, Length, IsNumber, Min, IsUUID, IsBoolean, Max, IsInt, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { deliveryDistanceKm, maxDeliveryDistanceKm } from '../common/geo';
@@ -101,26 +101,49 @@ class DocumentUploadUrlDto {
   sizeBytes!: number;
 }
 
+class OrderProductDto {
+  @IsUUID()
+  productId!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  quantity!: number;
+}
+
 class PrintOrderDto {
   @IsUUID()
   shopId!: string;
 
+  /** Optional: an order can be only items from the shop (folders, pens, paper…). */
+  @IsOptional()
   @IsUUID()
-  documentId!: string;
+  documentId?: string;
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => OrderProductDto)
+  products?: OrderProductDto[];
+
+  @IsOptional()
   @IsEnum(PrintPaperSize)
-  paperSize!: PrintPaperSize;
+  paperSize: PrintPaperSize = PrintPaperSize.A4;
 
+  @IsOptional()
   @IsBoolean()
-  colour!: boolean;
+  colour = false;
 
+  @IsOptional()
   @IsBoolean()
-  duplex!: boolean;
+  duplex = false;
 
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(100)
-  copies!: number;
+  copies = 1;
 
   /** Ignored: pages are counted from the stored PDF. Kept for older clients. */
   @IsOptional()
@@ -234,6 +257,8 @@ const PIN_REISSUABLE = ['PENDING_ACCEPTANCE', 'ACCEPTED', 'PRINTING', 'READY_FOR
 const customerOrderInclude = {
   Shop: { select: { id: true, name: true, address: true, phone: true } },
   OrderItem: { include: { Document: { select: { id: true, name: true, pageCount: true, sizeBytes: true } } } },
+  OrderProductItem: { select: { id: true, name: true, unitPrice: true, quantity: true, total: true } },
+  _count: { select: { OrderMessage: { where: { senderRole: 'SHOP', readAt: null } } } },
   OrderStatusHistory: { orderBy: { createdAt: 'desc' as const } },
   DeliveryAssignment: {
     select: {
@@ -575,16 +600,18 @@ export class CustomerController {
   async createPrintOrder(@Req() request: { user: { id: string } }, @Body() dto: PrintOrderDto) {
     const existing = await this.findIdempotentOrder(request.user.id, dto.clientKey);
     if (existing) return { data: existing, idempotent: true };
+    const products = dto.products ?? [];
+    if (!dto.documentId && !products.length) throw new BadRequestException('Add a document to print or an item to buy');
     const [shop, document] = await Promise.all([
-      this.prisma.shop.findFirst({ where: { id: dto.shopId, status: 'APPROVED', isOpen: true } }),
-      this.prisma.document.findFirst({ where: { id: dto.documentId, userId: request.user.id } }),
+      this.prisma.shop.findFirst({ where: { id: dto.shopId, status: 'APPROVED', isOpen: true }, include: { plan: true } }),
+      dto.documentId ? this.prisma.document.findFirst({ where: { id: dto.documentId, userId: request.user.id } }) : Promise.resolve(null),
     ]);
     if (!shop) throw new BadRequestException('This shop is not accepting orders right now');
-    if (!document) throw new BadRequestException('Document was not found');
-    if (document.expiresAt <= new Date()) throw new BadRequestException('This document has expired. Upload it again to print it.');
+    if (dto.documentId && !document) throw new BadRequestException('Document was not found');
+    if (document && document.expiresAt <= new Date()) throw new BadRequestException('This document has expired. Upload it again to print it.');
     // Pages always come from the stored PDF. Legacy rows without a count cannot be priced safely.
-    const pages = document.pageCount;
-    if (!pages || pages < 1 || pages > 10000) {
+    const pages = document ? document.pageCount : 0;
+    if (document && (!pages || pages < 1 || pages > 10000)) {
       throw new BadRequestException('This document has no verified page count. Upload it again to print it.');
     }
     const distanceKm = deliveryDistanceKm(shop, { latitude: dto.deliveryLatitude, longitude: dto.deliveryLongitude });
@@ -593,7 +620,8 @@ export class CustomerController {
     }
     const deliverySpeed = dto.deliverySpeed ?? DeliverySpeed.STANDARD;
     const quote = await this.printPricing.calculate({
-      pageCount: pages,
+      products,
+      pageCount: pages ?? 0,
       copies: dto.copies,
       paperSize: dto.paperSize,
       colour: dto.colour ? PrintColour.COLOUR : PrintColour.BLACK_WHITE,
@@ -607,9 +635,12 @@ export class CustomerController {
       shopServiceCodes: dto.shopServiceCodes ?? [],
     });
     const printSubtotal = Number((quote.printing + quote.finishing + quote.shopServiceTotal).toFixed(2));
+    const productSubtotal = quote.productSubtotal ?? 0;
     const deliveryFee = Number((quote.delivery + quote.express).toFixed(2));
-    const platformFee = Number((quote.total - printSubtotal - deliveryFee).toFixed(2));
-    const commission = Number((printSubtotal * shopCommissionRate()).toFixed(2));
+    const platformFee = Number((quote.total - printSubtotal - productSubtotal - deliveryFee).toFixed(2));
+    // Commission comes from the shop's plan (commission or subscription), else the default rule.
+    const commissionRate = shop.plan?.active ? Number(shop.plan.commissionRate) : shopCommissionRate();
+    const commission = Number(((printSubtotal + productSubtotal) * commissionRate).toFixed(2));
     const total = quote.total;
     if (dto.expectedTotal !== undefined && Math.abs(dto.expectedTotal - total) > 0.009) {
       throw new ConflictException(`The price is now LKR ${total.toFixed(2)} (you were shown LKR ${dto.expectedTotal.toFixed(2)}). Review the updated total and place the request again.`);
@@ -627,6 +658,7 @@ export class CustomerController {
             status: 'PENDING_ACCEPTANCE',
             currency: 'LKR',
             printSubtotal,
+            productSubtotal,
             deliveryFee,
             platformFee,
             total,
@@ -647,12 +679,19 @@ export class CustomerController {
           },
         });
         const documentPrintTotal = Number((quote.printing + quote.finishing).toFixed(2));
-        await tx.orderItem.create({ data: { id: randomUUID(), orderId: created.id, documentId: dto.documentId, paperSize: dto.paperSize, colour: dto.colour, duplex: dto.duplex, copies: dto.copies, pageRange: 'ALL', printedSides: pages, orientation: 'PORTRAIT', binding: dto.binding ? 'BINDING' : null, stapling: dto.stapling ?? false, lamination: dto.lamination ?? false, unitPrice: Number((documentPrintTotal / dto.copies).toFixed(2)), total: documentPrintTotal } });
+        for (const line of quote.products ?? []) {
+          await tx.orderProductItem.create({ data: { id: randomUUID(), orderId: created.id, productId: line.productId, name: line.name, unitPrice: line.unitPrice, quantity: line.quantity, total: line.total } });
+          // Reserve stock for tracked items; refuse if another order took the last units first.
+          // (untracked items have a null stock, which stays null).
+          const reserved = await tx.shopProduct.updateMany({ where: { id: line.productId, OR: [{ stock: null }, { stock: { gte: line.quantity } }] }, data: { stock: { decrement: line.quantity } } });
+          if (reserved.count !== 1) throw new ConflictException(`${line.name} just sold out. Remove it and try again.`);
+        }
+        if (document) await tx.orderItem.create({ data: { id: randomUUID(), orderId: created.id, documentId: document.id, paperSize: dto.paperSize, colour: dto.colour, duplex: dto.duplex, copies: dto.copies, pageRange: 'ALL', printedSides: pages as number, orientation: 'PORTRAIT', binding: dto.binding ? 'BINDING' : null, stapling: dto.stapling ?? false, lamination: dto.lamination ?? false, unitPrice: Number((documentPrintTotal / dto.copies).toFixed(2)), total: documentPrintTotal } });
         await tx.orderStatusHistory.create({ data: { id: randomUUID(), orderId: created.id, status: 'PENDING_ACCEPTANCE', actorId: request.user.id } });
         await tx.payment.create({ data: initialPayment(created.id, total) });
         // Keep the document for as long as the order may need it.
-        await tx.document.update({ where: { id: document.id }, data: { expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), updatedAt: new Date() } });
-        await notifyUsers(tx, [shop.ownerId], 'New print order', `Order ${created.reference} is waiting for your acceptance.`);
+        if (document) await tx.document.update({ where: { id: document.id }, data: { expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), updatedAt: new Date() } });
+        await notifyUsers(tx, [shop.ownerId], document ? 'New print order' : 'New order', `Order ${created.reference} is waiting for your acceptance.`);
         return created;
       });
       return { data: serializeOrder(order, 'customer') };

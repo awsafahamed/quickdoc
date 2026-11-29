@@ -44,7 +44,9 @@ describe('AttestationController customer bookings', () => {
           Promise.resolve({ ...createdBooking, id: data.id })),
       },
       custodyEvent: { create: jest.fn().mockResolvedValue({ id: 'event-id' }) },
-      notification: { create: jest.fn() },
+      notification: { create: jest.fn(), createMany: jest.fn() },
+      courierTask: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }: { data: object }) => Promise.resolve(data)) },
+      riderProfile: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const prisma = {
       platformCatalogService: {
@@ -91,6 +93,11 @@ describe('AttestationController customer bookings', () => {
         actorId: 'customer-id',
       }),
     }));
+    // A rider leg is opened to collect the originals from the customer for the agent.
+    expect(transaction.courierTask.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      kind: 'ATTESTATION_PICKUP', status: 'OPEN', attestationJobId: transaction.attestationJob.create.mock.calls[0][0].data.id,
+      codeHash: expect.any(String), codeEncrypted: expect.any(String),
+    }) });
     expect(result.data).toMatchObject({
       ...createdBooking,
       id: transaction.attestationJob.create.mock.calls[0][0].data.id,

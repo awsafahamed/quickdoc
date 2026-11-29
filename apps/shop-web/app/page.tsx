@@ -10,6 +10,8 @@ type View =
   | 'delivery'
   | 'services'
   | 'inventory'
+  | 'products'
+  | 'attestation'
   | 'catalog'
   | 'customers'
   | 'earnings'
@@ -42,6 +44,9 @@ type Order = {
   deliveryAddress: unknown;
   instructions?: string | null;
   customer: { id: string; name: string; email: string; CustomerProfile?: { phone?: string | null } | null };
+  OrderProductItem?: { id: string; name: string; unitPrice: number | string; quantity: number; total: number | string }[];
+  productSubtotal?: number | string;
+  _count?: { OrderMessage: number };
   OrderItem: {
     id: string;
     documentId: string;
@@ -122,7 +127,7 @@ type Envelope<T> = { data: T; pagination?: { page: number; pageSize: number; tot
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
 const navGroups: { label: string; items: { id: View; label: string; icon: string }[] }[] = [
   { label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'orders', label: 'Orders', icon: 'orders' }, { id: 'delivery', label: 'Delivery handover', icon: 'delivery' }] },
-  { label: 'Manage', items: [{ id: 'services', label: 'Services & pricing', icon: 'tag' }, { id: 'inventory', label: 'Inventory', icon: 'box' }, { id: 'catalog', label: 'Document catalogue', icon: 'catalog' }, { id: 'customers', label: 'Customers', icon: 'users' }] },
+  { label: 'Manage', items: [{ id: 'services', label: 'Services & pricing', icon: 'tag' }, { id: 'products', label: 'Items for sale', icon: 'tag' }, { id: 'attestation', label: 'Attestation services', icon: 'check' }, { id: 'inventory', label: 'Inventory', icon: 'box' }, { id: 'catalog', label: 'Document catalogue', icon: 'catalog' }, { id: 'customers', label: 'Customers', icon: 'users' }] },
   { label: 'Business', items: [{ id: 'earnings', label: 'Earnings & payouts', icon: 'wallet' }, { id: 'reports', label: 'Reports', icon: 'chart' }, { id: 'team', label: 'Team access', icon: 'team' }, { id: 'profile', label: 'Shop profile', icon: 'shop' }, { id: 'settings', label: 'Settings', icon: 'settings' }, { id: 'support', label: 'Help & support', icon: 'bell' }] },
 ];
 
@@ -536,6 +541,7 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
     { label: 'Orders', title: 'Accept and print orders', body: 'New orders arrive here. Accept or decline, open the customer’s file, start printing, then mark it ready so a rider is sent automatically.', target: '[data-tour="orders"]', onEnter: () => openView('orders') },
     { label: 'Handover', title: 'Hand over to the rider', body: 'When the rider arrives, check their pickup code here before giving them the documents.', target: '[data-tour="delivery"]', onEnter: () => openView('delivery') },
     { label: 'Prices', title: 'Set your services and prices', body: 'Choose the paper sizes, colour and finishing you offer and your price per printed side. Customers only see shops that offer what they need.', target: '[data-tour="services"]', onEnter: () => openView('services') },
+    { label: 'Items', title: 'Sell stationery and small items', body: 'List folders, pens, A4 paper, books and more. Customers buy them on their own or add them to a print order, and a rider delivers everything together.', target: '[data-tour="products"]', onEnter: () => openView('products') },
     { label: 'Catalogue', title: 'Sell ready-made documents', body: 'Upload forms, past papers and other PDFs customers can order printed without having their own file.', target: '[data-tour="catalog"]', onEnter: () => openView('catalog') },
     { label: 'Earnings', title: 'Track earnings and payouts', body: 'See what each completed order earned you and when QuickDoc pays you out.', target: '[data-tour="earnings"]', onEnter: () => openView('earnings') },
     { label: 'Profile', title: 'Keep your shop details current', body: 'Your address, phone and map location help customers and riders find you. Update them here if anything changes.', target: '[data-tour="profile"]', onEnter: () => openView('profile') },
@@ -559,6 +565,8 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
       {view === 'delivery' && <DeliveryPage />}
       {view === 'services' && <ServicesPage />}
       {view === 'inventory' && <InventoryPage />}
+      {view === 'products' && <ProductsPage />}
+      {view === 'attestation' && <ShopAttestationPage />}
       {view === 'catalog' && <CatalogPage />}
       {view === 'customers' && <CustomersPage />}
       {view === 'earnings' && <EarningsPage />}
@@ -669,6 +677,8 @@ function OrdersPage() {
   const [sort, setSort] = useState<'newest' | 'oldest' | 'amount'>('newest');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
+  // Orders whose chat was opened in this session (their unread badge is hidden).
+  const [readOrders, setReadOrders] = useState<string[]>([]);
   const [busyId, setBusyId] = useState('');
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState('');
@@ -694,8 +704,8 @@ function OrdersPage() {
   };
   return <section className="content"><PageHeader title="Orders" description="Review requests, manage production and keep every job moving." /><div className="toolbar"><label className="search-field"><Icon name="search" size={17} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search reference or customer" aria-label="Search orders" /></label><label className="select-field"><span>Status</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="ALL">All statuses</option>{[...new Set(orders.map((order) => order.status))].sort().map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</select></label><label className="select-field"><span>Sort by</span><select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="amount">Order value</option></select></label></div>
     {error && <LoadError message={error} retry={reload} />}{actionError && <LoadError message={actionError} />}
-    {loading ? <div className="panel"><LoadingRows count={5} /></div> : <><div className="panel table-panel"><div className="table-scroll"><table className="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Items</th><th>Status</th><th className="align-right">Total</th><th aria-label="Actions" /></tr></thead><tbody>{visible.map((order) => <tr key={order.id} className={selected === order.id ? 'row-selected' : ''}><td><button className="table-link" type="button" onClick={() => setSelected(selected === order.id ? null : order.id)}>{order.reference}</button></td><td><span className="customer-cell"><span className="tiny-avatar">{initials(order.customer.name)}</span><span>{order.customer.name}</span></span></td><td>{dateLabel(order.createdAt)}</td><td>{order.OrderItem.length} item{order.OrderItem.length === 1 ? '' : 's'}</td><td><StatusBadge status={order.status} /></td><td className="align-right amount-cell">{money(order.total, order.currency)}</td><td><button className="row-action" type="button" onClick={() => setSelected(selected === order.id ? null : order.id)} aria-label={`View ${order.reference}`}><Icon name="arrow" size={16} /></button></td></tr>)}</tbody></table>{visible.length === 0 && <EmptyState title={query || status !== 'ALL' ? 'No matching orders' : 'No orders yet'} body={query || status !== 'ALL' ? 'Try another search or status filter.' : 'New customer orders will appear here once they are assigned to your shop.'} />}</div><Pagination page={page} pages={pages} total={filtered.length} onChange={setPage} /></div>
-      {activeOrder && <section className="panel order-detail"><div className="panel-heading"><div><h2>{activeOrder.reference}</h2><p>Placed {dateLabel(activeOrder.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</p></div><button className="icon-button" type="button" aria-label="Close order details" onClick={() => setSelected(null)}><Icon name="close" /></button></div><div className="detail-grid"><div><span className="detail-label">Customer</span><strong>{activeOrder.customer.name}</strong><small>{activeOrder.customer.email}</small>{activeOrder.customer.CustomerProfile?.phone && <small>{activeOrder.customer.CustomerProfile.phone}</small>}</div><div><span className="detail-label">Payment</span><StatusBadge status={activeOrder.Payment?.status ?? 'Payment pending'} /><small>{activeOrder.Payment ? money(activeOrder.Payment.amount, activeOrder.currency) : 'No payment record'}</small></div><div><span className="detail-label">Delivery address</span><strong>{addressText(activeOrder)}</strong>{recipientText(activeOrder) && <small>Recipient: {recipientText(activeOrder)}</small>}</div><div><span className="detail-label">Order total</span><strong>{money(activeOrder.total, activeOrder.currency)}</strong></div></div>{activeOrder.instructions && <div className="order-instructions"><strong>Customer instructions</strong><p>{activeOrder.instructions}</p></div>}<div className="detail-subhead"><h3>Print items</h3></div>{activeOrder.OrderItem.map((item) => <div className="document-row" key={item.id}><span className="document-mark">{(/\.([a-z0-9]+)$/i.exec(item.Document.name)?.[1] ?? 'pdf').toUpperCase()}</span><div><strong>{item.Document.name}</strong><small>{item.paperSize} · {item.colour ? 'Colour' : 'Black & white'} · {item.copies} cop{item.copies === 1 ? 'y' : 'ies'} · {item.printedSides} sides</small>{item.binding && <small>Binding: {item.binding}</small>}</div><span className="document-total">{money(item.total, activeOrder.currency)}</span><button className="button button--secondary button--small" type="button" onClick={() => void previewDocument(activeOrder.id, item.documentId, setActionError)}>{/\.(docx|pptx|odt|odp)$/i.test(item.Document.name) ? 'Download file' : 'Preview file'}</button></div>)}<div className="detail-subhead"><h3>Status history</h3></div><div className="timeline">{[...activeOrder.OrderStatusHistory].reverse().map((event) => <div className="timeline-item" key={event.id}><i /><div><strong>{event.status.replaceAll('_', ' ')}</strong><small>{dateLabel(event.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}{event.reason ? ` · ${event.reason}` : ''}</small></div></div>)}</div><div className="detail-actions">{activeOrder.status === 'PENDING_ACCEPTANCE' && <><button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'ACCEPTED')}>Accept order</button><input className="reason-input" aria-label="Rejection reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason required to decline" /><button className="button button--danger" disabled={busyId === activeOrder.id || !reason.trim()} type="button" onClick={() => void transition(activeOrder, 'REJECTED')}>Decline</button></>}{activeOrder.status === 'ACCEPTED' && <button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'PRINTING')}>Start printing</button>}{activeOrder.status === 'PRINTING' && <button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'READY_FOR_PICKUP')}>Mark ready for pickup</button>}{['ACCEPTED', 'PRINTING', 'READY_FOR_PICKUP'].includes(activeOrder.status) && <><input className="reason-input" aria-label="Cancellation reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason required to cancel" /><button className="button button--danger" disabled={busyId === activeOrder.id || !reason.trim()} type="button" onClick={() => { if (window.confirm(`Cancel ${activeOrder.reference}? The customer will be told and will not be charged.`)) void transition(activeOrder, 'CANCELLED'); }}>Cancel order</button></>}</div></section>}
+    {loading ? <div className="panel"><LoadingRows count={5} /></div> : <><div className="panel table-panel"><div className="table-scroll"><table className="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Items</th><th>Status</th><th className="align-right">Total</th><th aria-label="Actions" /></tr></thead><tbody>{visible.map((order) => <tr key={order.id} className={selected === order.id ? 'row-selected' : ''}><td><button className="table-link" type="button" onClick={() => setSelected(selected === order.id ? null : order.id)}>{order.reference}</button></td><td><span className="customer-cell"><span className="tiny-avatar">{initials(order.customer.name)}</span><span>{order.customer.name}</span></span></td><td>{dateLabel(order.createdAt)}</td><td>{(() => { const count = order.OrderItem.length + (order.OrderProductItem ?? []).reduce((sum, item) => sum + item.quantity, 0); return `${count} item${count === 1 ? '' : 's'}`; })()}{(order._count?.OrderMessage ?? 0) > 0 && !readOrders.includes(order.id) && <span className="chat-badge" title="Unread messages">{order._count!.OrderMessage} new message{order._count!.OrderMessage === 1 ? '' : 's'}</span>}</td><td><StatusBadge status={order.status} /></td><td className="align-right amount-cell">{money(order.total, order.currency)}</td><td><button className="row-action" type="button" onClick={() => setSelected(selected === order.id ? null : order.id)} aria-label={`View ${order.reference}`}><Icon name="arrow" size={16} /></button></td></tr>)}</tbody></table>{visible.length === 0 && <EmptyState title={query || status !== 'ALL' ? 'No matching orders' : 'No orders yet'} body={query || status !== 'ALL' ? 'Try another search or status filter.' : 'New customer orders will appear here once they are assigned to your shop.'} />}</div><Pagination page={page} pages={pages} total={filtered.length} onChange={setPage} /></div>
+      {activeOrder && <section className="panel order-detail"><div className="panel-heading"><div><h2>{activeOrder.reference}</h2><p>Placed {dateLabel(activeOrder.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</p></div><button className="icon-button" type="button" aria-label="Close order details" onClick={() => setSelected(null)}><Icon name="close" /></button></div><div className="detail-grid"><div><span className="detail-label">Customer</span><strong>{activeOrder.customer.name}</strong><small>{activeOrder.customer.email}</small>{activeOrder.customer.CustomerProfile?.phone && <small>{activeOrder.customer.CustomerProfile.phone}</small>}</div><div><span className="detail-label">Payment</span><StatusBadge status={activeOrder.Payment?.status ?? 'Payment pending'} /><small>{activeOrder.Payment ? money(activeOrder.Payment.amount, activeOrder.currency) : 'No payment record'}</small></div><div><span className="detail-label">Delivery address</span><strong>{addressText(activeOrder)}</strong>{recipientText(activeOrder) && <small>Recipient: {recipientText(activeOrder)}</small>}</div><div><span className="detail-label">Order total</span><strong>{money(activeOrder.total, activeOrder.currency)}</strong></div></div>{activeOrder.instructions && <div className="order-instructions"><strong>Customer instructions</strong><p>{activeOrder.instructions}</p></div>}{(activeOrder.OrderProductItem ?? []).length > 0 && <><div className="detail-subhead"><h3>Items to pack</h3></div>{activeOrder.OrderProductItem!.map((item) => <div className="document-row" key={item.id}><span className="document-mark">×{item.quantity}</span><div><strong>{item.name}</strong><small>{money(item.unitPrice, activeOrder.currency)} each</small></div><span className="document-total">{money(item.total, activeOrder.currency)}</span></div>)}</>}{activeOrder.OrderItem.length > 0 && <div className="detail-subhead"><h3>Print items</h3></div>}{activeOrder.OrderItem.map((item) => <div className="document-row" key={item.id}><span className="document-mark">{(/\.([a-z0-9]+)$/i.exec(item.Document.name)?.[1] ?? 'pdf').toUpperCase()}</span><div><strong>{item.Document.name}</strong><small>{item.paperSize} · {item.colour ? 'Colour' : 'Black & white'} · {item.copies} cop{item.copies === 1 ? 'y' : 'ies'} · {item.printedSides} sides</small>{item.binding && <small>Binding: {item.binding}</small>}</div><span className="document-total">{money(item.total, activeOrder.currency)}</span><button className="button button--secondary button--small" type="button" onClick={() => void previewDocument(activeOrder.id, item.documentId, setActionError)}>{/\.(docx|pptx|odt|odp)$/i.test(item.Document.name) ? 'Download file' : 'Preview file'}</button></div>)}<OrderChat orderId={activeOrder.id} customerName={activeOrder.customer.name} onRead={() => setReadOrders((current) => current.includes(activeOrder.id) ? current : [...current, activeOrder.id])} /><div className="detail-subhead"><h3>Status history</h3></div><div className="timeline">{[...activeOrder.OrderStatusHistory].reverse().map((event) => <div className="timeline-item" key={event.id}><i /><div><strong>{event.status.replaceAll('_', ' ')}</strong><small>{dateLabel(event.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}{event.reason ? ` · ${event.reason}` : ''}</small></div></div>)}</div><div className="detail-actions">{activeOrder.status === 'PENDING_ACCEPTANCE' && <><button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'ACCEPTED')}>Accept order</button><input className="reason-input" aria-label="Rejection reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason required to decline" /><button className="button button--danger" disabled={busyId === activeOrder.id || !reason.trim()} type="button" onClick={() => void transition(activeOrder, 'REJECTED')}>Decline</button></>}{activeOrder.status === 'ACCEPTED' && <button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'PRINTING')}>Start printing</button>}{activeOrder.status === 'PRINTING' && <button className="button button--primary" disabled={busyId === activeOrder.id} type="button" onClick={() => void transition(activeOrder, 'READY_FOR_PICKUP')}>Mark ready for pickup</button>}{['ACCEPTED', 'PRINTING', 'READY_FOR_PICKUP'].includes(activeOrder.status) && <><input className="reason-input" aria-label="Cancellation reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason required to cancel" /><button className="button button--danger" disabled={busyId === activeOrder.id || !reason.trim()} type="button" onClick={() => { if (window.confirm(`Cancel ${activeOrder.reference}? The customer will be told and will not be charged.`)) void transition(activeOrder, 'CANCELLED'); }}>Cancel order</button></>}</div></section>}
     </>}
   </section>;
 }
@@ -1071,7 +1081,7 @@ function CustomersPage() {
 function EarningsPage() {
   const { data, loading, error, reload } = useRemote<{ earned: number; pending: number; settlements: Settlement[] }>('/shop/me/earnings', { earned: 0, pending: 0, settlements: [] });
   const totalPaid = data.settlements.filter((item) => item.status === 'PAID' || item.status === 'COMPLETED').reduce((sum, item) => sum + Number(item.amount), 0);
-  return <section className="content"><PageHeader title="Earnings & payouts" description="Review settlement records and payout status. Settlement changes are managed by platform operations." />{error && <LoadError message={error} retry={reload} />}
+  return <section className="content"><PageHeader title="Earnings & payouts" description="Review settlement records and payout status. Settlement changes are managed by platform operations." />{error && <LoadError message={error} retry={reload} />}<PlanCard />
     <div className="metric-grid metric-grid--three"><Metric title="Total settled" value={loading ? '—' : money(data.earned)} detail="All recorded settlements" icon="wallet" /><Metric title="Paid" value={loading ? '—' : money(totalPaid)} detail="Completed payout records" icon="check" /><Metric title="Pending" value={loading ? '—' : money(data.pending)} detail="Awaiting platform settlement" icon="clock" /></div>
     <section className="panel"><div className="panel-heading"><div><h2>Settlement history</h2><p>Read-only records from the payout system.</p></div></div>{loading ? <LoadingRows /> : data.settlements.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Settlement</th><th>Created</th><th>Updated</th><th>Status</th><th className="align-right">Amount</th></tr></thead><tbody>{data.settlements.map((item) => <tr key={item.id}><td><strong>{item.reference || item.id.slice(0, 12).toUpperCase()}</strong></td><td>{dateLabel(item.createdAt)}</td><td>{dateLabel(item.updatedAt)}</td><td><StatusBadge status={item.status} /></td><td className="align-right amount-cell">{money(item.amount)}</td></tr>)}</tbody></table></div> : <EmptyState title="No settlements recorded" body="Settlement records will appear here after the platform processes a payout." />}</section>
   </section>;
@@ -1169,7 +1179,8 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
 }
 
 function SettingsPage({ theme, onThemeChange, onSignOut }: { theme: 'light' | 'dark'; onThemeChange: (theme: 'light' | 'dark') => void; onSignOut: () => void }) {
-  return <section className="content"><PageHeader title="Settings" description="Personalize how the shop workspace looks on this device." /><section className="panel settings-panel"><div className="settings-row"><div className="settings-icon"><Icon name={theme === 'light' ? 'moon' : 'sun'} /></div><div><strong>Appearance</strong><small>Choose a comfortable theme for your workspace.</small></div><select value={theme} onChange={(event) => onThemeChange(event.target.value as 'light' | 'dark')} aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option></select></div><div className="settings-row"><div className="settings-icon"><Icon name="logout" /></div><div><strong>Sign out</strong><small>End this session on the current device.</small></div><button className="button button--secondary" type="button" onClick={onSignOut}>Sign out</button></div></section><p className="settings-note">Access control and settlement permissions are enforced by the QuickDoc API. Shop owners can view settlement records but cannot edit payout status.</p></section>;
+  return <section className="content"><PageHeader title="Settings" description="Personalize how the shop workspace looks on this device." />
+    <section className="panel role-card"><div><strong>Deliver orders yourself as a rider</strong><p>Use this same email and password to create a rider account. Your shop stays as it is; you get a second role and can switch between the shop and rider portals. Rider applications are reviewed by QuickDoc.</p></div><a className="button button--primary" href={process.env.NEXT_PUBLIC_RIDER_URL ?? 'https://rider-web-blue.vercel.app/'} target="_blank" rel="noreferrer">Open the rider portal</a></section><section className="panel settings-panel"><div className="settings-row"><div className="settings-icon"><Icon name={theme === 'light' ? 'moon' : 'sun'} /></div><div><strong>Appearance</strong><small>Choose a comfortable theme for your workspace.</small></div><select value={theme} onChange={(event) => onThemeChange(event.target.value as 'light' | 'dark')} aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option></select></div><div className="settings-row"><div className="settings-icon"><Icon name="logout" /></div><div><strong>Sign out</strong><small>End this session on the current device.</small></div><button className="button button--secondary" type="button" onClick={onSignOut}>Sign out</button></div></section><p className="settings-note">Access control and settlement permissions are enforced by the QuickDoc API. Shop owners can view settlement records but cannot edit payout status.</p></section>;
 }
 
 function NotificationsPage({ onUnreadChange }: { onUnreadChange: (count: number) => void }) {
@@ -1236,4 +1247,196 @@ function SupportPage() {
       <section className="panel support-tickets"><div className="panel-heading"><div><h2>Your requests</h2><p>Replies and status are kept in your account.</p></div></div>{loading ? <LoadingRows /> : tickets.length ? <div className="ticket-list">{tickets.map((ticket) => <button className={`ticket-row ${selected?.id === ticket.id ? 'ticket-row--selected' : ''}`} key={ticket.id} type="button" onClick={() => void openTicket(ticket)}><span className="ticket-row-copy"><strong>{ticket.subject}</strong><small>{ticket.reference} · Updated {dateLabel(ticket.updatedAt)}</small></span><StatusBadge status={ticket.status} /></button>)}</div> : <EmptyState title="No support requests" body="Your conversations will appear here after you contact the team." />}</section></div>
     {selected && <section className="panel support-conversation"><div className="panel-heading"><div><h2>{selected.subject}</h2><p>{selected.reference} · <StatusBadge status={selected.status} /></p></div><button className="icon-button" type="button" aria-label="Close conversation" onClick={() => setSelected(null)}><Icon name="close" /></button></div><div className="conversation-messages">{selected.messages?.map((item) => <article className={`conversation-message ${item.senderId === selected.messages?.[0]?.senderId ? 'conversation-message--owner' : ''}`} key={item.id}><p>{item.body}</p><small>{item.sender?.name ?? 'Support'} · {dateLabel(item.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</small></article>)}</div><form className="reply-form" onSubmit={(event) => void sendReply(event)}><label className="sr-only" htmlFor="support-reply">Reply to support</label><textarea id="support-reply" required minLength={1} maxLength={5000} rows={3} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a reply…" /><button className="button button--primary" disabled={busy || !reply.trim()}>{busy ? 'Sending…' : 'Send reply'}</button></form></section>}
   </section>;
+}
+
+
+type Product = { id: string; name: string; category: string; description: string | null; price: number; unit: string; stock: number | null; active: boolean; _count?: { orderItems: number } };
+const emptyProduct = { name: '', category: 'Stationery', description: '', price: '', unit: 'item', stock: '', active: true };
+
+/** Items the shop sells to customers alongside printing (folders, pens, paper, books…). */
+function ProductsPage() {
+  const { data: products, loading, error, reload } = useRemote<Product[]>('/shop/me/products', []);
+  const [form, setForm] = useState<typeof emptyProduct & { id?: string }>(emptyProduct);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [formError, setFormError] = useState('');
+  const save = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setFormError(''); setMessage('');
+    try {
+      const body = { name: form.name, category: form.category, description: form.description || undefined, price: Number(form.price), unit: form.unit || 'item', stock: form.stock === '' ? null : Number(form.stock), active: form.active };
+      await api(form.id ? `/shop/me/products/${form.id}` : '/shop/me/products', { method: form.id ? 'PATCH' : 'POST', json: body });
+      setMessage(form.id ? 'Item updated.' : 'Item added. Customers can now order it from your shop page.');
+      setForm(emptyProduct); reload();
+    } catch (failure) { setFormError(failure instanceof Error ? failure.message : 'The item could not be saved.'); }
+    finally { setBusy(false); }
+  };
+  const remove = async (product: Product) => {
+    if (!window.confirm(`Remove ${product.name}?`)) return;
+    try {
+      const result = await api<Envelope<{ hidden?: boolean }>>(`/shop/me/products/${product.id}`, { method: 'DELETE' });
+      setMessage(result.data.hidden ? `${product.name} was already ordered, so it is hidden instead of deleted.` : `${product.name} removed.`); reload();
+    } catch (failure) { setFormError(failure instanceof Error ? failure.message : 'The item could not be removed.'); }
+  };
+  const categories = [...new Set(['Stationery', 'Paper', 'Folders', 'Pens', 'Books', 'Envelopes', ...products.map((product) => product.category)])];
+  return <section className="content"><PageHeader title="Items for sale" description="Sell folders, pens, paper, books and other small items. Customers can buy them on their own or add them to a print order." />
+    {error && <LoadError message={error} retry={reload} />}
+    <div className="products-layout">
+      <form className="panel product-form" onSubmit={(event) => void save(event)}>
+        <div className="panel-heading"><div><h2>{form.id ? 'Edit item' : 'Add an item'}</h2><p>Price is per unit, including your margin.</p></div></div>
+        <label>Item name<input required minLength={2} maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Clear document folder" /></label>
+        <div className="form-grid"><label>Category<input required list="product-categories" maxLength={60} value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /><datalist id="product-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist></label>
+          <label>Price (LKR)<input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label></div>
+        <div className="form-grid"><label>Unit<input maxLength={24} value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} placeholder="item, pack, ream" /></label>
+          <label>Stock<input type="number" min="0" step="1" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="Leave empty to not track" /></label></div>
+        <label>Description <span className="optional-label">Optional</span><textarea rows={2} maxLength={500} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <label className="check-row"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} /> Show to customers</label>
+        {formError && <p className="form-error" role="alert">{formError}</p>}{message && <p className="success-message" role="status">{message}</p>}
+        <div className="form-end"><button className="button button--primary" disabled={busy}>{busy ? 'Saving…' : form.id ? 'Save item' : 'Add item'}</button>{form.id && <button className="button button--secondary" type="button" onClick={() => setForm(emptyProduct)}>Cancel</button>}</div>
+      </form>
+      <section className="panel">{loading ? <LoadingRows /> : products.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Item</th><th>Category</th><th className="align-right">Price</th><th>Stock</th><th>Status</th><th aria-label="Actions" /></tr></thead><tbody>{products.map((product) => <tr key={product.id}><td><strong>{product.name}</strong>{product.description && <small className="cell-note">{product.description}</small>}</td><td>{product.category}</td><td className="align-right amount-cell">{money(product.price)} <small>/ {product.unit}</small></td><td>{product.stock === null ? 'Not tracked' : product.stock === 0 ? <StatusBadge status="Out of stock" /> : product.stock}</td><td><StatusBadge status={product.active ? 'Visible' : 'Hidden'} /></td><td><div className="row-buttons"><button className="table-link" type="button" onClick={() => setForm({ id: product.id, name: product.name, category: product.category, description: product.description ?? '', price: String(product.price), unit: product.unit, stock: product.stock === null ? '' : String(product.stock), active: product.active })}>Edit</button><button className="table-link table-link--danger" type="button" onClick={() => void remove(product)}>Remove</button></div></td></tr>)}</tbody></table></div> : <EmptyState title="No items yet" body="Add folders, pens, paper or books customers often need with their prints." />}</section>
+    </div>
+  </section>;
+}
+
+type ChatMessage = { id: string; body: string; senderRole: 'CUSTOMER' | 'SHOP'; mine: boolean; createdAt: string; readAt: string | null };
+
+/** Customer ↔ shop chat for one order; refreshes every few seconds while open. */
+function OrderChat({ orderId, customerName, onRead }: { orderId: string; customerName: string; onRead: () => void }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const result = await api<Envelope<ChatMessage[]>>(`/shop/me/orders/${orderId}/messages`);
+      setMessages(result.data);
+      setError('');
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Messages could not be loaded.'); }
+  }, [orderId]);
+  // Opening the chat marks the customer's messages read; the list badge is cleared locally.
+  useEffect(() => { void load().then(onRead); const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages.length]);
+  const send = async (event: FormEvent) => {
+    event.preventDefault(); if (!text.trim()) return; setSending(true);
+    try { await api(`/shop/me/orders/${orderId}/messages`, { method: 'POST', json: { body: text.trim() } }); setText(''); await load(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'The message could not be sent.'); }
+    finally { setSending(false); }
+  };
+  return <div className="order-chat"><div className="detail-subhead"><h3>Chat with {customerName.split(' ')[0]}</h3></div>
+    <div className="chat-list" ref={listRef}>{messages.length ? messages.map((message) => <div key={message.id} className={`chat-bubble ${message.mine ? 'chat-bubble--mine' : ''}`}><p>{message.body}</p><small>{dateLabel(message.createdAt, { timeStyle: 'short', dateStyle: 'short' })}</small></div>) : <p className="chat-empty">No messages yet. Questions about this order can be answered here.</p>}</div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <form className="chat-form" onSubmit={(event) => void send(event)}><input aria-label="Message" maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} placeholder="Write a message…" /><button className="button button--primary" disabled={sending || !text.trim()}>Send</button></form>
+  </div>;
+}
+
+type PlanInfo = { plan: { name: string; kind: string; monthlyFee: number; commissionRate: number; description: string | null } | null; defaultCommissionRate: number; available: { id: string; name: string; kind: string; monthlyFee: number; commissionRate: number; description: string | null }[]; fees: { id: string; amount: number; status: string; note: string | null; createdAt: string }[] };
+
+function PlanCard() {
+  const { data, loading } = useRemote<PlanInfo | null>('/shop/me/plan', null);
+  if (loading || !data) return null;
+  const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
+  const owed = data.fees.filter((fee) => fee.status === 'PENDING').reduce((sum, fee) => sum + fee.amount, 0);
+  return <section className="panel plan-panel"><div className="panel-heading"><div><h2>Your QuickDoc plan</h2><p>{data.plan ? data.plan.description ?? '' : 'Standard plan: no monthly fee.'}</p></div></div>
+    <div className="plan-summary"><div><span>Plan</span><strong>{data.plan?.name ?? 'Standard'}</strong></div><div><span>Commission on printing and items</span><strong>{pct(data.plan?.commissionRate ?? data.defaultCommissionRate)}</strong></div><div><span>Monthly fee</span><strong>{data.plan?.kind === 'SUBSCRIPTION' ? money(data.plan.monthlyFee) : 'None'}</strong></div>{owed > 0 && <div><span>Plan fees due</span><strong>{money(owed)}</strong></div>}</div>
+    {data.available.length > 0 && <p className="plan-note">Other plans: {data.available.filter((plan) => plan.name !== data.plan?.name).map((plan) => `${plan.name} (${plan.kind === 'SUBSCRIPTION' ? `${money(plan.monthlyFee)}/month + ` : ''}${pct(plan.commissionRate)})`).join(' · ') || 'none'}. To switch, contact QuickDoc support.</p>}
+  </section>;
+}
+
+
+type AgentProfileInfo = { id: string; status: string; isOpen: boolean; businessName: string };
+type CatalogService = { id: string; name: string; serviceFee: number; estimatedDays: number };
+type AgentOffer = { id: string; code: string; name: string; price: number | string; estimatedDays: number; enabled: boolean; isCustom: boolean; reviewStatus: string };
+type AttestJob = { id: string; reference: string; serviceCode: string; status: string; createdAt: string; pickupAddress: { line?: string; contactName?: string; contactPhone?: string } | string; courierTasks?: { id: string; kind: string; status: string; rider: { phone: string | null; User: { name: string } } | null }[] };
+
+const nextCustody: Record<string, { eventType: string; label: string }> = {
+  PICKUP_SCHEDULED: { eventType: 'RECEIVED', label: 'Documents received' },
+  COLLECTED: { eventType: 'RECEIVED', label: 'Documents received' },
+  AGENT_RECEIVED: { eventType: 'PROCESSING', label: 'Start processing' },
+  PROCESSING: { eventType: 'ATTESTED', label: 'Mark attested' },
+  ATTESTED: { eventType: 'RETURN_READY', label: 'Ready for return' },
+};
+
+/** Print shops can also take attestation bookings: services, prices and jobs managed here. */
+function ShopAttestationPage() {
+  const { data: info, loading, error, reload } = useRemote<{ enabled: boolean; profile: AgentProfileInfo | null } | null>('/shop/me/attestation', null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [failure, setFailure] = useState('');
+  const enable = async () => {
+    setBusy(true); setFailure('');
+    try { await api('/shop/me/attestation/enable', { method: 'POST' }); setMessage('Application sent. QuickDoc reviews it before customers can book you; set up your services meanwhile.'); reload(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Attestation could not be enabled.'); }
+    finally { setBusy(false); }
+  };
+  if (loading && !info) return <section className="content"><PageHeader title="Attestation services" /><div className="panel"><LoadingRows /></div></section>;
+  return <section className="content"><PageHeader title="Attestation services" description="Earn more by attesting documents. Riders collect customers’ originals, bring them to your shop and return them when you are done." />
+    {error && <LoadError message={error} retry={reload} />}
+    {failure && <LoadError message={failure} />}{message && <p className="success-message" role="status">{message}</p>}
+    {!info?.enabled ? <section className="panel attest-intro">
+      <div className="attest-intro__steps">
+        <div><b>1</b><strong>Apply</strong><span>Your shop name, address and location are used. QuickDoc approves it.</span></div>
+        <div><b>2</b><strong>Choose services</strong><span>Degree, birth certificate and more, with your fee and turnaround.</span></div>
+        <div><b>3</b><strong>Handle jobs</strong><span>Riders bring originals; you record each step; we pay your fee.</span></div>
+      </div>
+      <button className="button button--primary" type="button" disabled={busy} onClick={() => void enable()}>{busy ? 'Sending…' : 'Offer attestation services'}</button>
+    </section> : <AttestationWorkspace profile={info.profile!} onChanged={reload} />}
+  </section>;
+}
+
+function AttestationWorkspace({ profile, onChanged }: { profile: AgentProfileInfo; onChanged: () => void }) {
+  const { data: catalog } = useRemote<CatalogService[]>('/attestation/services', []);
+  const { data: offers, reload: reloadOffers } = useRemote<AgentOffer[]>('/agents/me/services', []);
+  const { data: jobs, loading: jobsLoading, reload: reloadJobs } = useRemote<AttestJob[]>('/agents/me/jobs', []);
+  const [draft, setDraft] = useState<Record<string, { enabled: boolean; price: string; days: string }>>({});
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
+    setDraft(Object.fromEntries(catalog.map((service) => {
+      const offer = offers.find((item) => item.code === service.id);
+      return [service.id, { enabled: offer?.enabled ?? false, price: String(offer ? Number(offer.price) : service.serviceFee), days: String(offer?.estimatedDays ?? service.estimatedDays) }];
+    })));
+  }, [catalog, offers]);
+  const saveServices = async () => {
+    setBusy('services'); setFailure(''); setNote('');
+    try {
+      const services = catalog.filter((service) => draft[service.id]?.enabled || offers.some((offer) => offer.code === service.id)).map((service) => ({ code: service.id, name: service.name, price: Number(draft[service.id]?.price ?? service.serviceFee), estimatedDays: Number(draft[service.id]?.days ?? service.estimatedDays), enabled: Boolean(draft[service.id]?.enabled) }));
+      if (!services.length) { setFailure('Turn on at least one service.'); return; }
+      await api('/agents/me/services/batch', { method: 'POST', json: { services } });
+      setNote('Services saved. Customers see your fee and turnaround when they book.'); reloadOffers();
+    } catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Services could not be saved.'); }
+    finally { setBusy(''); }
+  };
+  const toggleOpen = async (isOpen: boolean) => {
+    setBusy('open'); setFailure('');
+    try { await api('/agents/me/availability', { method: 'PATCH', json: { isOpen } }); onChanged(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Availability could not be changed.'); }
+    finally { setBusy(''); }
+  };
+  const advance = async (job: AttestJob) => {
+    const action = nextCustody[job.status]; if (!action) return;
+    setBusy(job.id); setFailure('');
+    try { await api(`/agents/me/jobs/${job.id}/custody`, { method: 'POST', json: { eventType: action.eventType } }); reloadJobs(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'The job could not be updated.'); }
+    finally { setBusy(''); }
+  };
+  const active = jobs.filter((job) => !['COMPLETED', 'CANCELLED'].includes(job.status));
+  return <>
+    <section className="panel attest-status"><div><span className="detail-label">Attestation status</span><StatusBadge status={profile.status === 'APPROVED' ? (profile.isOpen ? 'Accepting bookings' : 'Approved · paused') : profile.status === 'PENDING' ? 'Waiting for QuickDoc approval' : profile.status} /></div>
+      {profile.status === 'APPROVED' && <label className="check-row"><input type="checkbox" checked={profile.isOpen} disabled={busy === 'open'} onChange={(event) => void toggleOpen(event.target.checked)} /> Accept new attestation bookings</label>}
+    </section>
+    {failure && <LoadError message={failure} />}{note && <p className="success-message" role="status">{note}</p>}
+    <section className="panel attest-panel"><div className="panel-heading"><div><h2>Services and fees</h2><p>Your fee is what you earn per booking. Delivery is charged separately and paid to riders.</p></div><button className="button button--primary" type="button" disabled={busy === 'services'} onClick={() => void saveServices()}>{busy === 'services' ? 'Saving…' : 'Save services'}</button></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Offer</th><th>Service</th><th>Your fee (LKR)</th><th>Days</th></tr></thead><tbody>{catalog.map((service) => { const row = draft[service.id] ?? { enabled: false, price: String(service.serviceFee), days: String(service.estimatedDays) }; return <tr key={service.id}><td><input type="checkbox" aria-label={`Offer ${service.name}`} checked={row.enabled} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, enabled: event.target.checked } })} /></td><td><strong>{service.name}</strong></td><td><input className="cell-input" type="number" min="0" step="0.01" value={row.price} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, price: event.target.value } })} /></td><td><input className="cell-input cell-input--short" type="number" min="1" max="365" value={row.days} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, days: event.target.value } })} /></td></tr>; })}</tbody></table></div>
+    </section>
+    <section className="panel attest-panel"><div className="panel-heading"><div><h2>Attestation jobs</h2><p>Record each step; the customer is told automatically.</p></div><button className="button button--secondary" type="button" onClick={reloadJobs}>Refresh</button></div>
+      {jobsLoading ? <LoadingRows /> : active.length ? <div className="attest-jobs">{active.map((job) => <article key={job.id} className="attest-job"><div><strong>{job.reference}</strong><small>{job.serviceCode.replaceAll('-', ' ')} · {dateLabel(job.createdAt)}</small></div><StatusBadge status={job.status.replaceAll('_', ' ')} />
+        <div className="attest-job__riders">{(job.courierTasks ?? []).map((task) => <span key={task.id}>{task.kind === 'ATTESTATION_PICKUP' ? 'Pickup' : 'Return'}: {task.rider ? `${task.rider.User.name}${task.rider.phone ? ` · ${task.rider.phone}` : ''}` : 'finding a rider'} ({task.status.toLowerCase().replace('_', ' ')})</span>)}</div>
+        {nextCustody[job.status] && <button className="button button--primary button--small" type="button" disabled={busy === job.id} onClick={() => void advance(job)}>{nextCustody[job.status].label}</button>}
+        {job.status === 'RETURN_READY' && <small>A rider returns the documents; the booking completes when the customer confirms with their code.</small>}
+      </article>)}</div> : <EmptyState title="No active attestation jobs" body={profile.status === 'APPROVED' ? 'New bookings appear here when customers choose your shop.' : 'Bookings start once QuickDoc approves your shop for attestation.'} />}
+    </section>
+  </>;
 }

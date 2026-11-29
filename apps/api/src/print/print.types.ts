@@ -35,6 +35,16 @@ export interface PrintQuoteRequest {
   deliveryLongitude?: number;
   shopId?: string;
   shopServiceCodes?: string[];
+  /** Shop items (folders, pens, paper…) added to the order; requires shopId. pageCount may be 0 for item-only orders. */
+  products?: { productId: string; quantity: number }[];
+}
+
+export interface ProductQuoteLine {
+  productId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  total: number;
 }
 
 export interface PrintShopServiceQuoteLine {
@@ -59,4 +69,6 @@ export interface PrintQuoteBreakdown {
   expiresAt: string;
   sheets: number;
   deliveryDistanceKm: number;
+  products: ProductQuoteLine[];
+  productSubtotal: number;
 }

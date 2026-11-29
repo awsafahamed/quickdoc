@@ -1,5 +1,8 @@
-import { BadRequestException, Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { isUUID } from 'class-validator';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsUUID, isUUID, Max, Min, ValidateNested } from 'class-validator';
+import { PrintPricingService } from '../print/print-pricing.service';
+import { DeliverySpeed, PrintColour, PrintPaperSize, PrintSides } from '../print/print.types';
 import { ShopsService } from './shops.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
@@ -19,9 +22,21 @@ function parseLocation(latitude?: string, longitude?: string): { latitude?: numb
   return { latitude: lat, longitude: lng };
 }
 
+class ItemQuoteLineDto {
+  @IsUUID() productId!: string;
+  @IsInt() @Min(1) @Max(500) quantity!: number;
+}
+
+class ItemsQuoteDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => ItemQuoteLineDto) products!: ItemQuoteLineDto[];
+  @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude!: number;
+  @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude!: number;
+  @IsOptional() @IsEnum(DeliverySpeed) deliverySpeed?: DeliverySpeed;
+}
+
 @Controller('shops')
 export class ShopsController {
-  constructor(private readonly shops: ShopsService) {}
+  constructor(private readonly shops: ShopsService, private readonly pricing: PrintPricingService) {}
 
   @Get()
   async list(
@@ -33,6 +48,32 @@ export class ShopsController {
   ) {
     const location = parseLocation(latitude, longitude);
     return { data: await this.shops.findEligible(search, paperSize, colour, location.latitude, location.longitude) };
+  }
+
+  @Get('directory')
+  async directory(@Query('search') search?: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+    const location = parseLocation(latitude, longitude);
+    return { data: await this.shops.findDirectory(search, location.latitude, location.longitude) };
+  }
+
+  @Get(':id/storefront')
+  async storefront(@Param('id', new ParseUUIDPipe()) id: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+    const location = parseLocation(latitude, longitude);
+    return { data: await this.shops.storefront(id, location.latitude, location.longitude) };
+  }
+
+  /** Price of items bought from this shop, with delivery to the given point. */
+  @Post(':id/quote')
+  async itemsQuote(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ItemsQuoteDto) {
+    return {
+      data: await this.pricing.calculate({
+        pageCount: 0, copies: 1, paperSize: PrintPaperSize.A4, colour: PrintColour.BLACK_WHITE, sides: PrintSides.SINGLE,
+        binding: false, stapling: false, lamination: false,
+        deliverySpeed: dto.deliverySpeed ?? DeliverySpeed.STANDARD,
+        deliveryDistanceKm: 0, deliveryLatitude: dto.latitude, deliveryLongitude: dto.longitude,
+        shopId: id, products: dto.products,
+      }),
+    };
   }
 
   @Get(':id')

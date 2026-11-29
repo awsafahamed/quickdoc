@@ -47,6 +47,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
       const removed = await this.removeExpiredDocuments();
       await this.pruneLocationTrails();
       await this.removeAbandonedGuests();
+      await this.billSubscriptions();
       if (completed || expired || removed) {
         this.logger.log(`Maintenance: completed ${completed} delivered order(s), cancelled ${expired} unaccepted order(s), removed ${removed} expired document(s)`);
       }
@@ -146,6 +147,30 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
     await this.prisma.notification.deleteMany({ where: { userId: { in: ids } } });
     const result = await this.prisma.user.deleteMany({ where: { id: { in: ids }, isGuest: true } });
     return result.count;
+  }
+
+  /**
+   * Monthly fee for shops on a subscription plan: one SUBSCRIPTION_FEE settlement (owed by the
+   * shop to QuickDoc) per shop per calendar month, recorded once by its idempotency key.
+   */
+  async billSubscriptions(now = new Date()): Promise<number> {
+    const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    const shops = await this.prisma.shop.findMany({
+      where: { status: 'APPROVED', plan: { is: { kind: 'SUBSCRIPTION', active: true, monthlyFee: { gt: 0 } } } },
+      select: { id: true, name: true, ownerId: true, plan: { select: { name: true, monthlyFee: true } } },
+    });
+    let billed = 0;
+    for (const shop of shops) {
+      const created = await this.prisma.settlement.createMany({
+        data: [{ id: randomUUID(), shopId: shop.id, kind: 'SUBSCRIPTION_FEE', amount: shop.plan!.monthlyFee, idempotencyKey: `subscription:${shop.id}:${month}`, note: `${shop.plan!.name} plan for ${month}`, updatedAt: new Date() }],
+        skipDuplicates: true,
+      });
+      if (created.count) {
+        billed += 1;
+        await notifyUsers(this.prisma, [shop.ownerId], 'Monthly plan fee', `Your ${shop.plan!.name} plan fee of LKR ${Number(shop.plan!.monthlyFee).toFixed(2)} for ${month} is due. See Earnings & payouts.`);
+      }
+    }
+    return billed;
   }
 
   /** Location history is only needed while a delivery runs; keep it 7 days for disputes, then delete. */

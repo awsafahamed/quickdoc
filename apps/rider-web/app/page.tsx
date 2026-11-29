@@ -1,9 +1,10 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
 import { currentPosition, watchPosition } from './native';
+import { Bell, Bike, Check, ChevronRight, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
 type RiderProfile = {
@@ -125,21 +126,13 @@ const nav: { id: RiderView; label: string; icon: string }[] = [
   { id: 'earnings', label: 'Earnings', icon: 'wallet' },
 ];
 
+const icons: Record<string, LucideIcon> = {
+  grid: LayoutGrid, orders: ClipboardList, route: Route, history: Timer, wallet: Wallet, pin: MapPin,
+  bell: Bell, home: Home, user: User, logout: LogOut, chevron: ChevronRight,
+};
 function Icon({ name }: { name: string }) {
-  const paths: Record<string, string> = {
-    grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-    orders: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4',
-    route: 'M6 20V9l6-5 6 5v11M9 20v-6h6v6',
-    history: 'M12 8v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
-    wallet: 'M3 6h18v13H3zM3 10h18M16 14h2',
-    pin: 'M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
-    bell: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
-    home: 'M3 10.5 12 3l9 7.5M5.5 9v10h13V9M9 19v-5h6v5',
-    user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
-    logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
-    chevron: 'M9 6l6 6-6 6',
-  };
-  return <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+  const Glyph = icons[name] ?? LayoutGrid;
+  return <Glyph className="nav-icon" strokeWidth={2.2} aria-hidden="true" />;
 }
 
 export default function RiderPortal() {
@@ -363,7 +356,7 @@ export default function RiderPortal() {
         <header className="topbar"><button className="rider-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button><div className="breadcrumb"><span>Rider workspace</span><b>›</b><strong>{nav.find((item) => item.id === view)?.label ?? 'My profile'}</strong></div><div className="app-title"><img src="/logo/quickdoc-logo.svg" alt="" aria-hidden="true" /><strong>{view === 'dashboard' ? 'QuickDoc Rider' : nav.find((item) => item.id === view)?.label ?? 'Account'}</strong></div><div className="topbar__actions"><div className="rider-notifications"><button className="notification-button" type="button" aria-label={`Notifications${notifications.some((item) => !item.readAt) ? ', unread' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => !item.readAt) && <span />}</button>{notificationsOpen && <div className="rider-notification-panel" role="region" aria-label="Notifications"><strong>Notifications</strong>{notifications.length ? notifications.map((item) => <button key={item.id} type="button" className={item.readAt ? 'read' : ''} onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}><span>{item.title}<time>{new Date(item.createdAt).toLocaleString()}</time></span><small>{item.body}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="availability-button" type="button" aria-pressed={online} disabled={updatingAvailability || (profile.status !== 'APPROVED' && !online)} onClick={toggleAvailability}><i className={online ? 'online' : ''} />{updatingAvailability ? 'Updating…' : online ? 'Online' : profile.status === 'APPROVED' ? 'Offline' : 'Pending approval'}</button><button className="rider-sign-out" type="button" onClick={() => void signOut()}>Sign out</button></div></header>
         {workspaceError && <p className="registration-error rider-workspace-error" role="alert">{workspaceError}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
         {availabilityError && <p className="registration-error" role="alert">{availabilityError}</p>}
-        {view === 'dashboard' && <Dashboard online={online} hereAddress={hereAddress} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
+        {view === 'dashboard' && <Dashboard position={position} online={online} hereAddress={hereAddress} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
         {view === 'requests' && <RequestsPage offers={offers} assignments={assignments} loading={workspaceLoading} position={position} onUpdated={() => setReloadKey((key) => key + 1)} onOpenActive={() => setView('active')} />}
         {view === 'active' && <ActiveDeliveryPage assignments={assignments} position={position} sharing={sharing} onUpdated={() => setReloadKey((key) => key + 1)} />}
         {view === 'history' && <HistoryPage assignments={assignments} loading={workspaceLoading} />}
@@ -567,7 +560,8 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
   );
 }
 
-function Dashboard({ online, hereAddress, status, assignments, offers, loading, onToggleOnline, onNavigate }: {
+function Dashboard({ position, online, hereAddress, status, assignments, offers, loading, onToggleOnline, onNavigate }: {
+  position: Position | null;
   online: boolean;
   hereAddress: string;
   status: string;
@@ -578,13 +572,70 @@ function Dashboard({ online, hereAddress, status, assignments, offers, loading, 
   onNavigate: (view: RiderView) => void;
 }) {
   const statusLabel = status === 'APPROVED' ? 'Approved' : status === 'REJECTED' ? 'Not approved' : status === 'SUSPENDED' ? 'Suspended' : 'Pending review';
-  const active = assignments.filter((item) => ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(item.Order.status));
-  const completed = assignments.filter((item) => ['DELIVERED', 'COMPLETED'].includes(item.Order.status));
-  return <section className="rider-content">
-    <div className="shop-heading"><div><p>Today</p><h1>Rider workspace</h1></div><button className="availability-card" type="button" aria-pressed={online} disabled={status !== 'APPROVED' && !online} onClick={onToggleOnline}><i className={online ? 'online' : ''} /><span><strong>{online ? 'You are online' : status === 'APPROVED' ? 'You are offline' : statusLabel}</strong><small>{online ? 'Available to receive nearby work' : status === 'APPROVED' ? 'Turn on to receive nearby work' : 'Review is required before receiving work'}</small></span></button></div>
-    {online && hereAddress && <p className="rider-here"><Icon name="pin" /> <span>You are near <strong>{hereAddress}</strong></span></p>}
-    <div className="rider-metrics"><article><span>Open offers</span><strong>{loading ? '—' : offers.length}</strong><button type="button" onClick={() => onNavigate('requests')}>Review offers</button></article><article><span>Active deliveries</span><strong>{loading ? '—' : active.length}</strong><button type="button" onClick={() => onNavigate('active')}>View deliveries</button></article><article><span>Completed deliveries</span><strong>{loading ? '—' : completed.length}</strong><button type="button" onClick={() => onNavigate('history')}>View history</button></article></div>
-    <div className="rider-dashboard-grid"><article className="rider-status-card"><span>Application status</span><strong>{statusLabel}</strong><p>{status === 'APPROVED' ? 'Your account is approved. Location access is used to match nearby delivery requests.' : 'Your application must be reviewed before you can receive assignments.'}</p></article><article className="rider-empty-card">{active.length ? <><span className="production-icon"><Icon name="route" /></span><div><strong>{active[0].Order.reference}</strong><p>{active[0].Order.status.replaceAll('_', ' ')}</p><button className="rider-inline-action" type="button" onClick={() => onNavigate('active')}>Continue delivery</button></div></> : <><span className="production-icon"><Icon name="orders" /></span><div><strong>{loading ? 'Loading deliveries…' : 'No active delivery'}</strong><p>{offers.length ? 'A nearby request is waiting for your response.' : 'Accepted deliveries will appear here.'}</p></div></>}</article></div>
+  const active = assignments.filter((item) => ACTIVE_STATUSES.includes(item.Order.status));
+  const today = new Date().toDateString();
+  const doneToday = assignments.filter((item) => ['DELIVERED', 'COMPLETED'].includes(item.Order.status) && new Date(item.assignedAt).toDateString() === today);
+  const [earned, setEarned] = useState<number | null>(null);
+  useEffect(() => { riderRequest<{ earned: number }>('/riders/me/earnings').then((result) => setEarned(Number(result.earned))).catch(() => setEarned(null)); }, []);
+  const bestOffer = offers.reduce<RiderOffer | null>((best, offer) => (!best || Number(offer.earnings) > Number(best.earnings) ? offer : best), null);
+  const markers: MapMarker[] = [
+    ...(position ? [{ id: 'me', kind: 'rider' as const, label: 'You', latitude: position.latitude, longitude: position.longitude, heading: position.heading }] : []),
+    ...offers.flatMap((offer) => { const shop = toPoint(offer.Order.Shop.latitude, offer.Order.Shop.longitude); return shop ? [{ id: offer.id, kind: 'shop' as const, label: `LKR ${Number(offer.earnings).toFixed(0)}`, ...shop }] : []; }),
+  ];
+  const canToggle = status === 'APPROVED' || online;
+  const money = (value: number | null) => value === null ? '—' : value >= 10000 ? `${(value / 1000).toFixed(1)}k` : value.toFixed(0);
+  return <section className="rider-content rgrid-page">
+    <div className="rgrid">
+      <button type="button" className={`rtile rtile--power ${online ? 'is-on' : ''}`} aria-pressed={online} disabled={!canToggle} onClick={onToggleOnline}>
+        <span className="rtile__icon"><Power aria-hidden="true" /></span>
+        <span className="rtile__kicker">{status === 'APPROVED' ? 'Status' : statusLabel}</span>
+        <strong className="rtile__huge">{online ? 'ONLINE' : 'OFFLINE'}</strong>
+        <small>{online ? (hereAddress ? `Near ${hereAddress}` : 'Receiving nearby work') : status === 'APPROVED' ? 'Tap to start receiving work' : 'Approval needed before you can go online'}</small>
+      </button>
+
+      {active.length > 0 && <button type="button" className="rtile rtile--wide rtile--alert" onClick={() => onNavigate('active')}>
+        <span className="rtile__icon"><Navigation aria-hidden="true" /></span>
+        <span className="rtile__kicker">In progress · {active[0].Order.status.replaceAll('_', ' ')}</span>
+        <strong className="rtile__title">{active[0].Order.reference}</strong>
+        <small>{active[0].Order.status === 'RIDER_ASSIGNED' ? `Pick up at ${active[0].Order.Shop?.name ?? 'the shop'}` : `Deliver to ${active[0].Order.customer?.name ?? 'the customer'}`}</small>
+        <span className="rtile__go">Continue <ChevronRight aria-hidden="true" /></span>
+      </button>}
+
+      <button type="button" className={`rtile ${offers.length ? 'rtile--lime' : ''}`} onClick={() => onNavigate('requests')}>
+        <span className="rtile__icon"><Zap aria-hidden="true" /></span>
+        <strong className="rtile__num">{loading ? '—' : offers.length}</strong>
+        <span className="rtile__label">Open offers</span>
+      </button>
+      <button type="button" className="rtile" onClick={() => onNavigate('active')}>
+        <span className="rtile__icon"><Bike aria-hidden="true" /></span>
+        <strong className="rtile__num">{loading ? '—' : active.length}</strong>
+        <span className="rtile__label">Active</span>
+      </button>
+      <button type="button" className="rtile" onClick={() => onNavigate('history')}>
+        <span className="rtile__icon"><Check aria-hidden="true" /></span>
+        <strong className="rtile__num">{loading ? '—' : doneToday.length}</strong>
+        <span className="rtile__label">Done today</span>
+      </button>
+      <button type="button" className="rtile" onClick={() => onNavigate('earnings')}>
+        <span className="rtile__icon"><Wallet aria-hidden="true" /></span>
+        <strong className="rtile__num"><sup>LKR</sup>{money(earned)}</strong>
+        <span className="rtile__label">Total earned</span>
+      </button>
+
+      <div className="rtile rtile--wide rtile--map">
+        <LiveMap className="rtile-map" markers={markers.length ? markers : [{ id: 'city', kind: 'destination', label: 'Colombo', latitude: 6.9271, longitude: 79.8612 }]} fitKey={markers.map((marker) => marker.id).join('|')} ariaLabel="You and nearby pickups" labels minimal />
+        <div className="rtile-map__bar">
+          <span><MapPin aria-hidden="true" />{bestOffer ? <>Best offer <b>LKR {Number(bestOffer.earnings).toFixed(0)}</b> · {bestOffer.Order.Shop.name}</> : online ? 'Waiting for nearby requests' : 'Go online to see requests'}</span>
+          {offers.length > 0 && <button type="button" onClick={() => onNavigate('requests')}>View <ChevronRight aria-hidden="true" /></button>}
+        </div>
+      </div>
+
+      <button type="button" className="rtile rtile--wide rtile--row" onClick={() => onNavigate('requests')}>
+        <span className="rtile__icon"><FileCheck2 aria-hidden="true" /></span>
+        <span><strong>Document runs</strong><small>Attestation pickups and returns pay per leg</small></span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    </div>
   </section>;
 }
 
@@ -622,7 +673,7 @@ function RequestsPage({ offers, assignments, loading, position, onUpdated, onOpe
   return <section className="rider-content"><div className="shop-heading"><div><p>Available work</p><h1>Delivery requests</h1></div><button className="rider-refresh" type="button" onClick={onUpdated} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>
     {error && <p className="registration-error" role="alert">{error}</p>}
     {activeAssignments.length > 0 && <button type="button" className="active-banner" onClick={onOpenActive}><span className="active-banner__dot" /><span><strong>Delivery in progress · {activeAssignments[0].Order.reference}</strong><small>Finish it before taking another request</small></span><span aria-hidden="true">›</span></button>}
-    {markers.length > 0 && <LiveMap className="requests-map" markers={markers} ariaLabel="Nearby pickups" fitKey={markers.map((marker) => marker.id).join('|')} />}
+    {markers.length > 0 && <LiveMap className="requests-map" markers={markers} ariaLabel="Nearby pickups" labels minimal fitKey={markers.map((marker) => marker.id).join('|')} />}
     {loading && offers.length === 0 ? <div className="empty-workspace" role="status">Loading nearby requests…</div> : offers.length ? <div className="offer-list">{offers.map((offer) => {
       const shop = toPoint(offer.Order.Shop.latitude, offer.Order.Shop.longitude);
       const toPickup = position && shop ? kmBetween(position, shop) * 1.3 : Number(offer.distanceKm);
@@ -635,7 +686,9 @@ function RequestsPage({ offers, assignments, loading, position, onUpdated, onOpe
         </ol>
         <div className="offer-card__actions"><button type="button" className="decline" disabled={busyId === offer.id} onClick={() => void respond(offer, false)}>Decline</button><button type="button" disabled={busyId === offer.id || activeAssignments.length > 0} onClick={() => void respond(offer, true)}>{busyId === offer.id ? 'Saving…' : 'Accept ride'}</button></div>
       </article>;
-    })}</div> : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
+    })}</div> : null}
+    <DocumentJobs mode="open" onAccepted={onOpenActive} />
+    {offers.length || loading ? null : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
   </section>;
 }
 
@@ -684,6 +737,7 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
     }
   };
   return <section className="rider-content"><div className="shop-heading"><div><p>Current task</p><h1>Active delivery</h1></div></div>
+    <DocumentJobs mode="mine" />
     {error && <p className="registration-error" role="alert">{error}</p>}
     {!selected ? <div className="empty-workspace"><h2>No active delivery</h2><p>Accept a nearby request to start a delivery.</p></div> : <>{(() => {
       const shop = toPoint(selected.Order.Shop?.latitude, selected.Order.Shop?.longitude);
@@ -711,7 +765,7 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
         ? (shop ? `https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}&travelmode=driving` : null)
         : mapsLink(selected.Order.deliveryAddress);
       return <section className="trip-card">
-        <LiveMap className="trip-map" markers={markers} route={route} ariaLabel="Live delivery map" fitKey={`${selected.id}:${selected.Order.status}`} />
+        <LiveMap className="trip-map" markers={markers} route={route} ariaLabel="Live delivery map" fitKey={`${selected.id}:${selected.Order.status}`} labels minimal padding={{ top: 10, bottom: 40 }} />
         <div className="trip-card__body">
           <div className="trip-card__top">
             <div><span className="trip-card__label">{toShop ? 'Head to pickup' : 'Deliver to customer'}</span><strong>{toShop ? selected.Order.Shop?.name : selected.Order.customer?.name ?? 'Customer'}</strong>{remainingKm !== null && <small>{remainingKm.toFixed(1)} km · about {Math.max(2, Math.round(remainingKm / 22 * 60))} min</small>}</div>
@@ -844,4 +898,71 @@ function EarningsPage() {
   return <section className="rider-content"><div className="shop-heading"><div><p>Earnings</p><h1>Settlements</h1></div><button className="rider-refresh" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>{error && <p className="registration-error" role="alert">{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
     <div className="earnings-grid"><article><span>Total earned</span><strong>{loading ? '—' : `LKR ${Number(earnings.earned).toFixed(2)}`}</strong></article><article><span>Pending settlement</span><strong>{loading ? '—' : `LKR ${Number(earnings.pending).toFixed(2)}`}</strong></article><article><span>Cash to hand over</span><strong>{loading ? '—' : `LKR ${Number(earnings.cashToRemit ?? 0).toFixed(2)}`}</strong><small>Cash collected from customers that you still owe QuickDoc.</small></article></div>
     <h2 className="rider-section-title">Settlement history</h2>{loading && !earnings.settlements?.length ? <div className="empty-workspace" role="status">Loading settlements…</div> : earnings.settlements?.length ? <div className="delivery-list">{earnings.settlements.map((item) => <article className="delivery-request" key={item.id}><div><strong>{item.reference ?? `Settlement ${item.id.slice(0, 8)}`}</strong><p>{item.status.replaceAll('_', ' ')} · {new Date(item.createdAt).toLocaleDateString()}</p></div><span>LKR {Number(item.amount).toFixed(2)}</span></article>)}</div> : !error && <div className="empty-workspace"><h2>No settlements recorded</h2><p>Completed rider settlements will appear here.</p></div>}</section>;
+}
+
+
+type CourierPlace = { line?: string; latitude?: number; longitude?: number; contactName?: string; contactPhone?: string; name?: string; phone?: string };
+type CourierJob = { id: string; kind: 'ATTESTATION_PICKUP' | 'ATTESTATION_RETURN'; status: string; reference: string; serviceName: string | null; earnings: number; from: CourierPlace; to: CourierPlace; distanceKm: number | null; customer: { name: string; phone: string | null; contactName: string | null } | null; pickupSlot: string | null; pickupScheduledAt: string | null; needsCodeToCollect: boolean; needsCodeToDeliver: boolean };
+
+const directions = (place: CourierPlace) => place.latitude != null && place.longitude != null
+  ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`
+  : place.line ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place.line)}` : null;
+
+/**
+ * Attestation document runs: collect originals from a customer and take them to the agent,
+ * or bring attested documents back. The customer's code confirms each handover at their end.
+ */
+function DocumentJobs({ mode, onAccepted }: { mode: 'open' | 'mine'; onAccepted?: () => void }) {
+  const [jobs, setJobs] = useState<CourierJob[]>([]);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState('');
+  const load = useCallback(async () => {
+    try { setJobs(await riderRequest<CourierJob[]>(`/riders/courier-tasks/${mode}`)); setError(''); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Document jobs could not be loaded.'); }
+  }, [mode]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 20000); return () => window.clearInterval(timer); }, [load]);
+  const act = async (job: CourierJob, action: 'accept' | 'collect' | 'deliver' | 'release', success: string) => {
+    setBusyId(job.id); setError(''); setNotice('');
+    try {
+      const needsCode = (action === 'collect' && job.needsCodeToCollect) || (action === 'deliver' && job.needsCodeToDeliver);
+      await riderRequest(`/riders/courier-tasks/${job.id}/${action}`, { method: 'POST', bodyData: needsCode ? { code: codes[job.id] ?? '' } : {} });
+      setNotice(success);
+      await load();
+      if (action === 'accept') onAccepted?.();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'This job could not be updated.'); }
+    finally { setBusyId(''); }
+  };
+  const visible = mode === 'mine' ? jobs.filter((job) => job.status === 'ASSIGNED' || job.status === 'PICKED_UP') : jobs;
+  if (!visible.length && !error) return mode === 'open' ? null : null;
+  const label = (job: CourierJob) => job.kind === 'ATTESTATION_PICKUP' ? 'Document pickup' : 'Document return';
+  return <section className="doc-jobs">
+    <h2>{mode === 'open' ? 'Document pickups and returns' : 'Attestation document runs'}</h2>
+    {error && <p className="registration-error" role="alert">{error}</p>}
+    {notice && <p className="rider-success" role="status">{notice}</p>}
+    {visible.map((job) => {
+      const collecting = job.status === 'ASSIGNED';
+      const place = collecting || job.status === 'OPEN' ? job.from : job.to;
+      const link = directions(place);
+      return <article key={job.id} className="offer-card doc-job">
+        <header><div><span className="offer-card__earn">LKR {job.earnings.toFixed(2)}</span><small>{label(job)} · {job.serviceName ?? 'Attestation'}</small></div><span className="offer-card__ref">{job.reference}</span></header>
+        <ol className="offer-route">
+          <li><i className="offer-route__dot offer-route__dot--pickup" /><span><strong>{job.kind === 'ATTESTATION_PICKUP' ? (job.from.contactName ?? job.customer?.name ?? 'Customer') : job.from.name ?? 'Agent'}</strong><small>{job.from.line}</small></span>{job.distanceKm !== null && <em>{job.distanceKm.toFixed(1)} km away</em>}</li>
+          <li><i className="offer-route__dot offer-route__dot--drop" /><span><strong>{job.kind === 'ATTESTATION_PICKUP' ? job.to.name ?? 'Attestation agent' : job.customer?.name ?? 'Customer'}</strong><small>{job.to.line}</small></span></li>
+        </ol>
+        {job.pickupScheduledAt && job.kind === 'ATTESTATION_PICKUP' && <p className="doc-job__slot">Pickup {new Date(job.pickupScheduledAt).toLocaleDateString()} · {job.pickupSlot}</p>}
+        {mode === 'open' ? <div className="offer-card__actions"><button type="button" disabled={busyId === job.id} onClick={() => void act(job, 'accept', 'Job accepted. It is in your Active tab.')}>Accept job</button></div> : <>
+          <p className="delivery-contact">{link && <a href={link} target="_blank" rel="noreferrer">Directions to {collecting ? 'pickup' : 'drop-off'}</a>}{(job.kind === 'ATTESTATION_PICKUP' && collecting) || (job.kind === 'ATTESTATION_RETURN' && !collecting) ? (job.from.contactPhone ?? job.customer?.phone) && <> · <a href={`tel:${job.from.contactPhone ?? job.customer?.phone}`}>Call customer</a></> : place.phone && <> · <a href={`tel:${place.phone}`}>Call agent</a></>}</p>
+          {((collecting && job.needsCodeToCollect) || (!collecting && job.needsCodeToDeliver)) && <label className="doc-job__code">Customer’s code<input inputMode="text" autoCapitalize="characters" maxLength={12} value={codes[job.id] ?? ''} onChange={(event) => setCodes({ ...codes, [job.id]: event.target.value.toUpperCase() })} placeholder="Ask the customer" /></label>}
+          <div className="offer-card__actions">
+            {collecting && <button type="button" className="decline" disabled={busyId === job.id} onClick={() => { if (window.confirm('Release this job for another rider?')) void act(job, 'release', 'Job released.'); }}>Release</button>}
+            {collecting
+              ? <button type="button" disabled={busyId === job.id || (job.needsCodeToCollect && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'collect', job.kind === 'ATTESTATION_PICKUP' ? 'Collected. Take the originals to the agent.' : 'Collected. Take the documents to the customer.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Collected from customer' : 'Collected from agent'}</button>
+              : <button type="button" disabled={busyId === job.id || (job.needsCodeToDeliver && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'deliver', 'Delivered. Your earnings were added to Settlements.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Handed to agent' : 'Delivered to customer'}</button>}
+          </div>
+        </>}
+      </article>;
+    })}
+  </section>;
 }

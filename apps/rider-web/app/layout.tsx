@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './styles.css';
+import './theme.css';
 import { SessionRefresh } from './session-refresh';
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#ffffff',
+  themeColor: '#0b0d10',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

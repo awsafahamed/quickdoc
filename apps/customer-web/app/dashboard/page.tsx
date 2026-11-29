@@ -3,18 +3,21 @@
 import { PhoneInput } from '../phone-input';
 import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
+import { OrderChatSheet, ShopsView } from './shops';
+import { AdaptiveHome } from './adaptive-home';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import CustomerSupportPage from './support-page';
 import PrintRequestFlow, { type PrintOrderSummary, type SavedDocument } from './print-request';
 import AttestationRequestFlow, { type AttestationBookingResult } from './attestation-request';
 
-type View = 'dashboard' | 'print' | 'attest' | 'orders' | 'documents' | 'addresses' | 'payments' | 'support' | 'profile';
+type View = 'dashboard' | 'print' | 'shops' | 'attest' | 'orders' | 'documents' | 'addresses' | 'payments' | 'support' | 'profile';
 
-type IconName = 'grid' | 'home' | 'print' | 'shield' | 'orders' | 'file' | 'pin' | 'card' | 'help' | 'user' | 'bell' | 'arrow' | 'upload' | 'plus' | 'chevron';
+type IconName = 'store' | 'chat' | 'grid' | 'home' | 'print' | 'shield' | 'orders' | 'file' | 'pin' | 'card' | 'help' | 'user' | 'bell' | 'arrow' | 'upload' | 'plus' | 'chevron';
 
 const navigation: { id: View; label: string; icon: IconName }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'home' },
   { id: 'print', label: 'Print & Deliver', icon: 'print' },
+  { id: 'shops', label: 'Shops', icon: 'store' },
   { id: 'attest', label: 'Attest & Return', icon: 'shield' },
   { id: 'orders', label: 'My orders', icon: 'orders' },
   { id: 'documents', label: 'My documents', icon: 'file' },
@@ -35,6 +38,11 @@ type Order = {
   deliveryPin?: string | null;
   handoverLocked?: boolean;
   reviewed?: boolean;
+  shopName?: string;
+  chatUnread?: number;
+  /** Codes the customer gives the rider for attestation pickups and returns. */
+  codes?: { label: string; code: string; note: string }[];
+  riderNote?: string;
   details?: {
     lines: { label: string; value: string }[];
     breakdown: { label: string; amount: number }[];
@@ -91,6 +99,9 @@ type CustomerOrderResponse = {
   deliveryPin?: string | null; handoverLocked?: boolean; Review?: unknown;
   Payment: { status: string; method: string; amount: number | string } | null;
   Shop: { name: string; address?: string; phone?: string } | null;
+  OrderProductItem?: { name: string; quantity: number; total: number | string }[];
+  productSubtotal?: number | string;
+  _count?: { OrderMessage: number };
   OrderItem?: { copies: number; printedSides: number; paperSize: string; colour: boolean; duplex: boolean; binding?: string | null; stapling: boolean; lamination: boolean; Document?: { name: string } | null }[];
   OrderStatusHistory?: { status: string; reason?: string | null; createdAt: string }[];
   DeliveryAssignment?: { RiderProfile?: { User?: { name?: string } | null } | null } | null;
@@ -101,6 +112,8 @@ type CustomerNotification = { id: string; title: string; text: string; time: str
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
     home: 'M3 10.5 12 3l9 7.5M5.5 9v10h13V9M9 19v-5h6v5',
+    store: 'M4 10h16l-1-6H5zM5 10v10h14V10M9 20v-6h6v6',
+    chat: 'M4 5h16v11H9l-5 4z',
     print: 'M6 8V3h12v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z',
     shield: 'M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3zM9 12l2 2 4-4',
     orders: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4',
@@ -119,23 +132,13 @@ function Icon({ name }: { name: IconName }) {
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
 
-function ServiceCard({ type, title, description, action }: { type: 'print' | 'attest'; title: string; description: string; action: () => void }) {
-  return (
-    <article className={`service-card service-card--${type}`}>
-      <div className="service-card__top"><span className="service-icon"><Icon name={type === 'print' ? 'print' : 'shield'} /></span><span className="service-kicker">{type === 'print' ? 'Most popular' : 'Secure process'}</span></div>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      <button className="text-button" type="button" onClick={action}>Start a request <Icon name="arrow" /></button>
-    </article>
-  );
-}
-
 function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [open, setOpen] = useState(false);
   const [tracking, setTracking] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const isPrint = order.type === 'Print & Deliver';
   const trackable = isPrint && Boolean(order.backendId) && ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(order.status);
   const problem = ['REJECTED', 'CANCELLED', 'DELIVERY_FAILED'].includes(order.status);
@@ -151,6 +154,8 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
         {showPin && (order.deliveryPin
           ? <span className="delivery-pin" aria-live="polite">Delivery PIN <strong>{order.deliveryPin}</strong><small>Give this to the rider only when you receive your documents.</small></span>
           : <small>No delivery PIN is available for this order. Issue one before the rider arrives.</small>)}
+        {(order.codes ?? []).map((code) => <span key={code.label} className="delivery-pin" aria-live="polite">{code.label} <strong>{code.code}</strong><small>{code.note}</small></span>)}
+        {order.riderNote && <small>{order.riderNote}</small>}
         {order.handoverLocked && <small className="quote-error">Too many incorrect PIN attempts. Issue a new PIN to continue.</small>}
         {problem && lastReason && <small className="order-row__reason">Reason: {lastReason}</small>}
         {order.status === 'DELIVERY_FAILED' && <small className="order-row__reason">Your documents are with the rider or shop. Contact support and we will arrange the next step.</small>}
@@ -158,6 +163,7 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
       <div className="order-row__status"><span className={`status-dot status-dot--${order.tone}`} />{statusText[order.status] ?? order.status.replaceAll('_', ' ').toLowerCase()}<small>{order.date}</small></div>
       <div className="order-row__actions">
         {trackable && <button className="button button--secondary button--small track-button" type="button" onClick={() => setTracking(true)}><span className="track-button__dot" aria-hidden="true" />Track rider</button>}
+        {isPrint && order.backendId && <button className="button button--quiet button--small chat-button" type="button" onClick={() => setChatOpen(true)}><Icon name="chat" />Message shop{(order.chatUnread ?? 0) > 0 && <span className="chat-dot">{order.chatUnread}</span>}</button>}
         {order.details && <button className="button button--quiet button--small" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Hide details' : 'Details'}</button>}
         {order.status === 'DELIVERED' && order.backendId && actions && <button className="button button--secondary button--small" type="button" onClick={() => actions.onConfirmDelivery(order)}>Confirm delivery</button>}
         {showPin && actions && <button className="button button--quiet button--small" type="button" onClick={() => actions.onNewPin(order)}>{order.deliveryPin ? 'New PIN' : 'Issue PIN'}</button>}
@@ -170,6 +176,7 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
             </form>
           : <button className="button button--quiet button--small" type="button" onClick={() => setReviewing(true)}>Rate order</button>)}
       </div>
+      {chatOpen && order.backendId && <OrderChatSheet orderId={order.backendId} reference={order.id} shopName={order.shopName ?? 'the shop'} onClose={() => setChatOpen(false)} />}
       {tracking && order.backendId && <TrackingSheet orderId={order.backendId} deliveryPin={order.deliveryPin} onClose={() => setTracking(false)} />}
       {open && order.details && <div className="order-details">
         {order.details.lines.length > 0 && <dl className="order-details__lines">{order.details.lines.map((line, index) => <div key={`${line.label}-${index}`}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}</dl>}
@@ -281,7 +288,9 @@ export default function CustomerDashboardPage() {
               id: order.reference,
               backendId: order.id,
               type: 'Print & Deliver',
-              detail: order.Shop?.name ?? 'Printing shop',
+              detail: [order.Shop?.name ?? 'Printing shop', (order.OrderProductItem ?? []).length ? `${(order.OrderProductItem ?? []).reduce((sum, item) => sum + item.quantity, 0)} item${(order.OrderProductItem ?? []).reduce((sum, item) => sum + item.quantity, 0) === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
+              shopName: order.Shop?.name ?? 'the shop',
+              chatUnread: order._count?.OrderMessage ?? 0,
               status: order.status,
               tone: statusTone(order.status),
               date: new Date(order.createdAt).toLocaleDateString(),
@@ -296,13 +305,15 @@ export default function CustomerDashboardPage() {
                     label: item.Document?.name ?? 'Document',
                     value: `${item.printedSides} pages · ${item.copies} ${item.copies === 1 ? 'copy' : 'copies'} · ${item.paperSize} · ${item.colour ? 'Colour' : 'Black & white'} · ${item.duplex ? 'Double-sided' : 'Single-sided'}${item.binding ? ' · Binding' : ''}${item.stapling ? ' · Stapling' : ''}${item.lamination ? ' · Lamination' : ''}`,
                   })),
+                  ...(order.OrderProductItem ?? []).map((item) => ({ label: `${item.quantity} × ${item.name}`, value: `LKR ${Number(item.total).toFixed(2)}` })),
                   ...(order.Shop ? [{ label: 'Shop', value: [order.Shop.name, order.Shop.address, order.Shop.phone].filter(Boolean).join(' · ') }] : []),
                   ...(order.deliveryAddress?.line ? [{ label: 'Deliver to', value: order.deliveryAddress.line }] : []),
                   ...(order.deliveryAddress?.recipientName ? [{ label: 'Recipient', value: [order.deliveryAddress.recipientName, order.deliveryAddress.recipientPhone].filter(Boolean).join(' · ') }] : []),
                   ...(order.DeliveryAssignment?.RiderProfile?.User?.name ? [{ label: 'Rider', value: order.DeliveryAssignment.RiderProfile.User.name }] : []),
                 ],
                 breakdown: [
-                  { label: 'Printing', amount: Number(order.printSubtotal ?? 0) },
+                  ...(Number(order.printSubtotal ?? 0) > 0 ? [{ label: 'Printing', amount: Number(order.printSubtotal ?? 0) }] : []),
+                  ...(Number(order.productSubtotal ?? 0) > 0 ? [{ label: 'Items', amount: Number(order.productSubtotal ?? 0) }] : []),
                   { label: 'Delivery', amount: Number(order.deliveryFee ?? 0) },
                   { label: 'Service fee and tax', amount: Number(order.platformFee ?? 0) },
                   { label: 'Total', amount: Number(order.total ?? 0) },
@@ -316,7 +327,7 @@ export default function CustomerDashboardPage() {
         })
         .catch(() => setCustomerOrders((items) => items.filter((order) => order.type === 'Attest & Return')));
       fetch(`${apiUrl}/attestation/me/jobs`, { headers: authHeaders })
-        .then((response) => response.ok ? response.json() as Promise<{ data: { id: string; reference: string; status: string; serviceCode: string; serviceName?: string | null; quotedTotal?: number | string | null; currency?: string; pickupScheduledAt?: string | null; pickupSlot?: string | null; createdAt: string; agent?: { businessName?: string }; custodyEvents?: { eventType: string; note?: string | null; createdAt: string }[] }[] }> : Promise.reject())
+        .then((response) => response.ok ? response.json() as Promise<{ data: { id: string; reference: string; status: string; serviceCode: string; serviceName?: string | null; quotedTotal?: number | string | null; currency?: string; pickupScheduledAt?: string | null; pickupSlot?: string | null; createdAt: string; agent?: { businessName?: string }; custodyEvents?: { eventType: string; note?: string | null; createdAt: string }[]; courier?: { kind: string; status: string; code: string | null; rider: { name: string; phone: string | null } | null }[] }[] }> : Promise.reject())
         .then((result) => {
           setCustomerOrders((items) => [
             ...items.filter((order) => order.type === 'Print & Deliver'),
@@ -328,6 +339,12 @@ export default function CustomerDashboardPage() {
               status: job.status,
               tone: statusTone(job.status),
               date: new Date(job.createdAt).toLocaleDateString(),
+              codes: (job.courier ?? []).filter((leg) => leg.code && ['OPEN', 'ASSIGNED', 'PICKED_UP'].includes(leg.status)).map((leg) => ({
+                label: leg.kind === 'ATTESTATION_PICKUP' ? 'Pickup code' : 'Return code',
+                code: leg.code!,
+                note: leg.kind === 'ATTESTATION_PICKUP' ? 'Give this to the rider when you hand over your originals.' : 'Give this to the rider only when you receive your documents back.',
+              })),
+              riderNote: (job.courier ?? []).filter((leg) => leg.rider && ['ASSIGNED', 'PICKED_UP'].includes(leg.status)).map((leg) => `${leg.kind === 'ATTESTATION_PICKUP' ? 'Pickup' : 'Return'} rider: ${leg.rider!.name}${leg.rider!.phone ? ` (${leg.rider!.phone})` : ''} · ${leg.status === 'ASSIGNED' ? 'on the way' : 'has your documents'}`).join(' · ') || undefined,
               details: {
                 currency: job.currency ?? 'LKR',
                 lines: [
@@ -353,7 +370,12 @@ export default function CustomerDashboardPage() {
         .catch(() => setNotifications([]));
   }, [liveKey]);
 
+  // Shop chosen from the Shops page for a print order.
+  const [printShopId, setPrintShopId] = useState<string | undefined>(undefined);
   const goTo = (nextView: View) => {
+    if (nextView !== 'print') setPrintShopId(undefined);
+    // Opening Orders always shows the latest status, codes and messages.
+    if (nextView === 'orders' || nextView === 'dashboard') refreshLive();
     setView(nextView);
     setMobileNavOpen(false);
     setMoreOpen(false);
@@ -503,15 +525,15 @@ export default function CustomerDashboardPage() {
         {([
           { id: 'dashboard', label: 'Home', icon: 'home' },
           { id: 'print', label: 'Print', icon: 'print' },
+          { id: 'shops', label: 'Shops', icon: 'store' },
           { id: 'orders', label: 'Orders', icon: 'orders' },
-          { id: 'attest', label: 'Attest', icon: 'shield' },
         ] as { id: View; label: string; icon: IconName }[]).map((item) => (
           <button key={item.id} type="button" className={`bottom-nav__item ${view === item.id && !moreOpen ? 'bottom-nav__item--active' : ''}`} aria-current={view === item.id ? 'page' : undefined} onClick={() => goTo(item.id)}>
             <span className="bottom-nav__icon"><Icon name={item.icon} />{item.id === 'orders' && customerOrders.filter(isActive).length > 0 && <span className="bottom-nav__badge">{customerOrders.filter(isActive).length}</span>}</span>
             <span>{item.label}</span>
           </button>
         ))}
-        <button type="button" className={`bottom-nav__item ${moreOpen || ['documents', 'addresses', 'payments', 'support', 'profile'].includes(view) ? 'bottom-nav__item--active' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+        <button type="button" className={`bottom-nav__item ${moreOpen || ['attest', 'documents', 'addresses', 'payments', 'support', 'profile'].includes(view) ? 'bottom-nav__item--active' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
           <span className="bottom-nav__icon"><Icon name="grid" /></span><span>More</span>
         </button>
       </nav>
@@ -521,6 +543,7 @@ export default function CustomerDashboardPage() {
           <span className="bottom-sheet__handle" aria-hidden="true" />
           <div className="bottom-sheet__account"><span className="avatar">{initials}</span><span><strong>{customerName}</strong><small>{session?.guest ? 'Guest checkout · save your account' : session?.email}</small></span></div>
           {([
+            { id: 'attest', label: 'Attest & Return', icon: 'shield' },
             { id: 'documents', label: 'My documents', icon: 'file' },
             { id: 'addresses', label: 'Addresses', icon: 'pin' },
             { id: 'payments', label: 'Payments', icon: 'card' },
@@ -545,8 +568,19 @@ export default function CustomerDashboardPage() {
           {orderNotice && <p className="profile-saved" role="status">{orderNotice}</p>}
           {session?.guest && ['dashboard', 'orders', 'print', 'attest'].includes(view) && <div className="guest-banner" role="status"><span className="guest-banner__icon"><Icon name="user" /></span><span><strong>You’re checking out as a guest</strong><small>Your orders are saved on this device. Save an account to see them anywhere and keep your history.</small></span><button className="button button--secondary button--small" type="button" onClick={() => setSaveOpen(true)}>Save account</button></div>}
           {accountNotice && <div className="guest-banner guest-banner--done" role="status"><span><strong>{accountNotice}</strong></span><button className="button button--quiet button--small" type="button" onClick={() => setAccountNotice('')}>Dismiss</button></div>}
-          {view === 'dashboard' && <Dashboard goTo={goTo} apiState={apiState} customerOrders={customerOrders} customerName={customerName.split(/\s+/)[0]} actions={orderActions} />}
+          {view === 'dashboard' && <Dashboard goTo={goTo} apiState={apiState} customerOrders={customerOrders} customerName={customerName.split(/\s+/)[0]} actions={orderActions} documentsCount={documents.length} />}
+          {view === 'shops' && <ShopsView
+            addresses={addresses}
+            onPrintAtShop={(shopId) => { goTo('print'); setPrintShopId(shopId); }}
+            onOrderPlaced={(order) => {
+              setCustomerOrders((items) => [{ id: order.reference, backendId: order.id, type: 'Print & Deliver', detail: 'Shop order', status: order.status, tone: 'blue', date: new Date().toLocaleDateString() }, ...items.filter((item) => item.id !== order.reference)]);
+              refreshLive();
+              goTo('orders');
+            }}
+          />}
           {view === 'print' && <PrintRequestFlow
+            key={printShopId ?? 'any'}
+            preferredShopId={printShopId}
             addresses={addresses}
             onDocumentSaved={(document: SavedDocument) => setDocuments((items) => [document, ...items.filter((item) => item.id !== document.id)])}
             onOrderPlaced={(order: PrintOrderSummary) => {
@@ -592,18 +626,12 @@ export default function CustomerDashboardPage() {
   );
 }
 
-function Dashboard({ goTo, apiState, customerOrders, customerName, actions }: { goTo: (view: View) => void; apiState: 'loading' | 'connected' | 'unavailable'; customerOrders: Order[]; customerName: string; actions: OrderActions }) {
-  const [currentTime, setCurrentTime] = useState<Date | null>(null);
-  useEffect(() => setCurrentTime(new Date()), []);
-  const currentHour = currentTime?.getHours();
-  const greeting = currentHour === undefined ? 'Welcome' : currentHour < 12 ? 'Good morning' : currentHour < 18 ? 'Good afternoon' : 'Good evening';
-  const today = currentTime?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
+function Dashboard({ goTo, apiState, customerOrders, customerName, actions, documentsCount }: { goTo: (view: View) => void; apiState: 'loading' | 'connected' | 'unavailable'; customerOrders: Order[]; customerName: string; actions: OrderActions; documentsCount: number }) {
+  const active = customerOrders.filter(isActive);
   return (
     <>
-      <section className="welcome-row"><div><p className="date-label">{today}</p><h1>{greeting}, {customerName}.</h1><p className="welcome-copy">What do you need to get done today?</p></div></section>
-      {apiState === 'unavailable' && <div className="system-notice"><span className="system-notice__dot" /><div><strong>We can’t reach QuickDoc right now</strong><p>Your orders will appear when the connection is back. Check your internet connection and refresh the page.</p></div></div>}
-      <section className="services"><div className="section-heading"><div><p className="section-label">Services</p><h2>Make progress in a few steps.</h2></div><span className="section-note">Secure by design</span></div><div className="service-grid"><ServiceCard type="print" title="Print & Deliver" description="Upload your files, choose your finish and get them delivered from a nearby print shop." action={() => goTo('print')} /><ServiceCard type="attest" title="Attest & Return" description="Send originals through a verified process and track them safely back to your door." action={() => goTo('attest')} /></div></section>
-      <section className="orders-section"><div className="section-heading"><div><p className="section-label">In progress</p><h2>Keep an eye on your orders.</h2></div><button className="text-button text-button--muted" type="button" onClick={() => goTo('orders')}>View all <Icon name="arrow" /></button></div>{customerOrders.some(isActive) ? <div className="panel">{customerOrders.filter(isActive).slice(0, 5).map((order) => <OrderRow key={order.id} order={order} actions={actions} />)}</div> : <div className="panel empty-orders"><span className="empty-orders__icon"><Icon name="orders" /></span><span><strong>No active orders</strong><small>Start a request when you are ready.</small></span><button className="text-button" type="button" onClick={() => goTo('print')}>Get started <Icon name="arrow" /></button></div>}</section>
+      <AdaptiveHome goTo={goTo} customerName={customerName} orders={active} apiState={apiState} documentsCount={documentsCount} />
+      {active.length > 0 && <section className="orders-section"><div className="section-heading"><div><p className="section-label">In progress</p><h2>Your orders</h2></div><button className="text-button text-button--muted" type="button" onClick={() => goTo('orders')}>View all <Icon name="arrow" /></button></div><div className="panel glass-panel">{active.slice(0, 3).map((order) => <OrderRow key={order.id} order={order} actions={actions} />)}</div></section>}
     </>
   );
 }
