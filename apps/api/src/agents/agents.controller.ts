@@ -149,8 +149,9 @@ const customerCustodyMessages: Record<keyof typeof nextStatus, (reference: strin
 export class AgentsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Agents, and print shops that also offer attestation (their agent profile is linked to the owner). */
   private assertAgent(req: AuthenticatedRequest) {
-    if (!req.user.roles.includes('AGENT')) {
+    if (!req.user.roles.includes('AGENT') && !req.user.roles.includes('SHOP_OWNER')) {
       throw new ForbiddenException('An agent account is required');
     }
   }

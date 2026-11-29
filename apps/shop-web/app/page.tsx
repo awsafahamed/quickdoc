@@ -11,6 +11,7 @@ type View =
   | 'services'
   | 'inventory'
   | 'products'
+  | 'attestation'
   | 'catalog'
   | 'customers'
   | 'earnings'
@@ -126,7 +127,7 @@ type Envelope<T> = { data: T; pagination?: { page: number; pageSize: number; tot
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
 const navGroups: { label: string; items: { id: View; label: string; icon: string }[] }[] = [
   { label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'orders', label: 'Orders', icon: 'orders' }, { id: 'delivery', label: 'Delivery handover', icon: 'delivery' }] },
-  { label: 'Manage', items: [{ id: 'services', label: 'Services & pricing', icon: 'tag' }, { id: 'products', label: 'Items for sale', icon: 'tag' }, { id: 'inventory', label: 'Inventory', icon: 'box' }, { id: 'catalog', label: 'Document catalogue', icon: 'catalog' }, { id: 'customers', label: 'Customers', icon: 'users' }] },
+  { label: 'Manage', items: [{ id: 'services', label: 'Services & pricing', icon: 'tag' }, { id: 'products', label: 'Items for sale', icon: 'tag' }, { id: 'attestation', label: 'Attestation services', icon: 'check' }, { id: 'inventory', label: 'Inventory', icon: 'box' }, { id: 'catalog', label: 'Document catalogue', icon: 'catalog' }, { id: 'customers', label: 'Customers', icon: 'users' }] },
   { label: 'Business', items: [{ id: 'earnings', label: 'Earnings & payouts', icon: 'wallet' }, { id: 'reports', label: 'Reports', icon: 'chart' }, { id: 'team', label: 'Team access', icon: 'team' }, { id: 'profile', label: 'Shop profile', icon: 'shop' }, { id: 'settings', label: 'Settings', icon: 'settings' }, { id: 'support', label: 'Help & support', icon: 'bell' }] },
 ];
 
@@ -565,6 +566,7 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
       {view === 'services' && <ServicesPage />}
       {view === 'inventory' && <InventoryPage />}
       {view === 'products' && <ProductsPage />}
+      {view === 'attestation' && <ShopAttestationPage />}
       {view === 'catalog' && <CatalogPage />}
       {view === 'customers' && <CustomersPage />}
       {view === 'earnings' && <EarningsPage />}
@@ -1340,4 +1342,101 @@ function PlanCard() {
     <div className="plan-summary"><div><span>Plan</span><strong>{data.plan?.name ?? 'Standard'}</strong></div><div><span>Commission on printing and items</span><strong>{pct(data.plan?.commissionRate ?? data.defaultCommissionRate)}</strong></div><div><span>Monthly fee</span><strong>{data.plan?.kind === 'SUBSCRIPTION' ? money(data.plan.monthlyFee) : 'None'}</strong></div>{owed > 0 && <div><span>Plan fees due</span><strong>{money(owed)}</strong></div>}</div>
     {data.available.length > 0 && <p className="plan-note">Other plans: {data.available.filter((plan) => plan.name !== data.plan?.name).map((plan) => `${plan.name} (${plan.kind === 'SUBSCRIPTION' ? `${money(plan.monthlyFee)}/month + ` : ''}${pct(plan.commissionRate)})`).join(' · ') || 'none'}. To switch, contact QuickDoc support.</p>}
   </section>;
+}
+
+
+type AgentProfileInfo = { id: string; status: string; isOpen: boolean; businessName: string };
+type CatalogService = { id: string; name: string; serviceFee: number; estimatedDays: number };
+type AgentOffer = { id: string; code: string; name: string; price: number | string; estimatedDays: number; enabled: boolean; isCustom: boolean; reviewStatus: string };
+type AttestJob = { id: string; reference: string; serviceCode: string; status: string; createdAt: string; pickupAddress: { line?: string; contactName?: string; contactPhone?: string } | string; courierTasks?: { id: string; kind: string; status: string; rider: { phone: string | null; User: { name: string } } | null }[] };
+
+const nextCustody: Record<string, { eventType: string; label: string }> = {
+  PICKUP_SCHEDULED: { eventType: 'RECEIVED', label: 'Documents received' },
+  COLLECTED: { eventType: 'RECEIVED', label: 'Documents received' },
+  AGENT_RECEIVED: { eventType: 'PROCESSING', label: 'Start processing' },
+  PROCESSING: { eventType: 'ATTESTED', label: 'Mark attested' },
+  ATTESTED: { eventType: 'RETURN_READY', label: 'Ready for return' },
+};
+
+/** Print shops can also take attestation bookings: services, prices and jobs managed here. */
+function ShopAttestationPage() {
+  const { data: info, loading, error, reload } = useRemote<{ enabled: boolean; profile: AgentProfileInfo | null } | null>('/shop/me/attestation', null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [failure, setFailure] = useState('');
+  const enable = async () => {
+    setBusy(true); setFailure('');
+    try { await api('/shop/me/attestation/enable', { method: 'POST' }); setMessage('Application sent. QuickDoc reviews it before customers can book you; set up your services meanwhile.'); reload(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Attestation could not be enabled.'); }
+    finally { setBusy(false); }
+  };
+  if (loading && !info) return <section className="content"><PageHeader title="Attestation services" /><div className="panel"><LoadingRows /></div></section>;
+  return <section className="content"><PageHeader title="Attestation services" description="Earn more by attesting documents. Riders collect customers’ originals, bring them to your shop and return them when you are done." />
+    {error && <LoadError message={error} retry={reload} />}
+    {failure && <LoadError message={failure} />}{message && <p className="success-message" role="status">{message}</p>}
+    {!info?.enabled ? <section className="panel attest-intro">
+      <div className="attest-intro__steps">
+        <div><b>1</b><strong>Apply</strong><span>Your shop name, address and location are used. QuickDoc approves it.</span></div>
+        <div><b>2</b><strong>Choose services</strong><span>Degree, birth certificate and more, with your fee and turnaround.</span></div>
+        <div><b>3</b><strong>Handle jobs</strong><span>Riders bring originals; you record each step; we pay your fee.</span></div>
+      </div>
+      <button className="button button--primary" type="button" disabled={busy} onClick={() => void enable()}>{busy ? 'Sending…' : 'Offer attestation services'}</button>
+    </section> : <AttestationWorkspace profile={info.profile!} onChanged={reload} />}
+  </section>;
+}
+
+function AttestationWorkspace({ profile, onChanged }: { profile: AgentProfileInfo; onChanged: () => void }) {
+  const { data: catalog } = useRemote<CatalogService[]>('/attestation/services', []);
+  const { data: offers, reload: reloadOffers } = useRemote<AgentOffer[]>('/agents/me/services', []);
+  const { data: jobs, loading: jobsLoading, reload: reloadJobs } = useRemote<AttestJob[]>('/agents/me/jobs', []);
+  const [draft, setDraft] = useState<Record<string, { enabled: boolean; price: string; days: string }>>({});
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
+    setDraft(Object.fromEntries(catalog.map((service) => {
+      const offer = offers.find((item) => item.code === service.id);
+      return [service.id, { enabled: offer?.enabled ?? false, price: String(offer ? Number(offer.price) : service.serviceFee), days: String(offer?.estimatedDays ?? service.estimatedDays) }];
+    })));
+  }, [catalog, offers]);
+  const saveServices = async () => {
+    setBusy('services'); setFailure(''); setNote('');
+    try {
+      const services = catalog.filter((service) => draft[service.id]?.enabled || offers.some((offer) => offer.code === service.id)).map((service) => ({ code: service.id, name: service.name, price: Number(draft[service.id]?.price ?? service.serviceFee), estimatedDays: Number(draft[service.id]?.days ?? service.estimatedDays), enabled: Boolean(draft[service.id]?.enabled) }));
+      if (!services.length) { setFailure('Turn on at least one service.'); return; }
+      await api('/agents/me/services/batch', { method: 'POST', json: { services } });
+      setNote('Services saved. Customers see your fee and turnaround when they book.'); reloadOffers();
+    } catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Services could not be saved.'); }
+    finally { setBusy(''); }
+  };
+  const toggleOpen = async (isOpen: boolean) => {
+    setBusy('open'); setFailure('');
+    try { await api('/agents/me/availability', { method: 'PATCH', json: { isOpen } }); onChanged(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Availability could not be changed.'); }
+    finally { setBusy(''); }
+  };
+  const advance = async (job: AttestJob) => {
+    const action = nextCustody[job.status]; if (!action) return;
+    setBusy(job.id); setFailure('');
+    try { await api(`/agents/me/jobs/${job.id}/custody`, { method: 'POST', json: { eventType: action.eventType } }); reloadJobs(); }
+    catch (reason) { setFailure(reason instanceof Error ? reason.message : 'The job could not be updated.'); }
+    finally { setBusy(''); }
+  };
+  const active = jobs.filter((job) => !['COMPLETED', 'CANCELLED'].includes(job.status));
+  return <>
+    <section className="panel attest-status"><div><span className="detail-label">Attestation status</span><StatusBadge status={profile.status === 'APPROVED' ? (profile.isOpen ? 'Accepting bookings' : 'Approved · paused') : profile.status === 'PENDING' ? 'Waiting for QuickDoc approval' : profile.status} /></div>
+      {profile.status === 'APPROVED' && <label className="check-row"><input type="checkbox" checked={profile.isOpen} disabled={busy === 'open'} onChange={(event) => void toggleOpen(event.target.checked)} /> Accept new attestation bookings</label>}
+    </section>
+    {failure && <LoadError message={failure} />}{note && <p className="success-message" role="status">{note}</p>}
+    <section className="panel attest-panel"><div className="panel-heading"><div><h2>Services and fees</h2><p>Your fee is what you earn per booking. Delivery is charged separately and paid to riders.</p></div><button className="button button--primary" type="button" disabled={busy === 'services'} onClick={() => void saveServices()}>{busy === 'services' ? 'Saving…' : 'Save services'}</button></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Offer</th><th>Service</th><th>Your fee (LKR)</th><th>Days</th></tr></thead><tbody>{catalog.map((service) => { const row = draft[service.id] ?? { enabled: false, price: String(service.serviceFee), days: String(service.estimatedDays) }; return <tr key={service.id}><td><input type="checkbox" aria-label={`Offer ${service.name}`} checked={row.enabled} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, enabled: event.target.checked } })} /></td><td><strong>{service.name}</strong></td><td><input className="cell-input" type="number" min="0" step="0.01" value={row.price} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, price: event.target.value } })} /></td><td><input className="cell-input cell-input--short" type="number" min="1" max="365" value={row.days} onChange={(event) => setDraft({ ...draft, [service.id]: { ...row, days: event.target.value } })} /></td></tr>; })}</tbody></table></div>
+    </section>
+    <section className="panel attest-panel"><div className="panel-heading"><div><h2>Attestation jobs</h2><p>Record each step; the customer is told automatically.</p></div><button className="button button--secondary" type="button" onClick={reloadJobs}>Refresh</button></div>
+      {jobsLoading ? <LoadingRows /> : active.length ? <div className="attest-jobs">{active.map((job) => <article key={job.id} className="attest-job"><div><strong>{job.reference}</strong><small>{job.serviceCode.replaceAll('-', ' ')} · {dateLabel(job.createdAt)}</small></div><StatusBadge status={job.status.replaceAll('_', ' ')} />
+        <div className="attest-job__riders">{(job.courierTasks ?? []).map((task) => <span key={task.id}>{task.kind === 'ATTESTATION_PICKUP' ? 'Pickup' : 'Return'}: {task.rider ? `${task.rider.User.name}${task.rider.phone ? ` · ${task.rider.phone}` : ''}` : 'finding a rider'} ({task.status.toLowerCase().replace('_', ' ')})</span>)}</div>
+        {nextCustody[job.status] && <button className="button button--primary button--small" type="button" disabled={busy === job.id} onClick={() => void advance(job)}>{nextCustody[job.status].label}</button>}
+        {job.status === 'RETURN_READY' && <small>A rider returns the documents; the booking completes when the customer confirms with their code.</small>}
+      </article>)}</div> : <EmptyState title="No active attestation jobs" body={profile.status === 'APPROVED' ? 'New bookings appear here when customers choose your shop.' : 'Bookings start once QuickDoc approves your shop for attestation.'} />}
+    </section>
+  </>;
 }

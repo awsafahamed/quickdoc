@@ -25,10 +25,17 @@ type Props = {
   fitKey?: string;
   className?: string;
   ariaLabel?: string;
+  /** Show a name label under shop and destination pins (pickup / drop-off). */
+  labels?: boolean;
+  /** Space (px) kept free for floating panels so pins never sit under them. */
+  padding?: { top?: number; bottom?: number };
+  /** Hide the zoom buttons for a clean, map-first canvas (pinch and scroll still zoom). */
+  minimal?: boolean;
 };
 
-const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// Muted basemap so pins and routes carry the colour (CARTO Dark Matter). Override with NEXT_PUBLIC_MAP_TILE_URL.
+const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 const glyphs: Record<MapMarker['kind'], string> = {
   rider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
@@ -36,22 +43,27 @@ const glyphs: Record<MapMarker['kind'], string> = {
   destination: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>',
 };
 
-function iconHtml(marker: MapMarker) {
+const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
+
+function iconHtml(marker: MapMarker, labels: boolean) {
   const rotation = marker.kind === 'rider' && typeof marker.heading === 'number' ? marker.heading : 0;
-  return `<div class="map-pin map-pin--${marker.kind}${marker.stale ? ' map-pin--stale' : ''}" title="${marker.label.replace(/"/g, '&quot;')}">`
+  return `<div class="map-pin map-pin--${marker.kind}${marker.stale ? ' map-pin--stale' : ''}" title="${escapeHtml(marker.label)}">`
     + (marker.kind === 'rider' && !marker.stale ? '<span class="map-pin__pulse"></span>' : '')
-    + `<span class="map-pin__body" style="--heading:${rotation}deg">${glyphs[marker.kind]}</span></div>`;
+    + `<span class="map-pin__body" style="--heading:${rotation}deg">${glyphs[marker.kind]}</span>`
+    + (labels && marker.kind !== 'rider' ? `<span class="map-pin__label">${escapeHtml(marker.label)}</span>` : '')
+    + '</div>';
 }
 
 /**
  * Live delivery map. Leaflet is loaded only in the browser; markers and lines are updated
  * in place so frequent GPS updates animate smoothly instead of redrawing the map.
  */
-export function LiveMap({ markers, trail = [], route = [], fitKey, className, ariaLabel = 'Delivery map' }: Props) {
+export function LiveMap({ markers, trail = [], route = [], fitKey, className, ariaLabel = 'Delivery map', labels = false, padding, minimal = false }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<LeafletMap | null>(null);
   const leaflet = useRef<typeof import('leaflet') | null>(null);
   const markerLayers = useRef(new Map<string, Marker>());
+  const iconCache = useRef(new Map<string, string>());
   const trailLayer = useRef<Polyline | null>(null);
   const routeLayer = useRef<Polyline | null>(null);
   const lastFit = useRef<string | undefined>(undefined);
@@ -62,9 +74,13 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
     void import('leaflet').then((L) => {
       if (cancelled || !container.current || map.current) return;
       leaflet.current = L;
-      map.current = L.map(container.current, { zoomControl: true, attributionControl: true }).setView([7.8731, 80.7718], 7);
+      map.current = L.map(container.current, { zoomControl: !minimal, attributionControl: true }).setView([7.8731, 80.7718], 7);
       map.current.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map.current);
+      // Pins glide between GPS fixes, but must snap while the camera zooms.
+      const host = container.current;
+      map.current.on('zoomstart', () => host.classList.add('live-map--zooming'));
+      map.current.on('zoomend', () => window.setTimeout(() => host.classList.remove('live-map--zooming'), 60));
       setReady(true);
     });
     return () => {
@@ -85,17 +101,21 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
     for (const marker of markers) {
       seen.add(marker.id);
       const position: LatLngExpression = [marker.latitude, marker.longitude];
-      const icon = L.divIcon({ className: 'map-pin-wrapper', html: iconHtml(marker), iconSize: [40, 40], iconAnchor: [20, 20] });
+      const html = iconHtml(marker, labels);
+      const icon = L.divIcon({ className: 'map-pin-wrapper', html, iconSize: [40, 40], iconAnchor: [20, 20] });
       const existing = markerLayers.current.get(marker.id);
       if (existing) {
+        // Moving only updates the position, so the CSS transition glides the pin; the icon is
+        // rebuilt only when it actually changed (keeps the pulse animation running).
         existing.setLatLng(position);
-        existing.setIcon(icon);
+        if (iconCache.current.get(marker.id) !== html) existing.setIcon(icon);
       } else {
         markerLayers.current.set(marker.id, L.marker(position, { icon, title: marker.label, keyboard: false, zIndexOffset: marker.kind === 'rider' ? 1000 : 0 }).addTo(instance));
       }
+      iconCache.current.set(marker.id, html);
     }
     for (const [id, layer] of markerLayers.current) {
-      if (!seen.has(id)) { layer.remove(); markerLayers.current.delete(id); }
+      if (!seen.has(id)) { layer.remove(); markerLayers.current.delete(id); iconCache.current.delete(id); }
     }
     if (trail.length > 1) {
       if (trailLayer.current) trailLayer.current.setLatLngs(trail);
@@ -117,8 +137,11 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
     const L = leaflet.current;
     const instance = map.current;
     if (!L || !instance || !markers.length) return;
-    if (markers.length === 1) instance.setView([markers[0].latitude, markers[0].longitude], 15);
-    else instance.fitBounds(L.latLngBounds(markers.map((marker) => [marker.latitude, marker.longitude] as [number, number])), { padding: [48, 48], maxZoom: 16 });
+    instance.invalidateSize();
+    const top = padding?.top ?? 0;
+    const bottom = padding?.bottom ?? 0;
+    const bounds = L.latLngBounds(markers.map((marker) => [marker.latitude, marker.longitude] as [number, number]));
+    instance.fitBounds(markers.length === 1 ? L.latLngBounds([[markers[0].latitude - 0.004, markers[0].longitude - 0.004], [markers[0].latitude + 0.004, markers[0].longitude + 0.004]]) : bounds, { paddingTopLeft: [40, 40 + top], paddingBottomRight: [40, 40 + bottom], maxZoom: 16 });
   };
 
   return (

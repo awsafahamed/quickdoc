@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { offerToNearbyRiders } from '../orders/dispatch';
 import { loadTracking } from '../orders/tracking';
 import { issueHandoverCodes } from '../orders/handover-codes';
-import { notifyCustomerOfStatus, serializeOrder, voidPendingPayment } from '../orders/order-lifecycle';
+import { notifyCustomerOfStatus, notifyUsers, serializeOrder, voidPendingPayment } from '../orders/order-lifecycle';
 import { PrismaService } from '../prisma/prisma.service';
 import { rule } from '../common/platform-rules';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
@@ -120,6 +120,34 @@ export class ShopPortalController {
     shop: Pick<Shop, 'latitude' | 'longitude'>,
   ) {
     return offerToNearbyRiders(transaction, order, shop);
+  }
+
+  /**
+   * Lets a print shop also offer attestation. The shop's details become its agent profile
+   * (reviewed by QuickDoc like any agent); the owner then manages services and jobs from the
+   * shop portal through the agent endpoints.
+   */
+  @Get('attestation')
+  async attestation(@Req() req: { user: { id: string } }) {
+    const shop = await this.shopOwnedBy(req.user.id);
+    const profile = await this.prisma.agentProfile.findUnique({ where: { userId: shop.ownerId }, include: { _count: { select: { services: true, jobs: true } } } });
+    return { data: { enabled: Boolean(profile), profile } };
+  }
+
+  @Post('attestation/enable')
+  async enableAttestation(@Req() req: { user: { id: string } }) {
+    const shop = await this.shopOwnedBy(req.user.id);
+    const profile = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.agentProfile.findUnique({ where: { userId: shop.ownerId } });
+      const result = existing ?? await tx.agentProfile.create({
+        data: { userId: shop.ownerId, businessName: shop.name, address: shop.address, phone: shop.phone, latitude: shop.latitude, longitude: shop.longitude, status: 'PENDING', isOpen: false },
+      });
+      await tx.userRole.upsert({ where: { userId_role: { userId: shop.ownerId, role: 'AGENT' } }, create: { userId: shop.ownerId, role: 'AGENT' }, update: {} });
+      const admins = await tx.userRole.findMany({ where: { role: 'ADMIN' }, select: { userId: true } });
+      if (!existing) await notifyUsers(tx, admins.map((admin) => admin.userId), 'Shop applied to offer attestation', `${shop.name} wants to offer attestation services. Review it under Attestation agents.`);
+      return result;
+    });
+    return { data: { enabled: true, profile } };
   }
 
   /** The shop's billing plan, what it costs, and its plan fees so far. */

@@ -4,6 +4,7 @@ import { PhoneInput } from '../phone-input';
 import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { OrderChatSheet, ShopsView } from './shops';
+import { AdaptiveHome } from './adaptive-home';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import CustomerSupportPage from './support-page';
 import PrintRequestFlow, { type PrintOrderSummary, type SavedDocument } from './print-request';
@@ -129,17 +130,6 @@ function Icon({ name }: { name: IconName }) {
     chevron: 'm9 6 6 6-6 6',
   };
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
-}
-
-function ServiceCard({ type, title, description, action }: { type: 'print' | 'attest'; title: string; description: string; action: () => void }) {
-  return (
-    <article className={`service-card service-card--${type}`}>
-      <div className="service-card__top"><span className="service-icon"><Icon name={type === 'print' ? 'print' : 'shield'} /></span><span className="service-kicker">{type === 'print' ? 'Most popular' : 'Secure process'}</span></div>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      <button className="text-button" type="button" onClick={action}>Start a request <Icon name="arrow" /></button>
-    </article>
-  );
 }
 
 function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) {
@@ -578,7 +568,7 @@ export default function CustomerDashboardPage() {
           {orderNotice && <p className="profile-saved" role="status">{orderNotice}</p>}
           {session?.guest && ['dashboard', 'orders', 'print', 'attest'].includes(view) && <div className="guest-banner" role="status"><span className="guest-banner__icon"><Icon name="user" /></span><span><strong>You’re checking out as a guest</strong><small>Your orders are saved on this device. Save an account to see them anywhere and keep your history.</small></span><button className="button button--secondary button--small" type="button" onClick={() => setSaveOpen(true)}>Save account</button></div>}
           {accountNotice && <div className="guest-banner guest-banner--done" role="status"><span><strong>{accountNotice}</strong></span><button className="button button--quiet button--small" type="button" onClick={() => setAccountNotice('')}>Dismiss</button></div>}
-          {view === 'dashboard' && <Dashboard goTo={goTo} apiState={apiState} customerOrders={customerOrders} customerName={customerName.split(/\s+/)[0]} actions={orderActions} />}
+          {view === 'dashboard' && <Dashboard goTo={goTo} apiState={apiState} customerOrders={customerOrders} customerName={customerName.split(/\s+/)[0]} actions={orderActions} documentsCount={documents.length} />}
           {view === 'shops' && <ShopsView
             addresses={addresses}
             onPrintAtShop={(shopId) => { goTo('print'); setPrintShopId(shopId); }}
@@ -636,18 +626,12 @@ export default function CustomerDashboardPage() {
   );
 }
 
-function Dashboard({ goTo, apiState, customerOrders, customerName, actions }: { goTo: (view: View) => void; apiState: 'loading' | 'connected' | 'unavailable'; customerOrders: Order[]; customerName: string; actions: OrderActions }) {
-  const [currentTime, setCurrentTime] = useState<Date | null>(null);
-  useEffect(() => setCurrentTime(new Date()), []);
-  const currentHour = currentTime?.getHours();
-  const greeting = currentHour === undefined ? 'Welcome' : currentHour < 12 ? 'Good morning' : currentHour < 18 ? 'Good afternoon' : 'Good evening';
-  const today = currentTime?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
+function Dashboard({ goTo, apiState, customerOrders, customerName, actions, documentsCount }: { goTo: (view: View) => void; apiState: 'loading' | 'connected' | 'unavailable'; customerOrders: Order[]; customerName: string; actions: OrderActions; documentsCount: number }) {
+  const active = customerOrders.filter(isActive);
   return (
     <>
-      <section className="welcome-row"><div><p className="date-label">{today}</p><h1>{greeting}, {customerName}.</h1><p className="welcome-copy">What do you need to get done today?</p></div></section>
-      {apiState === 'unavailable' && <div className="system-notice"><span className="system-notice__dot" /><div><strong>We can’t reach QuickDoc right now</strong><p>Your orders will appear when the connection is back. Check your internet connection and refresh the page.</p></div></div>}
-      <section className="services"><div className="section-heading"><div><p className="section-label">Services</p><h2>Make progress in a few steps.</h2></div><span className="section-note">Secure by design</span></div><div className="service-grid"><ServiceCard type="print" title="Print & Deliver" description="Upload your files, choose your finish and get them delivered from a nearby print shop." action={() => goTo('print')} /><ServiceCard type="attest" title="Attest & Return" description="Send originals through a verified process and track them safely back to your door." action={() => goTo('attest')} /></div><button className="shops-promo" type="button" onClick={() => goTo('shops')}><span className="shops-promo__icon"><Icon name="store" /></span><span><strong>Browse shops</strong><small>Prices, ratings, ready-to-print documents and stationery — pens, folders, A4 paper, books.</small></span><Icon name="chevron" /></button></section>
-      <section className="orders-section"><div className="section-heading"><div><p className="section-label">In progress</p><h2>Keep an eye on your orders.</h2></div><button className="text-button text-button--muted" type="button" onClick={() => goTo('orders')}>View all <Icon name="arrow" /></button></div>{customerOrders.some(isActive) ? <div className="panel">{customerOrders.filter(isActive).slice(0, 5).map((order) => <OrderRow key={order.id} order={order} actions={actions} />)}</div> : <div className="panel empty-orders"><span className="empty-orders__icon"><Icon name="orders" /></span><span><strong>No active orders</strong><small>Start a request when you are ready.</small></span><button className="text-button" type="button" onClick={() => goTo('print')}>Get started <Icon name="arrow" /></button></div>}</section>
+      <AdaptiveHome goTo={goTo} customerName={customerName} orders={active} apiState={apiState} documentsCount={documentsCount} />
+      {active.length > 0 && <section className="orders-section"><div className="section-heading"><div><p className="section-label">In progress</p><h2>Your orders</h2></div><button className="text-button text-button--muted" type="button" onClick={() => goTo('orders')}>View all <Icon name="arrow" /></button></div><div className="panel glass-panel">{active.slice(0, 3).map((order) => <OrderRow key={order.id} order={order} actions={actions} />)}</div></section>}
     </>
   );
 }

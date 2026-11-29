@@ -16,3 +16,10 @@
 .map-pin__pulse { position: absolute; inset: 0; border-radius: 50%; background: #155eef55; animation: map-pulse 1.8s ease-out infinite; }
 @keyframes map-pulse { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .map-pin__pulse { animation: none; } }
+/* Smooth pin movement between GPS fixes; never during zoom animation. */
+.leaflet-marker-icon.map-pin-wrapper { transition: transform .9s linear; }
+.live-map--zooming .leaflet-marker-icon.map-pin-wrapper, .leaflet-zoom-anim .leaflet-marker-icon.map-pin-wrapper, .leaflet-dragging .leaflet-marker-icon.map-pin-wrapper { transition: none; }
+.map-pin__label { position: absolute; top: 38px; left: 50%; max-width: 140px; padding: 3px 8px; overflow: hidden; color: #17212b; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; background: #fffffff0; border-radius: 999px; box-shadow: 0 2px 8px #17212b26; transform: translateX(-50%); pointer-events: none; }
+.map-pin--stale .map-pin__label { color: #6b7785; }
+.leaflet-control-attribution { font-size: 9px !important; background: #ffffffb3 !important; }
+@media (prefers-reduced-motion: reduce) { .leaflet-marker-icon.map-pin-wrapper { transition: none; } }
