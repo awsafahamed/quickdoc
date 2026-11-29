@@ -1,10 +1,12 @@
+import { rule } from '../common/platform-rules';
 import type { Order, Prisma, Shop } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { distanceInKm } from '../common/geo';
 
 type Tx = Prisma.TransactionClient;
 
-export const RIDER_DISPATCH_RADIUS_KM = 8;
+/** Riders within this distance of the shop are offered a ready order (Admin → Business rules). */
+export const riderDispatchRadiusKm = () => rule('RIDER_DISPATCH_RADIUS_KM');
 export const RIDER_LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
 
 /**
@@ -46,7 +48,7 @@ export async function offerToNearbyRiders(
     const location = rider.RiderAvailability;
     if (location?.latitude == null || location.longitude == null) return [];
     const distance = distanceInKm(shopLatitude, shopLongitude, Number(location.latitude), Number(location.longitude));
-    return distance <= RIDER_DISPATCH_RADIUS_KM ? [{ riderId: rider.userId, distance }] : [];
+    return distance <= riderDispatchRadiusKm() ? [{ riderId: rider.userId, distance }] : [];
   }).sort((left, right) => left.distance - right.distance);
 
   if (!nearby.length) return 0;
@@ -57,7 +59,7 @@ export async function offerToNearbyRiders(
       orderId: order.id,
       riderId,
       distanceKm: Number(distance.toFixed(2)),
-      earnings: order.deliveryFee,
+      earnings: Math.round(Number(order.deliveryFee) * rule('RIDER_DELIVERY_SHARE') * 100) / 100,
       status: 'PENDING',
       createdAt: now,
       updatedAt: now,

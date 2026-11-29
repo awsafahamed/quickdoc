@@ -17,6 +17,7 @@ import {
   type AgentProfileValues,
 } from './agent-api';
 import { detectCurrentAddress, geocodeAddress } from './geocode';
+import { OnboardingTour, tourSeen, type TourStep } from './onboarding-tour';
 
 type AgentView = 'dashboard' | 'jobs' | 'processing' | 'completed' | 'services' | 'earnings' | 'profile';
 type AuthValues = { name?: string; email: string; password: string };
@@ -101,6 +102,9 @@ export default function AgentPortal() {
   const [profile, setProfile] = useState<AgentProfile | null>(null);
   const [view, setView] = useState<AgentView>('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  // First visit after the agency profile exists: start the guided tour.
+  useEffect(() => { if (profile?.id && !tourSeen(`quickdoc-agent-tour:${profile.id}`)) setTourOpen(true); }, [profile?.id]);
   const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
@@ -300,15 +304,28 @@ export default function AgentPortal() {
   }
 
   const currentLabel = navigation.find((item) => item.id === view)?.label ?? 'Agent profile';
+  const go = (next: AgentView) => { setView(next); setMobileOpen(false); };
+  const tourSteps: TourStep[] = [
+    { label: 'Welcome', title: `Welcome, ${profile.businessName}`, body: profile.status === 'APPROVED' ? 'This short tour shows how attestation work flows through your workspace. Skip it any time and replay it from “Take the tour”.' : 'Your agency is being reviewed. Meanwhile, add the services you offer and your prices so customers can book you as soon as you are approved.', target: '.agent-profile', onEnter: () => go('dashboard') },
+    { label: 'Overview', title: 'Your work at a glance', body: 'Bookings waiting for pickup, jobs in progress and what you have earned. Turn “Accept new work” on when you are ready for bookings.', target: '[data-tour="dashboard"]', onEnter: () => go('dashboard') },
+    { label: 'Jobs', title: 'Receive original documents', body: 'Each booking appears here with the pickup address and contact. When the rider brings the originals, record that you received them.', target: '[data-tour="jobs"]', onEnter: () => go('jobs') },
+    { label: 'Processing', title: 'Record every custody step', body: 'Mark jobs as processing, attested and ready for return. The customer is told at each step, so they always know where their documents are.', target: '[data-tour="processing"]', onEnter: () => go('processing') },
+    { label: 'Services', title: 'Choose services and prices', body: 'Pick which attestation services you offer, your fee and how many days each takes. You can also propose a new service for QuickDoc to approve.', target: '[data-tour="services"]', onEnter: () => go('services') },
+    { label: 'Settlements', title: 'Get paid', body: 'Your fee for each completed booking is listed here with its payout status.', target: '[data-tour="earnings"]', onEnter: () => go('earnings') },
+    { label: 'Profile', title: 'Keep your agency details current', body: 'Your address and map location set pickup and return distances for customers. Update them here if you move.', target: '.agent-profile', onEnter: () => go('profile') },
+    { label: 'Done', title: 'You’re ready', body: 'Start with Services & pricing so customers can find you. Replay this tour any time from the top bar.', target: '[data-tour="services"]', onEnter: () => go('services') },
+  ];
+  const tourKey = `quickdoc-agent-tour:${profile.id}`;
   return (
     <div className="agent-shell">
+      <OnboardingTour steps={tourSteps} storageKey={tourKey} open={tourOpen} onClose={() => setTourOpen(false)} />
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" type="button" onClick={() => setMobileOpen(false)} />}
       <aside className={`agent-sidebar ${mobileOpen ? 'agent-sidebar--open' : ''}`}>
         <div className="brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
         <div className="sidebar__label">Agent workspace</div>
         <nav aria-label="Agent workspace">
           {navigation.map((item) => (
-            <button className={view === item.id ? 'active' : ''} key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setMobileOpen(false); }}>
+            <button className={view === item.id ? 'active' : ''} key={item.id} data-tour={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setMobileOpen(false); }}>
               <Icon name={item.icon} /><span>{item.label}</span>
               {item.id === 'jobs' && jobs.length > 0 && <span className="nav-count">{jobs.filter((job) => !['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(job.status)).length}</span>}
             </button>
@@ -324,6 +341,7 @@ export default function AgentPortal() {
           <button className="agent-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button>
           <div className="breadcrumb"><span>Agent workspace</span><b>›</b><strong>{currentLabel}</strong></div>
           <div className="topbar__actions">
+            <button className="tour-launch" type="button" onClick={() => setTourOpen(true)} aria-label="Take the tour"><span className="tour-launch__long">Take the tour</span><span className="tour-launch__short">Tour</span></button>
             <div className="notifications-menu">
               <button className="notification-button" type="button" aria-label={`Notifications${notifications.some((item) => !item.readAt) ? ', unread items' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => !item.readAt) && <span className="notification-dot" />}</button>
               {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="notification-panel-heading"><strong>Notifications</strong><span>{notifications.filter((item) => !item.readAt).length} unread</span></div>{notifications.length ? notifications.map((item) => <button className={`notification-item ${item.readAt ? 'notification-item--read' : ''}`} key={item.id} type="button" onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}><span><strong>{item.title}</strong><time>{formatDate(item.createdAt)}</time></span><p>{item.body}</p></button>) : <p className="notification-empty">You’re all caught up.</p>}</div>}

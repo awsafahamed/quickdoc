@@ -16,9 +16,16 @@ const allowedSections = new Set([
   'support',
   'settings',
   'audit',
+  'dashboard',
+  'people',
+  'attestation-jobs',
+  'payments',
+  'rules',
+  'reviews',
+  'announcements',
 ]);
 
-async function proxy(request: NextRequest, method: 'GET' | 'PATCH' | 'POST') {
+async function proxy(request: NextRequest, method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE') {
   const apiPath = `/admin${request.nextUrl.pathname.slice('/api/admin'.length)}`;
   const section = request.nextUrl.pathname.slice('/api/admin/'.length).split('/')[0];
   if (!section || !allowedSections.has(section)) {
@@ -44,4 +51,12 @@ export function PATCH(request: NextRequest) {
 
 export function POST(request: NextRequest) {
   return proxy(request, 'POST');
+}
+
+export function PUT(request: NextRequest) {
+  return proxy(request, 'PUT');
+}
+
+export function DELETE(request: NextRequest) {
+  return proxy(request, 'DELETE');
 }

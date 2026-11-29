@@ -1,3 +1,5 @@
+import { rule } from './platform-rules';
+
 /** Great-circle distance between two coordinates in kilometres. */
 export function distanceInKm(latitudeA: number, longitudeA: number, latitudeB: number, longitudeB: number): number {
   const radians = (degrees: number) => degrees * Math.PI / 180;
@@ -13,8 +15,7 @@ export function distanceInKm(latitudeA: number, longitudeA: number, latitudeB: n
 const ROAD_DISTANCE_FACTOR = 1.3;
 
 export function maxDeliveryDistanceKm(): number {
-  const configured = Number(process.env.MAX_DELIVERY_DISTANCE_KM);
-  return Number.isFinite(configured) && configured > 0 ? configured : 50;
+  return rule('MAX_DELIVERY_DISTANCE_KM');
 }
 
 /** Billable delivery distance from the shop to the customer, rounded to 0.1 km. */

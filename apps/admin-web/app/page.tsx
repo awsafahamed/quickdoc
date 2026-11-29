@@ -10,6 +10,7 @@ import {
 import PlatformCatalogPage from './catalog-page';
 import SupportAdminPage from './support-page';
 import { LiveDeliveriesPage } from './live-deliveries';
+import { AgentDrawer, AnnouncementsPage, AttestationJobsPage, DashboardPanels, OrderDrawer, PeoplePage, ReviewsPage, RiderDrawer, RulesPage, ShopDrawer } from './manage';
 
 type AdminView =
   | 'overview'
@@ -18,6 +19,10 @@ type AdminView =
   | 'riders'
   | 'agents'
   | 'orders'
+  | 'attestation'
+  | 'rules'
+  | 'reviews'
+  | 'announcements'
   | 'live'
   | 'services'
   | 'finance'
@@ -34,19 +39,23 @@ type AdminAudit = { id: string; action: string; entityId: string | null; created
 type ListResult<T> = { data: T[]; pagination: { page: number; pageSize: number; total: number; pageCount: number } };
 type AdminSession = { id: string; email: string; roles: string[] };
 
-const nav: { id: AdminView; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: 'grid' },
-  { id: 'users', label: 'Customers', icon: 'users' },
-  { id: 'shops', label: 'Print shops', icon: 'shop' },
-  { id: 'riders', label: 'Riders', icon: 'route' },
-  { id: 'agents', label: 'Attestation agents', icon: 'agents' },
-  { id: 'live', label: 'Live deliveries', icon: 'route' },
-  { id: 'orders', label: 'All orders', icon: 'orders' },
-  { id: 'services', label: 'Service catalogue', icon: 'tag' },
-  { id: 'finance', label: 'Finance', icon: 'wallet' },
-  { id: 'support', label: 'Support', icon: 'help' },
-  { id: 'audit', label: 'Audit log', icon: 'audit' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
+const nav: { id: AdminView; label: string; icon: string; group: string }[] = [
+  { id: 'overview', label: 'Overview', icon: 'grid', group: 'Operations' },
+  { id: 'orders', label: 'Print orders', icon: 'orders', group: 'Operations' },
+  { id: 'attestation', label: 'Attestation bookings', icon: 'audit', group: 'Operations' },
+  { id: 'live', label: 'Live deliveries', icon: 'route', group: 'Operations' },
+  { id: 'support', label: 'Support', icon: 'help', group: 'Operations' },
+  { id: 'users', label: 'People & roles', icon: 'users', group: 'Accounts' },
+  { id: 'shops', label: 'Print shops', icon: 'shop', group: 'Accounts' },
+  { id: 'riders', label: 'Riders', icon: 'route', group: 'Accounts' },
+  { id: 'agents', label: 'Attestation agents', icon: 'agents', group: 'Accounts' },
+  { id: 'services', label: 'Catalogue & pricing', icon: 'tag', group: 'Business' },
+  { id: 'rules', label: 'Business rules', icon: 'settings', group: 'Business' },
+  { id: 'finance', label: 'Finance', icon: 'wallet', group: 'Business' },
+  { id: 'reviews', label: 'Reviews', icon: 'help', group: 'Business' },
+  { id: 'announcements', label: 'Announcements', icon: 'audit', group: 'Business' },
+  { id: 'audit', label: 'Audit log', icon: 'audit', group: 'System' },
+  { id: 'settings', label: 'Settings', icon: 'settings', group: 'System' },
 ];
 
 const ORDER_STATUSES = [
@@ -154,14 +163,17 @@ export default function AdminPortal() {
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" type="button" onClick={() => setMobileOpen(false)} />}
       <aside className={`admin-sidebar ${mobileOpen ? 'admin-sidebar--open' : ''}`}>
         <div className="brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
-        <div className="sidebar__label">Administration</div>
-        <nav aria-label="Admin sections">{nav.map((item) => <button className={view === item.id ? 'active' : ''} key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setMobileOpen(false); }}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
+        <nav aria-label="Admin sections">{[...new Set(nav.map((item) => item.group))].map((group) => <div key={group} className="nav-group"><div className="sidebar__label">{group}</div>{nav.filter((item) => item.group === group).map((item) => <button className={view === item.id ? 'active' : ''} key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setMobileOpen(false); }}><Icon name={item.icon} /><span>{item.label}</span></button>)}</div>)}</nav>
         <div className="admin-account"><span className="admin-avatar">SA</span><span className="admin-account__details"><strong>Super admin</strong><small>{session.email}</small></span><button type="button" aria-label="Log out" title="Log out" onClick={handleLogout}>↗</button></div>
       </aside>
       <main className="admin-main">
         <header className="topbar"><button className="admin-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button><div className="breadcrumb"><span>Administration</span><b>›</b><strong>{nav.find((item) => item.id === view)?.label}</strong></div><div className="topbar__actions"><span className="topbar__role">ADMIN</span><div className="topbar__avatar" aria-hidden="true">SA</div></div></header>
         {view === 'overview' && <Overview onNavigate={setView} onSessionExpired={handleSessionExpired} />}
-        {view === 'users' && <UsersPage currentUserId={session.id} reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
+        {view === 'users' && <PeoplePage currentUserId={session.id} onSessionExpired={handleSessionExpired} />}
+        {view === 'attestation' && <AttestationJobsPage onSessionExpired={handleSessionExpired} />}
+        {view === 'rules' && <RulesPage onSessionExpired={handleSessionExpired} />}
+        {view === 'reviews' && <ReviewsPage onSessionExpired={handleSessionExpired} />}
+        {view === 'announcements' && <AnnouncementsPage onSessionExpired={handleSessionExpired} />}
         {view === 'shops' && <ShopsPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
         {view === 'riders' && <RidersPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
         {view === 'agents' && <AgentsPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
@@ -202,6 +214,7 @@ function PageHeading({ title, description, action }: { title: string; descriptio
 }
 
 function Overview({ onNavigate, onSessionExpired }: { onNavigate: (view: AdminView) => void; onSessionExpired: () => void }) {
+  const navigate = (next: string) => onNavigate(next as AdminView);
   const [overview, setOverview] = useState<{ users: number; shops: number; pendingShops: number; riders: number; pendingRiders: number; agents: number; pendingAgents: number; orders: number } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -221,7 +234,7 @@ function Overview({ onNavigate, onSessionExpired }: { onNavigate: (view: AdminVi
     {error && <ErrorNotice message={error} onRetry={load} />}
     {loading && !overview ? <LoadingBlock label="Loading platform metrics" /> : overview && <>
       <div className="metric-grid"><Metric label="Customers" value={overview.users} detail="Registered accounts" /><Metric label="Print shops" value={overview.shops} detail={`${overview.pendingShops} pending review`} /><Metric label="Riders" value={overview.riders} detail={`${overview.pendingRiders} pending review`} /><Metric label="Orders" value={overview.orders} detail="Marketplace orders" /></div>
-      <div className="admin-overview-grid"><article className="panel-card"><div className="panel-heading"><strong>Partner reviews</strong><span>Applications awaiting a decision</span></div><AttentionLine label="Print shops" count={overview.pendingShops} onClick={() => onNavigate('shops')} /><AttentionLine label="Riders" count={overview.pendingRiders} onClick={() => onNavigate('riders')} /><AttentionLine label="Attestation agents" count={overview.pendingAgents} onClick={() => onNavigate('agents')} /></article><article className="panel-card"><div className="panel-heading"><strong>Quick access</strong><span>Operational records</span></div><button className="quick-link" type="button" onClick={() => onNavigate('orders')}>Review marketplace orders <span aria-hidden="true">→</span></button><button className="quick-link" type="button" onClick={() => onNavigate('finance')}>View payment and settlement records <span aria-hidden="true">→</span></button><button className="quick-link" type="button" onClick={() => onNavigate('audit')}>Inspect administrator activity <span aria-hidden="true">→</span></button></article></div>
+      <DashboardPanels onNavigate={navigate} onSessionExpired={onSessionExpired} /><div className="admin-overview-grid"><article className="panel-card"><div className="panel-heading"><strong>Partner reviews</strong><span>Applications awaiting a decision</span></div><AttentionLine label="Print shops" count={overview.pendingShops} onClick={() => onNavigate('shops')} /><AttentionLine label="Riders" count={overview.pendingRiders} onClick={() => onNavigate('riders')} /><AttentionLine label="Attestation agents" count={overview.pendingAgents} onClick={() => onNavigate('agents')} /></article><article className="panel-card"><div className="panel-heading"><strong>Quick access</strong><span>Operational records</span></div><button className="quick-link" type="button" onClick={() => onNavigate('orders')}>Review marketplace orders <span aria-hidden="true">→</span></button><button className="quick-link" type="button" onClick={() => onNavigate('finance')}>View payment and settlement records <span aria-hidden="true">→</span></button><button className="quick-link" type="button" onClick={() => onNavigate('audit')}>Inspect administrator activity <span aria-hidden="true">→</span></button></article></div>
     </>}</section>;
 }
 
@@ -317,29 +330,25 @@ function ResourcePage<T extends { id?: string; userId?: string }>({
   </section>;
 }
 
-function UsersPage(props: { currentUserId: string; reloadKey: number; onMutation: () => void; onSessionExpired: () => void }) {
-  const { currentUserId, ...resourceProps } = props;
-  return <ResourcePage<AdminUser> {...resourceProps} title="Customers" description="Review accounts and control customer access." endpoint="/admin/users" columns={['Customer', 'Contact', 'Orders', 'Access', 'Joined', 'Action']} renderRow={(user, action, busy) => <>
-    <td><strong className="table-primary">{user.name}</strong><span className="table-secondary">{user.email}</span></td><td>{user.CustomerProfile?.phone ?? '—'}</td><td>{user._count.orders}</td><td><StatusBadge status={user.suspended ? 'SUSPENDED' : 'ACTIVE'} /></td><td>{formatDate(user.createdAt)}</td><td><button className="table-action" type="button" disabled={busy || (user.id === currentUserId && !user.suspended)} title={user.id === currentUserId ? 'You cannot suspend your own administrator account' : undefined} onClick={() => { if (window.confirm(`${user.suspended ? 'Restore' : 'Suspend'} access for ${user.name}?`)) void action(user.id, `/admin/users/${user.id}/suspended`, { suspended: !user.suspended }); }}>{user.suspended ? 'Restore access' : 'Suspend'}</button></td>
-  </>} />;
-}
-
 function ShopsPage(props: { reloadKey: number; onMutation: () => void; onSessionExpired: () => void }) {
-  return <ResourcePage<AdminShop> {...props} title="Print shops" description="Review partner applications and manage marketplace availability." endpoint="/admin/shops" columns={['Shop', 'Owner', 'Contact', 'Orders', 'Status', 'Actions']} renderRow={(shop, action, busy) => <>
-    <td><strong className="table-primary">{shop.name}</strong><span className="table-secondary">{shop.address}</span></td><td>{shop.owner.name}<span className="table-secondary">{shop.owner.email}</span></td><td>{shop.phone}</td><td>{shop._count.Order}</td><td><StatusBadge status={shop.status} /></td><td><ApprovalActions id={shop.id} status={shop.status} path={`/admin/shops/${shop.id}/status`} onAction={action} label={shop.name} busy={busy} /></td>
-  </>} />;
+  const [open, setOpen] = useState<string | null>(null);
+  return <>{open && <ShopDrawer id={open} onClose={() => setOpen(null)} onChanged={props.onMutation} onSessionExpired={props.onSessionExpired} />}<ResourcePage<AdminShop> {...props} title="Print shops" description="Review partner applications and manage marketplace availability." endpoint="/admin/shops" columns={['Shop', 'Owner', 'Contact', 'Orders', 'Status', 'Actions']} renderRow={(shop, action, busy) => <>
+    <td><strong className="table-primary">{shop.name}</strong><span className="table-secondary">{shop.address}</span></td><td>{shop.owner.name}<span className="table-secondary">{shop.owner.email}</span></td><td>{shop.phone}</td><td>{shop._count.Order}</td><td><StatusBadge status={shop.status} /></td><td><div className="row-actions"><button className="table-action" type="button" onClick={() => setOpen(shop.id)}>Manage</button><ApprovalActions id={shop.id} status={shop.status} path={`/admin/shops/${shop.id}/status`} onAction={action} label={shop.name} busy={busy} /></div></td>
+  </>} /></>;
 }
 
 function RidersPage(props: { reloadKey: number; onMutation: () => void; onSessionExpired: () => void }) {
-  return <ResourcePage<AdminRider> {...props} title="Riders" description="Review courier applications and see their current availability." endpoint="/admin/riders" columns={['Rider', 'Phone', 'Vehicle', 'Assignments', 'Availability', 'Status', 'Actions']} renderRow={(rider, action, busy) => <>
-    <td><strong className="table-primary">{rider.User.name}</strong><span className="table-secondary">{rider.User.email}</span></td><td>{rider.phone ?? '—'}</td><td>{rider.vehicleType ?? '—'}{rider.registration && <span className="table-secondary">{rider.registration}</span>}</td><td>{rider._count.DeliveryAssignment}</td><td>{rider.RiderAvailability?.online ? <StatusBadge status="ONLINE" /> : 'Offline'}</td><td><StatusBadge status={rider.status} /></td><td><ApprovalActions id={rider.userId} status={rider.status} path={`/admin/riders/${rider.userId}/status`} onAction={action} label={rider.User.name} busy={busy} /></td>
-  </>} />;
+  const [open, setOpen] = useState<AdminRider | null>(null);
+  return <>{open && <RiderDrawer rider={open} onClose={() => setOpen(null)} onChanged={props.onMutation} onSessionExpired={props.onSessionExpired} />}<ResourcePage<AdminRider> {...props} title="Riders" description="Review courier applications and see their current availability." endpoint="/admin/riders" columns={['Rider', 'Phone', 'Vehicle', 'Assignments', 'Availability', 'Status', 'Actions']} renderRow={(rider, action, busy) => <>
+    <td><strong className="table-primary">{rider.User.name}</strong><span className="table-secondary">{rider.User.email}</span></td><td>{rider.phone ?? '—'}</td><td>{rider.vehicleType ?? '—'}{rider.registration && <span className="table-secondary">{rider.registration}</span>}</td><td>{rider._count.DeliveryAssignment}</td><td>{rider.RiderAvailability?.online ? <StatusBadge status="ONLINE" /> : 'Offline'}</td><td><StatusBadge status={rider.status} /></td><td><div className="row-actions"><button className="table-action" type="button" onClick={() => setOpen(rider)}>Manage</button><ApprovalActions id={rider.userId} status={rider.status} path={`/admin/riders/${rider.userId}/status`} onAction={action} label={rider.User.name} busy={busy} /></div></td>
+  </>} /></>;
 }
 
 function AgentsPage(props: { reloadKey: number; onMutation: () => void; onSessionExpired: () => void }) {
-  return <ResourcePage<AdminAgent> {...props} title="Attestation agents" description="Review service-provider applications and manage acceptance of new jobs." endpoint="/admin/agents" columns={['Business', 'Account owner', 'Contact', 'Jobs', 'Availability', 'Status', 'Actions']} renderRow={(agent, action, busy) => <>
-    <td><strong className="table-primary">{agent.businessName}</strong><span className="table-secondary">{agent.address}</span></td><td>{agent.user.name}<span className="table-secondary">{agent.user.email}</span></td><td>{agent.phone}</td><td>{agent._count.jobs}</td><td>{agent.isOpen ? <StatusBadge status="OPEN" /> : 'Closed'}</td><td><StatusBadge status={agent.status} /></td><td><ApprovalActions id={agent.userId} status={agent.status} path={`/admin/agents/${agent.userId}/status`} onAction={action} label={agent.businessName} busy={busy} /></td>
-  </>} />;
+  const [open, setOpen] = useState<AdminAgent | null>(null);
+  return <>{open && <AgentDrawer agent={open} onClose={() => setOpen(null)} onChanged={props.onMutation} onSessionExpired={props.onSessionExpired} />}<ResourcePage<AdminAgent> {...props} title="Attestation agents" description="Review service-provider applications and manage acceptance of new jobs." endpoint="/admin/agents" columns={['Business', 'Account owner', 'Contact', 'Jobs', 'Availability', 'Status', 'Actions']} renderRow={(agent, action, busy) => <>
+    <td><strong className="table-primary">{agent.businessName}</strong><span className="table-secondary">{agent.address}</span></td><td>{agent.user.name}<span className="table-secondary">{agent.user.email}</span></td><td>{agent.phone}</td><td>{agent._count.jobs}</td><td>{agent.isOpen ? <StatusBadge status="OPEN" /> : 'Closed'}</td><td><StatusBadge status={agent.status} /></td><td><div className="row-actions"><button className="table-action" type="button" onClick={() => setOpen(agent)}>Manage</button><ApprovalActions id={agent.userId} status={agent.status} path={`/admin/agents/${agent.userId}/status`} onAction={action} label={agent.businessName} busy={busy} /></div></td>
+  </>} /></>;
 }
 
 function ApprovalActions({ id, status, path, onAction, label, busy }: { id: string; status: string; path: string; onAction: (id: string, path: string, body: unknown) => Promise<boolean>; label: string; busy: boolean }) {
@@ -356,14 +365,15 @@ function ApprovalActions({ id, status, path, onAction, label, busy }: { id: stri
 }
 
 function OrdersPage(props: { reloadKey: number; onMutation: () => void; onSessionExpired: () => void }) {
-  return <ResourcePage<AdminOrder> {...props} title="All orders" description="Inspect order, payment and fulfilment states. Administrator status overrides require a reason." endpoint="/admin/orders" columns={['Order', 'Customer', 'Shop', 'Payment', 'Total', 'Status', 'Update status']} renderRow={(order, action, busy) => <OrderRow order={order} onAction={action} busy={busy} />} />;
+  const [open, setOpen] = useState<string | null>(null);
+  return <>{open && <OrderDrawer id={open} onClose={() => setOpen(null)} onChanged={props.onMutation} onSessionExpired={props.onSessionExpired} />}<ResourcePage<AdminOrder> {...props} title="Print orders" description="Every print order. Open one to see items, money, timeline and rider; change status, reassign the rider or update payment." endpoint="/admin/orders" columns={['Order', 'Customer', 'Shop', 'Payment', 'Total', 'Status', 'Update status']} renderRow={(order, action, busy) => <OrderRow order={order} onAction={action} busy={busy} onOpen={() => setOpen(order.id)} />} /></>;
 }
 
-function OrderRow({ order, onAction, busy }: { order: AdminOrder; onAction: (id: string, path: string, body: unknown) => Promise<boolean>; busy: boolean }) {
+function OrderRow({ order, onAction, busy, onOpen }: { order: AdminOrder; onAction: (id: string, path: string, body: unknown) => Promise<boolean>; busy: boolean; onOpen: () => void }) {
   const [status, setStatus] = useState(order.status);
   const [reason, setReason] = useState('');
   return <>
-    <td><strong className="table-primary">{order.reference}</strong><span className="table-secondary">{formatDate(order.createdAt)}</span></td><td>{order.customer.name}<span className="table-secondary">{order.customer.email}</span></td><td>{order.Shop.name}</td><td>{order.Payment ? <><StatusBadge status={order.Payment.status} /><span className="table-secondary">{order.Payment.method}</span></> : 'Not recorded'}</td><td>{formatMoney(order.total, order.currency)}</td><td><StatusBadge status={order.status} /></td><td><div className="order-status-control"><label className="sr-only" htmlFor={`order-status-${order.id}`}>New status for {order.reference}</label><select id={`order-status-${order.id}`} disabled={busy} value={status} onChange={(event) => setStatus(event.target.value)}>{ORDER_STATUSES.map((value) => <option key={value} value={value}>{formatStatus(value)}</option>)}</select><label className="sr-only" htmlFor={`order-reason-${order.id}`}>Reason for changing {order.reference}</label><input id={`order-reason-${order.id}`} disabled={busy} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} placeholder="Reason required" /><button className="table-action" type="button" disabled={busy || status === order.status || reason.trim().length < 3} onClick={() => { if (window.confirm(`Update ${order.reference} to ${formatStatus(status)}?`)) void onAction(order.id, `/admin/orders/${order.id}/status`, { status, reason: reason.trim() }).then((saved) => { if (saved) setReason(''); }); }}>Save</button></div></td>
+    <td><button className="link-button table-primary" type="button" onClick={onOpen}>{order.reference}</button><span className="table-secondary">{formatDate(order.createdAt)}</span></td><td>{order.customer.name}<span className="table-secondary">{order.customer.email}</span></td><td>{order.Shop.name}</td><td>{order.Payment ? <><StatusBadge status={order.Payment.status} /><span className="table-secondary">{order.Payment.method}</span></> : 'Not recorded'}</td><td>{formatMoney(order.total, order.currency)}</td><td><StatusBadge status={order.status} /></td><td><div className="order-status-control"><label className="sr-only" htmlFor={`order-status-${order.id}`}>New status for {order.reference}</label><select id={`order-status-${order.id}`} disabled={busy} value={status} onChange={(event) => setStatus(event.target.value)}>{ORDER_STATUSES.map((value) => <option key={value} value={value}>{formatStatus(value)}</option>)}</select><label className="sr-only" htmlFor={`order-reason-${order.id}`}>Reason for changing {order.reference}</label><input id={`order-reason-${order.id}`} disabled={busy} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} placeholder="Reason required" /><button className="table-action" type="button" disabled={busy || status === order.status || reason.trim().length < 3} onClick={() => { if (window.confirm(`Update ${order.reference} to ${formatStatus(status)}?`)) void onAction(order.id, `/admin/orders/${order.id}/status`, { status, reason: reason.trim() }).then((saved) => { if (saved) setReason(''); }); }}>Save</button></div></td>
   </>;
 }
 

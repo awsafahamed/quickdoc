@@ -478,6 +478,8 @@ export class AdminController {
           userId: true,
           businessName: true,
           address: true,
+          latitude: true,
+          longitude: true,
           phone: true,
           status: true,
           isOpen: true,

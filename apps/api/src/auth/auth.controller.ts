@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { rule } from '../common/platform-rules';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
@@ -78,6 +79,7 @@ export class AuthController {
   @Post('guest')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async guest(@Body() dto: GuestDto) {
+    if (!rule('GUEST_CHECKOUT_ENABLED')) throw new ForbiddenException('Guest checkout is turned off. Create an account or sign in to order.');
     return { data: await this.auth.createGuest(dto) };
   }
 

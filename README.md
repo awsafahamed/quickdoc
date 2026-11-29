@@ -109,6 +109,33 @@ Customers can order without registering: **Continue as guest**, on the home, sig
 
 ## Order lifecycle and money flow
 
+**Super admin panel** (admin portal) manages the whole platform. Every change is written to the audit log.
+- **Operations:**
+  - Overview: today's orders, this month's value and commission, live status counts, and items needing attention.
+  - Print orders: a detail drawer with items, money, settlements and timeline. Admins can change the status (with a reason), remove the rider so nearby riders are offered the order again, and mark a payment paid, failed or refunded.
+  - Attestation bookings: list, filter and change status.
+  - Also: live deliveries and support.
+- **Accounts:**
+  - People & roles: every account, filterable by role or guest. Admins can create accounts with any role (including administrators), edit name, email and phone, add or remove roles, set a password (which signs the person out everywhere), suspend or reinstate, and delete accounts that have no history.
+  - Print shops: verification, details, location, open/closed, the full per-side price grid and services. Shops with no orders or payouts can be deleted.
+  - Riders and agents: verification and editing their details. Agents' map location can also be edited.
+- **Business:**
+  - Catalogue & pricing: platform print and attestation rates, plus attestation services (create, edit, delete).
+  - **Business rules:** see below.
+  - Also: finance and payouts, review moderation, and announcements to everyone or one role.
+
+The business rules are stored in `AdminSetting` as `rules.*` and fall back to environment variables or defaults. They cover:
+- maximum delivery distance
+- rider search radius
+- rider share of the delivery fee
+- platform commission
+- shop acceptance time limit
+- auto-complete delay
+- document retention
+- guest checkout on/off
+
+**Onboarding tour.** The first time a shop owner or agent opens their workspace, a guided tour walks through each section. It highlights the item, opens its page, and shows "Step N of M" with step labels, Back, Next and Skip tour. It is remembered per device and can be replayed from "Take the tour".
+
 **Addresses are filled in automatically.** Every portal has a server-side `/api/geocode` route that turns typed addresses into map positions and positions into street addresses. It uses `GOOGLE_MAPS_API_KEY` when set, and falls back to OpenStreetMap Nominatim otherwise. With the browser's permission, the device's location fills in:
 - the customer's delivery address at checkout (with "A saved address" and "A different address" options; a typed address is pinned on the map as you type);
 - the attestation pickup address (the return address defaults to the same place);
