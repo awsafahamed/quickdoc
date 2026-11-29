@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './styles.css';
 import { SessionRefresh } from './session-refresh';
+import { UiHost } from './ui';
 
 export const metadata: Metadata = {
   title: 'QuickDoc | Print and Document Services',
@@ -17,7 +18,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><SessionRefresh access="print-attest-access-token" refresh="print-attest-refresh-token" signInPath="/login" />{children}</body>
+      <body><SessionRefresh access="print-attest-access-token" refresh="print-attest-refresh-token" signInPath="/login" />{children}<UiHost /></body>
     </html>
   );
 }

@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
 import { currentPosition, watchPosition } from './native';
+import { confirmDialog, Segmented, toast } from './ui';
 import { Bell, Bike, Check, ChevronRight, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
@@ -148,6 +149,9 @@ export default function RiderPortal() {
   const [offers, setOffers] = useState<RiderOffer[]>([]);
   const [notifications, setNotifications] = useState<RiderNotification[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const loadedOnce = useRef(false);
+  const seenOfferIds = useRef<Set<string> | null>(null);
+  const seenNotificationIds = useRef<Set<string> | null>(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceError, setWorkspaceError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -180,7 +184,8 @@ export default function RiderPortal() {
     if (!profile) return;
     let active = true;
     const loadWorkspace = async () => {
-      setWorkspaceLoading(true);
+      // Background refreshes keep the current numbers on screen (no flicker back to "loading").
+      if (!loadedOnce.current) setWorkspaceLoading(true);
       setWorkspaceError('');
       try {
         const [nextNotifications, nextAssignments, nextOffers] = await Promise.all([
@@ -193,6 +198,22 @@ export default function RiderPortal() {
             : Promise.resolve([]),
         ]);
         if (!active) return;
+        // Announce what arrived since the last refresh: new delivery requests first, then notifications.
+        const seenOffers = seenOfferIds.current;
+        const newOffers = seenOffers ? nextOffers.filter((offer) => !seenOffers.has(offer.id)) : [];
+        seenOfferIds.current = new Set(nextOffers.map((offer) => offer.id));
+        const seenNotes = seenNotificationIds.current;
+        const newNotes = seenNotes ? nextNotifications.filter((item) => !item.readAt && !seenNotes.has(item.id)) : [];
+        seenNotificationIds.current = new Set(nextNotifications.map((item) => item.id));
+        if (newOffers.length) {
+          const best = newOffers[0];
+          toast({ title: newOffers.length === 1 ? `New request · LKR ${Number(best.earnings).toFixed(0)}` : `${newOffers.length} new delivery requests`, body: `Pickup at ${best.Order.Shop.name}`, action: { label: 'View', onClick: () => setView('requests') } });
+          navigator.vibrate?.([180, 90, 180]);
+        } else if (newNotes.length) {
+          toast({ title: newNotes[0].title, body: newNotes[0].body, action: { label: 'View', onClick: () => setNotificationsOpen(true) } });
+          navigator.vibrate?.(120);
+        }
+        loadedOnce.current = true;
         setNotifications(nextNotifications);
         setAssignments(nextAssignments);
         setOffers(nextOffers);
@@ -548,7 +569,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
-          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><label>Vehicle tier<select value={vehicle} onChange={(event) => setVehicle(event.target.value)}><option value="BIKE">Flash Bike</option><option value="TUK">Flash Tuk</option><option value="CAR">Flash XL Car</option></select></label></>}
+          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={[{ value: 'BIKE', label: 'Bike' }, { value: 'TUK', label: 'Tuk' }, { value: 'CAR', label: 'Car' }]} /></div></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
           {mode === 'register' && regStep === 2 && <button className="rider-auth-back" type="button" disabled={submitting} onClick={() => { setRegStep(1); setError(''); }}>← Back to account details</button>}
           <button type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'register' ? (regStep === 1 ? 'Next →' : 'Create rider account') : mode === 'complete' ? 'Save rider application' : 'Sign in'}</button>
@@ -702,7 +723,7 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
   const selected = activeAssignments.find((item) => item.id === selectedId) ?? activeAssignments[0];
   const release = async () => {
     if (!selected) return;
-    if (!window.confirm(`Release ${selected.Order.reference}? It will be offered to other riders.`)) return;
+    if (!(await confirmDialog({ title: `Release ${selected.Order.reference}?`, body: 'It goes back to other nearby riders. Only release it before you collect the documents.', confirmLabel: 'Release delivery', cancelLabel: 'Keep it', tone: 'danger' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -829,7 +850,7 @@ function DeleteRiderAccount({ onDeleted }: { onDeleted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const remove = async () => {
-    if (!window.confirm('Delete your rider account? Your details are removed and you are signed out. Payout records are kept for accounting. This cannot be undone.')) return;
+    if (!(await confirmDialog({ title: 'Delete your rider account?', body: 'Your details are removed and you are signed out. Payout records are kept for accounting. This can’t be undone.', confirmLabel: 'Delete account', tone: 'danger' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -877,7 +898,7 @@ function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: Ride
       setBusy(false);
     }
   };
-  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><label>Vehicle type<select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}><option value="BIKE">Bike</option><option value="TUK">Tuk</option><option value="CAR">Car</option></select></label><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
+  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={[{ value: 'BIKE', label: 'Bike' }, { value: 'TUK', label: 'Tuk' }, { value: 'CAR', label: 'Car' }]} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
 }
 
 function EarningsPage() {
@@ -956,7 +977,7 @@ function DocumentJobs({ mode, onAccepted }: { mode: 'open' | 'mine'; onAccepted?
           <p className="delivery-contact">{link && <a href={link} target="_blank" rel="noreferrer">Directions to {collecting ? 'pickup' : 'drop-off'}</a>}{(job.kind === 'ATTESTATION_PICKUP' && collecting) || (job.kind === 'ATTESTATION_RETURN' && !collecting) ? (job.from.contactPhone ?? job.customer?.phone) && <> · <a href={`tel:${job.from.contactPhone ?? job.customer?.phone}`}>Call customer</a></> : place.phone && <> · <a href={`tel:${place.phone}`}>Call agent</a></>}</p>
           {((collecting && job.needsCodeToCollect) || (!collecting && job.needsCodeToDeliver)) && <label className="doc-job__code">Customer’s code<input inputMode="text" autoCapitalize="characters" maxLength={12} value={codes[job.id] ?? ''} onChange={(event) => setCodes({ ...codes, [job.id]: event.target.value.toUpperCase() })} placeholder="Ask the customer" /></label>}
           <div className="offer-card__actions">
-            {collecting && <button type="button" className="decline" disabled={busyId === job.id} onClick={() => { if (window.confirm('Release this job for another rider?')) void act(job, 'release', 'Job released.'); }}>Release</button>}
+            {collecting && <button type="button" className="decline" disabled={busyId === job.id} onClick={() => void confirmDialog({ title: 'Release this job?', body: 'Another rider can pick it up. Only release it before you collect anything.', confirmLabel: 'Release job', cancelLabel: 'Keep it', tone: 'danger' }).then((ok) => { if (ok) void act(job, 'release', 'Job released.'); })}>Release</button>}
             {collecting
               ? <button type="button" disabled={busyId === job.id || (job.needsCodeToCollect && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'collect', job.kind === 'ATTESTATION_PICKUP' ? 'Collected. Take the originals to the agent.' : 'Collected. Take the documents to the customer.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Collected from customer' : 'Collected from agent'}</button>
               : <button type="button" disabled={busyId === job.id || (job.needsCodeToDeliver && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'deliver', 'Delivered. Your earnings were added to Settlements.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Handed to agent' : 'Delivered to customer'}</button>}

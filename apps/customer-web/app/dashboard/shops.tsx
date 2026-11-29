@@ -5,6 +5,7 @@ import { detectCurrentAddress, geocodeAddress, type CurrentAddress } from '../ge
 import { LiveMap } from '../live-map';
 import { currentPosition } from '../native';
 import { QuantityStepper } from './print-request';
+import { Select } from '../ui';
 import { Clock, MapPin, Navigation, Phone, Printer, Share2, ShoppingBag, Star } from 'lucide-react';
 
 const apiBase = () => (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
@@ -287,7 +288,7 @@ function ItemsCheckout({ shop, lines, addresses, onClose, onPlaced }: { shop: St
         <button type="button" role="radio" aria-checked={mode === 'custom'} className={mode === 'custom' ? 'selected' : ''} onClick={() => setMode('custom')}><span><strong>A different address</strong><small>Home, office or someone else</small></span></button>
       </div>
       {mode === 'current' && <label className="field-label">Delivery address<textarea rows={2} value={line} onChange={(event) => setLine(event.target.value)} placeholder={locating ? 'Finding your address…' : 'Building, street and area'} /></label>}
-      {mode === 'saved' && <label className="field-label">Saved address<select value={savedId} onChange={(event) => setSavedId(event.target.value)}>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.line}</option>)}</select></label>}
+      {mode === 'saved' && <div className="field-label">Saved address<Select label="Deliver to" ariaLabel="Saved address" value={savedId} onChange={setSavedId} options={addresses.map((address) => ({ value: address.id, label: address.label, hint: address.line }))} /></div>}
       {mode === 'custom' && <label className="field-label">Delivery address<textarea rows={2} value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Building, street, area and city" /><small>{location ? '✓ Pinned on the map' : 'Pinned on the map as you type'}</small></label>}
       <label className="consent-row recipient-toggle"><input type="checkbox" checked={recipient.on} onChange={(event) => setRecipient({ ...recipient, on: event.target.checked })} /><span>Someone else receives it</span></label>
       {recipient.on && <div className="booking-fields"><label className="field-label">Recipient name<input value={recipient.name} onChange={(event) => setRecipient({ ...recipient, name: event.target.value })} /></label><label className="field-label">Recipient phone<input type="tel" value={recipient.phone} onChange={(event) => setRecipient({ ...recipient, phone: event.target.value })} placeholder="+94 77 123 4567" /></label></div>}

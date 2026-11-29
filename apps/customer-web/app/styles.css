@@ -924,3 +924,19 @@ textarea, input, select, button { font-family: inherit; }
 .shop-tile__name small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 .shop-tile__head .open-pill { flex: none; }
 .shop-tile__meta .meta-item--rating strong { font-size: 13px; }
+.phone-field--intl .ui-select { width: auto; min-width: 92px; height: 100%; min-height: 0; padding: 0 8px 0 12px; background: #f7f8fa; border: 0; border-right: 1px solid #d8dfe7; border-radius: 0; font-size: 14px; }
+.field-label > label { font: inherit; color: inherit; }
+.field-label > .ui-select, .field-label > .ui-segmented, .field-label > .ui-days { margin-top: 8px; }
+.booking-fields:has(.ui-days) { grid-template-columns: minmax(0, 1fr); }
+
+/* Mobile UX audit fixes */
+.customer-payment-row span { text-transform: none; }
+.customer-payment-row span::first-letter { text-transform: uppercase; }
+@media (max-width: 680px) {
+  .address-layout { grid-template-columns: minmax(0, 1fr); }
+  /* The bottom bar is always there, so "Back to dashboard" links only add noise. */
+  .back-link--home { display: none; }
+  .shops-toolbar { flex-wrap: wrap; }
+  .shops-search { flex: 1 1 100%; }
+}
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-color: var(--blue); flex: none; }

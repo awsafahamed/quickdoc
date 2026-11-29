@@ -144,3 +144,27 @@ button.rtile:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px
 .offer-card__ref { white-space: nowrap; }
 .earnings-grid strong { font-size: 30px !important; font-weight: 900 !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .earnings-grid article:first-child strong { color: var(--lime); }
+.field-group{display:grid;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
+
+/* Login / registration: dark, on-brand */
+.rider-registration { background: var(--surface); }
+.rider-registration-copy { background: radial-gradient(120% 80% at 0% 0%, #1f2a0a 0, transparent 60%), var(--surface) !important; border-bottom: 1px solid var(--line); }
+.rider-registration-copy h1 { color: var(--ink); }
+.rider-registration-copy p:first-of-type { color: var(--lime) !important; }
+.rider-registration-copy > p:last-child { color: var(--muted) !important; }
+.registration-mark { width: auto !important; height: auto !important; padding: 0 !important; background: none !important; }
+.registration-mark img { display: block; height: 30px; width: auto; filter: brightness(0) invert(1); }
+.rider-auth-tabs { background: var(--panel-2) !important; border: 1px solid var(--line); }
+.rider-auth-tabs button { color: var(--muted) !important; }
+.rider-auth-tabs button.active { color: var(--lime-ink) !important; background: var(--lime) !important; }
+.rider-registration-panel form button[type="submit"] { color: var(--lime-ink) !important; background: var(--lime) !important; font-weight: 900; min-height: 52px; border-radius: 14px !important; }
+.rider-registration-panel h2 { color: var(--ink); }
+.phone-field { border-color: #3a4048 !important; }
+.phone-field span { color: var(--ink); }
+/* On phones the top bar already shows the page name; the in-page kicker + title would repeat it. */
+@media (max-width: 680px) {
+  .shop-heading > div:first-child { display: none; }
+  .shop-heading { justify-content: flex-end; margin-bottom: 4px; }
+  .shop-heading:not(:has(button)) { display: none; }
+}
+input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20px; accent-color: var(--lime); flex: none; }

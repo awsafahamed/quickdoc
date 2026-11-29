@@ -5,7 +5,8 @@ import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { OrderChatSheet, ShopsView } from './shops';
 import { AdaptiveHome } from './adaptive-home';
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { confirmDialog, DayPicker, Select, toast } from '../ui';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import CustomerSupportPage from './support-page';
 import PrintRequestFlow, { type PrintOrderSummary, type SavedDocument } from './print-request';
 import AttestationRequestFlow, { type AttestationBookingResult } from './attestation-request';
@@ -167,7 +168,7 @@ function OrderRow({ order, actions }: { order: Order; actions?: OrderActions }) 
         {order.details && <button className="button button--quiet button--small" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Hide details' : 'Details'}</button>}
         {order.status === 'DELIVERED' && order.backendId && actions && <button className="button button--secondary button--small" type="button" onClick={() => actions.onConfirmDelivery(order)}>Confirm delivery</button>}
         {showPin && actions && <button className="button button--quiet button--small" type="button" onClick={() => actions.onNewPin(order)}>{order.deliveryPin ? 'New PIN' : 'Issue PIN'}</button>}
-        {cancellable && actions && <button className="button button--quiet button--small" type="button" onClick={() => { if (window.confirm(`Cancel ${order.id}? This cannot be undone.`)) actions.onCancel(order); }}>Cancel</button>}
+        {cancellable && actions && <button className="button button--quiet button--small" type="button" onClick={() => void confirmDialog({ title: `Cancel ${order.id}?`, body: 'The shop stops work on it and you won’t be charged. This can’t be undone.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order', tone: 'danger' }).then((ok) => { if (ok) actions.onCancel(order); })}>Cancel</button>}
         {isPrint && order.status === 'COMPLETED' && !order.reviewed && actions && (reviewing
           ? <form className="review-form" onSubmit={(event) => { event.preventDefault(); if (rating) void actions.onReview(order, rating, comment).then(() => setReviewing(false)); }}>
               <span role="radiogroup" aria-label="Rate the shop">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} className={value <= rating ? 'star star--on' : 'star'} onClick={() => setRating(value)}>★</button>)}</span>
@@ -209,6 +210,7 @@ export default function CustomerDashboardPage() {
   const [accountNotice, setAccountNotice] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
+  const seenNotifications = useRef<Set<string> | null>(null);
   const [orderNotice, setOrderNotice] = useState('');
   const [orderError, setOrderError] = useState('');
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
@@ -360,13 +362,21 @@ export default function CustomerDashboardPage() {
         .catch(() => undefined);
       fetch(`${apiUrl}/customer/notifications`, { headers: authHeaders })
         .then((response) => response.ok ? response.json() as Promise<{ data: { id: string; title: string; body: string; readAt: string | null; createdAt: string }[] }> : Promise.reject())
-        .then((result) => setNotifications(result.data.map((item) => ({
-          id: item.id,
-          title: item.title,
-          text: item.body,
-          time: new Date(item.createdAt).toLocaleString(),
-          unread: !item.readAt,
-        }))))
+        .then((result) => {
+          // Announce notifications that arrived since the last refresh (not the backlog on first load).
+          const seen = seenNotifications.current;
+          const fresh = seen ? result.data.filter((item) => !item.readAt && !seen.has(item.id)) : [];
+          seenNotifications.current = new Set(result.data.map((item) => item.id));
+          for (const item of fresh.slice(0, 2)) toast({ title: item.title, body: item.body, action: { label: 'View', onClick: () => setNotificationsOpen(true) } });
+          if (fresh.length) navigator.vibrate?.(120);
+          setNotifications(result.data.map((item) => ({
+            id: item.id,
+            title: item.title,
+            text: item.body,
+            time: new Date(item.createdAt).toLocaleString(),
+            unread: !item.readAt,
+          })));
+        })
         .catch(() => setNotifications([]));
   }, [liveKey]);
 
@@ -606,8 +616,8 @@ export default function CustomerDashboardPage() {
           {view === 'addresses' && <AddressPage addresses={addresses} onChanged={setAddresses} />}
           {view === 'payments' && <PaymentsPage orders={customerOrders.filter((order) => order.type === 'Print & Deliver')} />}
           {view === 'support' && <CustomerSupportPage orders={supportOrders} />}
-          {view === 'profile' && <ProfilePage session={session} onSave={saveProfile} onSaveAccount={() => setSaveOpen(true)} onLogout={() => {
-            if (session?.guest && !window.confirm('You are using guest checkout. If you sign out without saving an account, you won’t be able to see these orders again. Sign out anyway?')) return;
+          {view === 'profile' && <ProfilePage session={session} onSave={saveProfile} onSaveAccount={() => setSaveOpen(true)} onLogout={async () => {
+            if (session?.guest && !(await confirmDialog({ title: 'Sign out without saving?', body: 'You’re checking out as a guest. If you sign out now you won’t be able to see these orders again. Save an account first to keep them.', confirmLabel: 'Sign out anyway', cancelLabel: 'Stay signed in', tone: 'danger' }))) return;
             const refreshToken = window.localStorage.getItem('print-attest-refresh-token');
             const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
             const done = () => {
@@ -643,82 +653,6 @@ function PaymentsPage({ orders }: { orders: Order[] }) {
   </section>;
 }
 
-function RequestPage({ type, uploadedFile, onFileChange, onClear, goTo }: { type: 'print' | 'attest'; uploadedFile: string | null; onFileChange: (event: ChangeEvent<HTMLInputElement>) => void; onClear: () => void; goTo: (view: View) => void }) {
-  const isPrint = type === 'print';
-  const [config, setConfig] = useState({ pages: 1, copies: 1, paperSize: 'A4', colour: 'BLACK_WHITE', sides: 'SINGLE', binding: false, stapling: false, lamination: false, deliverySpeed: 'STANDARD', distance: 5 });
-  const [quote, setQuote] = useState<{ total: number; currency: string; sheets: number; expiresAt: string } | null>(null);
-  const [quoteState, setQuoteState] = useState<'idle' | 'loading' | 'error'>('idle');
-  const [flowStep, setFlowStep] = useState<1 | 2>(1);
-  const [attestationServices, setAttestationServices] = useState<{ id: string; name: string; description: string; estimatedDays: number; serviceFee: number; requiredOriginals: string[]; supportingDocuments: string[] }[]>([]);
-  const [attestationServiceId, setAttestationServiceId] = useState('');
-  const [attestationBooking, setAttestationBooking] = useState({ pickupAddress: '', pickupDate: '', pickupSlot: '' });
-
-  useEffect(() => {
-    if (isPrint) return;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
-    fetch(`${apiUrl}/attestation/services`)
-      .then((response) => {
-        if (!response.ok) throw new Error('Services unavailable');
-        return response.json() as Promise<{ data: typeof attestationServices }>;
-      })
-      .then((result) => setAttestationServices(result.data))
-      .catch(() => setAttestationServices([]));
-  }, [isPrint]);
-
-  const updateConfig = (key: keyof typeof config, value: string | boolean) => {
-    setConfig((current) => {
-      if (key === 'pages' || key === 'copies') {
-        return { ...current, [key]: Number(value) };
-      }
-      if (key === 'binding' || key === 'stapling' || key === 'lamination') {
-        return { ...current, [key]: value === true };
-      }
-      return { ...current, [key]: value as string };
-    });
-    setQuote(null);
-  };
-
-  const requestQuote = async () => {
-    setQuoteState('loading');
-    try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
-      const response = await fetch(`${apiUrl}/${isPrint ? 'print' : 'attestation'}/quote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isPrint ? {
-          pageCount: config.pages,
-          copies: config.copies,
-          paperSize: config.paperSize,
-          colour: config.colour,
-          sides: config.sides,
-          binding: config.binding,
-          stapling: config.stapling,
-          lamination: config.lamination,
-          deliverySpeed: config.deliverySpeed,
-          deliveryDistanceKm: config.distance,
-        } : {
-          serviceId: attestationServiceId,
-          pickupDistanceKm: config.distance,
-          returnDistanceKm: config.distance,
-          express: config.deliverySpeed === 'EXPRESS',
-        }),
-      });
-      if (!response.ok) throw new Error('Quote unavailable');
-      const result = await response.json() as { data: { total: number; currency: string; sheets: number; expiresAt: string } };
-      setQuote(result.data);
-      setQuoteState('idle');
-    } catch {
-      setQuoteState('error');
-    }
-  };
-
-  if (flowStep === 2 && isPrint && quote) {
-    return <ShopSelection quote={quote} paperSize={config.paperSize} colour={config.colour} goBack={() => setFlowStep(1)} />;
-  }
-
-  return <section className="request-page"><button className="back-link" type="button" onClick={() => goTo('dashboard')}><span>←</span> Back to dashboard</button><div className="request-heading"><p className="section-label">{isPrint ? 'Print & Deliver' : 'Attest & Return'}</p><h1>{isPrint ? 'Let’s get your documents ready.' : 'A careful journey for important documents.'}</h1><p>{isPrint ? 'Start by uploading the document you would like printed. You can review every option before placing your order.' : 'Book collection for your original documents without uploading them. We will guide you through service, pickup and return details.'}</p></div><div className="stepper"><span className="stepper__active">1</span><span className="stepper__line" /><span>2</span><span className="stepper__line" /><span>3</span><div className="stepper__labels"><strong>{isPrint ? 'Documents' : 'Service & pickup'}</strong><span>{isPrint ? 'Print options' : 'Agent & return'}</span><span>Review & pay</span></div></div><div className="request-layout"><div className="panel request-form"><h2>{isPrint ? 'Upload your document' : 'Book original document collection'}</h2><p className="form-copy">{isPrint ? 'Your file stays private and is only shared with the shop you select.' : 'Supporting copies are optional. The original documents will be collected after your booking is confirmed.'}</p>{isPrint && (uploadedFile ? <div className="uploaded-file"><span className="uploaded-file__icon"><Icon name="file" /></span><span><strong>{uploadedFile}</strong><small>Ready to configure</small></span><button type="button" aria-label="Remove uploaded file" onClick={onClear}>×</button></div> : <UploadBox label="Drop your document here" onChange={onFileChange} />)}<div className="form-divider" />{isPrint ? <div className="print-options"><label className="field-label">Pages<input type="number" min="1" max="10000" value={config.pages} onChange={(event) => updateConfig('pages', event.target.value)} /></label><label className="field-label">Copies<input type="number" min="1" max="100" value={config.copies} onChange={(event) => updateConfig('copies', event.target.value)} /></label><label className="field-label">Paper size<select value={config.paperSize} onChange={(event) => updateConfig('paperSize', event.target.value)}><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option></select></label><label className="field-label">Colour<select value={config.colour} onChange={(event) => updateConfig('colour', event.target.value)}><option value="BLACK_WHITE">Black & white</option><option value="COLOUR">Colour</option></select></label><label className="field-label">Sides<select value={config.sides} onChange={(event) => updateConfig('sides', event.target.value)}><option value="SINGLE">Single-sided</option><option value="DUPLEX">Double-sided</option></select></label><label className="field-label">Delivery<select value={config.deliverySpeed} onChange={(event) => updateConfig('deliverySpeed', event.target.value)}><option value="STANDARD">Standard</option><option value="EXPRESS">Express</option></select></label><div className="option-toggles"><label><input type="checkbox" checked={config.binding} onChange={(event) => updateConfig('binding', event.target.checked)} /> Binding</label><label><input type="checkbox" checked={config.stapling} onChange={(event) => updateConfig('stapling', event.target.checked)} /> Stapling</label><label><input type="checkbox" checked={config.lamination} onChange={(event) => updateConfig('lamination', event.target.checked)} /> Lamination</label></div><button className="button button--secondary quote-button" type="button" disabled={!uploadedFile || quoteState === 'loading'} onClick={requestQuote}>{quoteState === 'loading' ? 'Calculating…' : 'Get live quote'} <Icon name="arrow" /></button>{quoteState === 'error' && <p className="quote-error">The pricing service is unavailable. Nothing has been submitted; try again when the API is connected.</p>}{quote && <div className="quote-result"><span><strong>{quote.currency} {quote.total.toFixed(2)}</strong><small>{quote.sheets} physical sheets · Quote expires {new Date(quote.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></span><span className="quote-result__ready">Ready to review</span></div>}</div> : <div className="attestation-options"><label className="field-label">Choose an attestation service<select value={attestationServiceId} onChange={(event) => { setAttestationServiceId(event.target.value); setQuote(null); }}><option value="" disabled>{attestationServices.length ? 'Select a service' : 'Services unavailable'}</option>  {attestationServices.map((service) => <option key={service.id} value={service.id}>{service.name} · LKR {service.serviceFee}</option>)}</select></label>{attestationServices.find((service) => service.id === attestationServiceId) && <div className="requirements"><strong>Prepare these documents</strong><span>{attestationServices.find((service) => service.id === attestationServiceId)?.requiredOriginals.join(' · ')}</span><small>Originals are collected separately by a verified rider.</small></div>}<label className="field-label">Pickup address<input value={attestationBooking.pickupAddress} onChange={(event) => setAttestationBooking((current) => ({ ...current, pickupAddress: event.target.value }))} placeholder="Building, street and area" /></label><div className="booking-fields"><label className="field-label">Pickup date<input type="date" value={attestationBooking.pickupDate} onChange={(event) => setAttestationBooking((current) => ({ ...current, pickupDate: event.target.value }))} /></label><label className="field-label">Time slot<select value={attestationBooking.pickupSlot} onChange={(event) => setAttestationBooking((current) => ({ ...current, pickupSlot: event.target.value }))}><option value="">Choose a slot</option><option value="09:00-12:00">09:00–12:00</option><option value="12:00-15:00">12:00–15:00</option><option value="15:00-18:00">15:00–18:00</option></select></label></div><label className="field-label">Delivery speed<select value={config.deliverySpeed} onChange={(event) => updateConfig('deliverySpeed', event.target.value)}><option value="STANDARD">Standard</option><option value="EXPRESS">Express</option></select></label><button className="button button--secondary quote-button" type="button" disabled={!attestationServiceId || quoteState === 'loading'} onClick={requestQuote}>{quoteState === 'loading' ? 'Calculating…' : 'Get booking quote'} <Icon name="arrow" /></button>{quoteState === 'error' && <p className="quote-error">The attestation pricing service is unavailable. Nothing has been submitted; try again when the API is connected.</p>}{quote && <div className="quote-result"><span><strong>{quote.currency} {quote.total.toFixed(2)}</strong><small>Pickup + return delivery · Quote expires {new Date(quote.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></span><span className="quote-result__ready">Ready to review</span></div>}</div>}<div className="form-actions"><button className="button button--primary" type="button" disabled={isPrint ? !uploadedFile || !quote : !attestationServiceId || !attestationBooking.pickupAddress || !attestationBooking.pickupDate || !attestationBooking.pickupSlot || !quote} onClick={() => isPrint ? setFlowStep(2) : undefined}>Continue <Icon name="arrow" /></button><button className="button button--quiet" type="button" onClick={() => goTo('dashboard')}>Save & exit</button></div></div><aside className="request-aside"><div className="trust-note"><span className="trust-note__icon"><Icon name="shield" /></span><strong>Your documents are private</strong><p>We use secure, short-lived access for every approved handover. Nothing is publicly accessible.</p><button className="text-button text-button--muted" type="button" onClick={() => goTo('support')}>Learn about security <Icon name="arrow" /></button></div><div className="request-help"><span>Need help?</span><button type="button" onClick={() => goTo('support')}>Talk to support</button></div></aside></div></section>;
-}
-
 function ShopSelection({ quote, paperSize, colour, goBack }: { quote: { total: number; currency: string; expiresAt: string }; paperSize: string; colour: string; goBack: () => void }) {
   const [shops, setShops] = useState<{ id: string; name: string; description: string; address: string; distanceKm: number; rating: number; reviewCount: number; estimatedMinutes: number; capabilities: string[] }[]>([]);
   const [selectedShop, setSelectedShop] = useState('');
@@ -737,7 +671,7 @@ function ShopSelection({ quote, paperSize, colour, goBack }: { quote: { total: n
 }
 
 function SimplePage({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return <section className="simple-page"><p className="section-label">Workspace</p><h1>{title}</h1><p className="simple-page__description">{description}</p>{children}</section>;
+  return <section className="simple-page"><h1>{title}</h1><p className="simple-page__description">{description}</p>{children}</section>;
 }
 
 function EmptyState({ title, text, action, onAction }: { title: string; text: string; action: string; onAction: () => void }) {
@@ -790,7 +724,7 @@ function AddressPage({ addresses, onChanged }: { addresses: SavedAddressRow[]; o
     const response = await fetch(`${apiUrl}/customer/addresses/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken ?? ''}` } });
     if (response.ok) onChanged(addresses.filter((address) => address.id !== id));
   };
-  return <section className="simple-page"><p className="section-label">Workspace</p><h1>Addresses</h1><p className="simple-page__description">Manage pickup and delivery locations.</p><div className="address-layout"><div className="panel address-form"><h2>Add a new address</h2><label className="field-label">Label<input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home or office" /></label><label className="field-label">Address<input value={line} onChange={(event) => setLine(event.target.value)} placeholder="Street, building and city" /></label><div className="delivery-location"><strong>Fill in from my location</strong><span>{location ? '✓ Address and map pin taken from your current location. Edit the address if needed.' : 'Tap to fill in the address where you are now, or type it and we pin it on the map when you save.'}</span><button className="button button--secondary button--small" type="button" disabled={locating} onClick={captureLocation}>{locating ? 'Locating…' : location ? 'Capture again' : 'Use my current location'}</button></div>{error && <p className="quote-error">{error}</p>}<button className="button button--primary" type="button" onClick={addAddress}>Save address</button></div><div className="address-list">{addresses.length ? addresses.map((address) => <div className="address-row" key={address.id}><span className="address-icon"><Icon name="pin" /></span><span><strong>{address.label}</strong><small>{address.line}{address.latitude != null ? ' · location pinned' : ''}</small></span><button type="button" aria-label={`Delete ${address.label}`} onClick={() => deleteAddress(address.id)}>×</button></div>) : <div className="empty-panel"><h3>No saved addresses</h3><p>Add an address for faster checkout.</p></div>}</div></div></section>;
+  return <section className="simple-page"><h1>Addresses</h1><p className="simple-page__description">Manage pickup and delivery locations.</p><div className="address-layout"><div className="panel address-form"><h2>Add a new address</h2><label className="field-label">Label<input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home or office" /></label><label className="field-label">Address<input value={line} onChange={(event) => setLine(event.target.value)} placeholder="Street, building and city" /></label><div className="delivery-location"><strong>Fill in from my location</strong><span>{location ? '✓ Address and map pin taken from your current location. Edit the address if needed.' : 'Tap to fill in the address where you are now, or type it and we pin it on the map when you save.'}</span><button className="button button--secondary button--small" type="button" disabled={locating} onClick={captureLocation}>{locating ? 'Locating…' : location ? 'Capture again' : 'Use my current location'}</button></div>{error && <p className="quote-error">{error}</p>}<button className="button button--primary" type="button" onClick={addAddress}>Save address</button></div><div className="address-list">{addresses.length ? addresses.map((address) => <div className="address-row" key={address.id}><span className="address-icon"><Icon name="pin" /></span><span><strong>{address.label}</strong><small>{address.line}{address.latitude != null ? ' · location pinned' : ''}</small></span><button type="button" aria-label={`Delete ${address.label}`} onClick={() => deleteAddress(address.id)}>×</button></div>) : <div className="empty-panel"><h3>No saved addresses</h3><p>Add an address for faster checkout.</p></div>}</div></div></section>;
 }
 
 function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: SavedDocument[]; onChanged: (documents: SavedDocument[]) => void; onStartPrint: () => void }) {
@@ -822,6 +756,7 @@ function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: Sa
   };
 
   const remove = async (document: SavedDocument) => {
+    if (!(await confirmDialog({ title: `Remove ${document.name}?`, body: 'It’s deleted from your saved documents. Orders already placed with it are not affected.', confirmLabel: 'Remove', tone: 'danger' }))) return;
     setBusyDocument(document.id);
     setActionError('');
     try {
@@ -837,7 +772,7 @@ function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: Sa
     }
   };
 
-  return <SimplePage title="My documents" description="Private documents you have uploaded to QuickDoc.">{actionError && <p className="flow-error" role="alert">{actionError}</p>}{documents.length ? <div className="panel">{documents.map((document) => <div className="order-row" key={document.id}><div className="order-row__mark"><Icon name="file" /></div><div className="order-row__details"><strong>{document.name}</strong><span>{document.pageCount ? `${document.pageCount} pages · ` : ''}{Math.ceil(document.sizeBytes / 1024)} KB</span></div><div className="document-actions"><button className="text-button" type="button" disabled={busyDocument === document.id} onClick={() => void preview(document)}>{busyDocument === document.id ? 'Opening…' : /\.(docx|pptx|odt|odp)$/i.test(document.name) ? 'Download' : 'Preview'}</button><button className="text-button text-button--muted" type="button" disabled={busyDocument === document.id} onClick={() => void remove(document)}>Remove</button></div></div>)}</div> : <div className="empty-panel"><span className="empty-panel__icon"><Icon name="file" /></span><h3>No saved documents yet</h3><p>Upload a document in a print request to preview and securely store it here.</p><button className="button button--primary" type="button" onClick={onStartPrint}><Icon name="plus" /> Start with a print request</button></div>}</SimplePage>;
+  return <SimplePage title="My documents" description="Private documents you have uploaded to QuickDoc.">{actionError && <p className="flow-error" role="alert">{actionError}</p>}{documents.length ? <div className="panel">{documents.map((document) => <div className="order-row" key={document.id}><div className="order-row__mark"><Icon name="file" /></div><div className="order-row__details"><strong>{document.name}</strong><span>{document.pageCount ? `${document.pageCount} page${document.pageCount === 1 ? '' : 's'} · ` : ''}{Math.ceil(document.sizeBytes / 1024)} KB</span></div><div className="document-actions"><button className="text-button" type="button" disabled={busyDocument === document.id} onClick={() => void preview(document)}>{busyDocument === document.id ? 'Opening…' : /\.(docx|pptx|odt|odp)$/i.test(document.name) ? 'Download' : 'Preview'}</button><button className="text-button text-button--muted" type="button" disabled={busyDocument === document.id} onClick={() => void remove(document)}>Remove</button></div></div>)}</div> : <div className="empty-panel"><span className="empty-panel__icon"><Icon name="file" /></span><h3>No saved documents yet</h3><p>Upload a document in a print request to preview and securely store it here.</p><button className="button button--primary" type="button" onClick={onStartPrint}><Icon name="plus" /> Start with a print request</button></div>}</SimplePage>;
 }
 
 function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: string; onClose: () => void; onSaved: (saved: { email: string; name: string; merged: boolean }) => void }) {
@@ -898,7 +833,7 @@ function DeleteAccountCard({ guest }: { guest: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const remove = async () => {
-    if (!window.confirm('Delete your QuickDoc account? Your profile, saved addresses and documents are removed and you are signed out. This cannot be undone.')) return;
+    if (!(await confirmDialog({ title: 'Delete your account?', body: 'Your profile, saved addresses and documents are removed and you are signed out. This can’t be undone.', confirmLabel: 'Delete account', tone: 'danger' }))) return;
     setBusy(true);
     setError('');
     try {

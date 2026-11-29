@@ -1,6 +1,7 @@
 'use client';
+import { Select } from './ui';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useId } from 'react';
 
 /** Country calling codes, most common for QuickDoc customers first (Sri Lankans at home and abroad). */
 const COUNTRIES: { code: string; dial: string; flag: string; name: string }[] = [
@@ -51,7 +52,9 @@ function split(value: string): { country: string; national: string } {
 }
 
 /** Country picker plus local number; reports the full international number (e.g. +971501234567). */
-export function PhoneInput({ value, onChange, label = 'Phone number', id }: { value: string; onChange: (value: string) => void; label?: string; id?: string }) {
+export function PhoneInput({ value, onChange, label = 'Phone number', id: givenId }: { value: string; onChange: (value: string) => void; label?: string; id?: string }) {
+  const autoId = useId();
+  const id = givenId ?? autoId;
   const [country, setCountry] = useState(() => split(value).country);
   const [national, setNational] = useState(() => split(value).national);
   const dial = COUNTRIES.find((item) => item.code === country)?.dial ?? '94';
@@ -69,15 +72,14 @@ export function PhoneInput({ value, onChange, label = 'Phone number', id }: { va
   const emit = (nextDial: string, nextNational: string) => onChange(nextNational ? `+${nextDial}${nextNational}` : '');
 
   return (
-    <label className="field-label">{label}
+    <div className="field-label">
+      <label htmlFor={id}>{label}</label>
       <div className="phone-field phone-field--intl">
-        <select aria-label="Country code" value={country} onChange={(event) => {
-          const next = COUNTRIES.find((item) => item.code === event.target.value)!;
+        <Select compact searchable label="Country" ariaLabel="Country code" value={country} display={`${COUNTRIES.find((item) => item.code === country)?.flag ?? ''} +${dial}`} onChange={(code) => {
+          const next = COUNTRIES.find((item) => item.code === code)!;
           setCountry(next.code);
           emit(next.dial, national);
-        }}>
-          {COUNTRIES.map((item) => <option key={item.code} value={item.code}>{item.flag} +{item.dial} {item.name}</option>)}
-        </select>
+        }} options={COUNTRIES.map((item) => ({ value: item.code, label: `${item.flag} ${item.name}`, hint: `+${item.dial}` }))} />
         <input id={id} type="tel" inputMode="tel" autoComplete="tel-national" value={national} placeholder={country === 'LK' ? '77 123 4567' : 'Mobile number'} onChange={(event) => {
           // Drop the leading trunk 0 people type out of habit (077… → 77…).
           const next = event.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15 - dial.length);
@@ -85,6 +87,6 @@ export function PhoneInput({ value, onChange, label = 'Phone number', id }: { va
           emit(dial, next);
         }} />
       </div>
-    </label>
+    </div>
   );
 }

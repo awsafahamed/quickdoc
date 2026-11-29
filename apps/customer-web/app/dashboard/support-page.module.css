@@ -285,6 +285,7 @@
 }
 
 .form label,
+.selectField,
 .replyForm label {
   display: grid;
   gap: 7px;

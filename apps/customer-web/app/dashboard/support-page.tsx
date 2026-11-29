@@ -1,4 +1,5 @@
 'use client';
+import { Select } from '../ui';
 
 import { FormEvent, useEffect, useState } from 'react';
 import styles from './support-page.module.css';
@@ -241,12 +242,9 @@ export default function CustomerSupportPage({ orders }: { orders: SupportOrder[]
               <label>Subject
                 <input required minLength={3} maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} />
               </label>
-              {orders.length > 0 && <label>Related order <span className={styles.optional}>(optional)</span>
-                <select value={orderId} onChange={(event) => setOrderId(event.target.value)}>
-                  <option value="">Not related to an order</option>
-                  {orders.map((order) => <option value={order.id} key={order.id}>{order.reference}</option>)}
-                </select>
-              </label>}
+              {orders.length > 0 && <div className={styles.selectField}>Related order <span className={styles.optional}>(optional)</span>
+                <Select label="Related order" ariaLabel="Related order" value={orderId} onChange={setOrderId} options={[{ value: '', label: 'Not related to an order' }, ...orders.map((order) => ({ value: order.id, label: order.reference }))]} />
+              </div>}
               <label>Message
                 <textarea required minLength={1} maxLength={5000} rows={7} value={message} onChange={(event) => setMessage(event.target.value)} />
               </label>
