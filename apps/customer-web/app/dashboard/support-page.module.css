@@ -208,8 +208,8 @@
 
 .status[data-status='OPEN'],
 .status[data-status='IN_PROGRESS'] {
-  color: #175cd3;
-  background: #eff8ff;
+  color: var(--blue);
+  background: var(--blue-soft);
 }
 
 .status[data-status='WAITING_FOR_CUSTOMER'] {
@@ -391,3 +391,7 @@
     flex-direction: column;
   }
 }
+
+:global(:root[data-theme="dark"]) .status { filter: saturate(1.1); }
+:global(:root[data-theme="dark"]) .status[data-status='WAITING_FOR_CUSTOMER'] { color: #fcd34d; background: #33240b; }
+:global(:root[data-theme="dark"]) .status[data-status='RESOLVED'], :global(:root[data-theme="dark"]) .status[data-status='CLOSED'] { color: #6ee7b7; background: #0f2e25; }
