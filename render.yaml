@@ -5,6 +5,14 @@ services:
     buildCommand: npm ci && npm run db:generate && npm --workspace apps/api run build
     startCommand: npm --workspace apps/api run prisma:migrate && node apps/api/scripts/bootstrap-admin.cjs && npm --workspace apps/api run start
     healthCheckPath: /api/v1/health
+    # Only rebuild the API when API code or shared dependencies change (web, mobile and docs changes are skipped).
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/**
+        - package.json
+        - package-lock.json
+        - render.yaml
     envVars:
       - key: NODE_ENV
         value: production
