@@ -1,0 +1,105 @@
+# QuickDoc mobile apps (iOS and Android)
+
+There are two store apps, built with [Capacitor](https://capacitorjs.com):
+
+| App | Folder | Bundle / application ID | Opens |
+| --- | --- | --- | --- |
+| **QuickDoc** (customers) | `mobile/customer` | `lk.quickdoc.customer` | `https://customer-web-murex-seven.vercel.app/app` |
+| **QuickDoc Rider** | `mobile/rider` | `lk.quickdoc.rider` | `https://rider-web-blue.vercel.app/` |
+
+## How the apps work
+
+Each app is a native shell (Swift on iOS, Java on Android) that shows the live QuickDoc web app in a full-screen web view.
+- **Web releases reach the apps immediately.** When `customer-web` or `rider-web` is deployed, the change appears in the apps without a store update. Only native changes need a new store build: permissions, plugins, icons, or the Capacitor version.
+- **Native features.** The web code talks to the phone through `apps/*/app/native.ts`, which falls back to normal web APIs in a browser:
+  - Phone GPS, used for the "My current location" address and to find nearby shops.
+  - Rider apps only: background location while a rider is online or on a delivery. On Android a "Delivery in progress" notification shows while it runs, and on iOS the background location mode is used. Customers keep seeing the rider move on the map even when the rider's screen is off.
+- **Built-in pages.** Each app has its own icon and splash screen, plus an offline page with **Try again** when there is no connection.
+- **Device behaviour handled by the shell:** the Android back button; file pickers for PDFs, Office files, photos and the camera; phone (`tel:`) links; map links, which open the Maps app; and external downloads, which open the system browser.
+- **Start screen.** The customer app starts at `/app`. Signed-in people go straight to their dashboard. Everyone else sees **Create account / Sign in / Continue as guest**.
+
+## Get a test APK (Android)
+
+The **Mobile apps** GitHub Action builds both apps on every change in `mobile/`.
+1. Go to **GitHub → Releases** and open the newest **QuickDoc mobile apps 1.0.N** release.
+2. On your Android phone, download `QuickDoc-customer-1.0.N-test.apk` or `QuickDoc-rider-1.0.N-test.apk`.
+3. Open the downloaded file, and allow your browser to install apps when Android asks.
+
+Runs on other branches put the APKs under **Actions → Mobile apps → (run) → Artifacts** instead. You can also start a build by hand from **Actions → Mobile apps → Run workflow**.
+
+> Test APKs are signed with a temporary key that changes between builds. Uninstall the old test app before installing a newer one. Once the signing secrets below are added, each release also has a properly signed APK that updates in place.
+
+## Build locally
+
+You need Node 22 or newer. For Android, install Android Studio (JDK 21 + Android SDK 36). For iOS, you need a Mac with Xcode.
+
+```bash
+cd mobile/customer
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run android:apk
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+To build for iOS instead, run this in the same folder. It opens the project in Xcode; choose a device and press Run:
+
+```bash
+npm run ios:open
+```
+
+Other scripts:
+- `npm run sync` — refresh native projects after changing `capacitor.config.ts` or plugins. It also reapplies permissions and signing via `scripts/configure-native.mjs`.
+- `npm run assets` — regenerate every icon and splash size from `scripts/brand.mjs`.
+- To test against a staging or local site, set `QUICKDOC_START_URL=https://staging.example.com/app` before `npm run sync`.
+
+## Publish to Google Play
+
+1. **Create an upload key once,** and keep it safe. Losing it means contacting Google support.
+   ```bash
+   keytool -genkeypair -v -keystore quickdoc-upload.keystore -alias quickdoc -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. **Add GitHub secrets** (repository → Settings → Secrets and variables → Actions):
+   - `ANDROID_KEYSTORE_BASE64`: the output of `base64 -w0 quickdoc-upload.keystore`
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS`: `quickdoc`
+   - `ANDROID_KEY_PASSWORD`
+
+   The next build then attaches `QuickDoc-…-playstore.aab` and a signed `QuickDoc-….apk` to the release.
+3. **Set up the listings.** In [Google Play Console](https://play.google.com/console), create two apps: *QuickDoc* (`lk.quickdoc.customer`) and *QuickDoc Rider* (`lk.quickdoc.rider`). Turn on Play App Signing, then upload the `.aab` to **Internal testing** first.
+4. **Fill in the store listing and policies:**
+   - Privacy policy URL.
+   - Data safety form: location, name, email, phone and uploaded files.
+   - Content rating.
+   - Rider app only: the **foreground service (location)** declaration. Explain that location is shared with the customer only while the rider is online or on a delivery, and attach a short video of a delivery.
+5. **Version numbers** come from the build number (`VERSION_CODE` = GitHub run number), so every build can be uploaded.
+
+## Publish to the App Store
+
+1. **Set up Apple accounts.** You need an Apple Developer Program membership. In App Store Connect, create two apps with bundle IDs `lk.quickdoc.customer` and `lk.quickdoc.rider`.
+2. **Create an API key** in App Store Connect → Users and Access → Integrations, with the **Admin** role. Admin lets the build create signing certificates automatically.
+3. **Add GitHub secrets:**
+   - `IOS_TEAM_ID`: your 10-character team ID
+   - `APPSTORE_KEY_ID`
+   - `APPSTORE_ISSUER_ID`
+   - `APPSTORE_API_KEY_P8`: the full contents of the downloaded `.p8` file
+4. **Upload a build.** Run **Actions → Mobile apps → Run workflow** with **Upload iOS builds to TestFlight** ticked. Both apps are archived, signed and uploaded to TestFlight.
+5. **Submit for review** in App Store Connect:
+   - Screenshots for 6.7" and 6.5" iPhones.
+   - Privacy policy URL.
+   - App Privacy answers: location, contact info, user content.
+   - A demo account for the reviewer, e.g. `customer@quickdoc.test` or `rider@quickdoc.test` on a review environment.
+   - For the rider app, explain background location: it is used only while the rider is online or delivering, so the customer can track the delivery.
+
+## Before the first store submission
+
+- [ ] Privacy policy and terms pages are live on the customer site and linked in both stores.
+- [x] Account deletion is available in the app, as both stores require (Profile → Delete account).
+- [ ] Demo accounts for the store reviewers are working on production.
+- [ ] Store screenshots taken from the apps (phone frames), with short descriptions.
+- [ ] Optional: push notifications. Add `@capacitor/push-notifications` with Firebase (`google-services.json`) and an APNs key.

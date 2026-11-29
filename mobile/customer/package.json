@@ -1,0 +1,37 @@
+{
+  "name": "quickdoc-mobile-customer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "QuickDoc native app for iOS and Android (Capacitor).",
+  "quickdoc": {
+    "displayName": "QuickDoc",
+    "startUrl": "https://customer-web-murex-seven.vercel.app/app",
+    "brand": "#2563EB"
+  },
+  "scripts": {
+    "web": "node ../scripts/prepare-web.mjs",
+    "brand": "node ../scripts/brand.mjs customer",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#2563EB' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0B1220'",
+    "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs customer",
+    "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
+    "ios:open": "npm run sync && cap open ios",
+    "configure": "node ../scripts/configure-native.mjs customer"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/geolocation": "8.2.6",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/network": "8.0.1",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.3",
+    "sharp": "0.33.5",
+    "typescript": "5.6.3"
+  }
+}

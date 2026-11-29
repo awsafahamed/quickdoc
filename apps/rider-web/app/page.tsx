@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
+import { currentPosition, watchPosition } from './native';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
 type RiderProfile = {
@@ -94,16 +95,8 @@ async function riderRequest<T>(path: string, options: RequestInit & { bodyData?:
 }
 
 function getCurrentLocation(): Promise<{ latitude: number; longitude: number }> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('Location services are unavailable in this browser.'));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
-      () => reject(new Error('Enable location access to receive nearby delivery requests.')),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
+  return currentPosition().catch((error: unknown) => {
+    throw new Error(error instanceof Error && /Settings|blocked/.test(error.message) ? error.message : 'Enable location access to receive nearby delivery requests.');
   });
 }
 
@@ -247,10 +240,10 @@ export default function RiderPortal() {
   // location for the active delivery so the customer, shop and QuickDoc can follow it.
   useEffect(() => {
     if (!profile || (!online && !activeAssignment)) { setSharing('off'); return; }
-    if (!navigator.geolocation) { setSharing('error'); return; }
-    const watchId = navigator.geolocation.watchPosition(({ coords }) => {
+    // In the app this keeps working with the screen off while a delivery is active.
+    const stopWatching = watchPosition((coords) => {
       const now = Date.now();
-      const next: Position = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, heading: coords.heading, speed: coords.speed, at: now };
+      const next: Position = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy ?? undefined, heading: coords.heading, speed: coords.speed, at: now };
       setPosition(next);
       setAvailabilityError('');
       const assignmentId = activeIdRef.current;
@@ -282,11 +275,15 @@ export default function RiderPortal() {
           setAvailabilityError('Your location could not be refreshed. New nearby requests may not reach you until location is available.');
         });
       }
-    }, () => {
+    }, (message) => {
       setSharing('error');
-      setAvailabilityError('Location access is off. Allow location for QuickDoc Rider so customers can track deliveries and nearby requests reach you.');
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-    return () => navigator.geolocation.clearWatch(watchId);
+      setAvailabilityError(message);
+    }, {
+      background: true,
+      notificationTitle: activeAssignment ? 'Delivery in progress' : 'You are online',
+      notificationText: activeAssignment ? 'Sharing your location with the customer.' : 'Sharing your location so nearby deliveries reach you.',
+    });
+    return stopWatching;
   }, [online, profile, Boolean(activeAssignment)]);
 
   const toggleAvailability = async () => {
@@ -771,6 +768,36 @@ function HistoryPage({ assignments, loading }: { assignments: RiderAssignment[];
   return <section className="rider-content"><div className="shop-heading"><div><p>Completed work</p><h1>Delivery history</h1></div></div>{loading && !history.length ? <div className="empty-workspace" role="status">Loading delivery history…</div> : history.length ? <div className="delivery-list">{history.map((item) => <article className="delivery-request" key={item.id}><div><strong>{item.Order.reference}</strong><p>{item.Order.status.replaceAll('_', ' ')} · {new Date(item.assignedAt).toLocaleDateString()}</p></div><span>LKR {Number(item.earnings).toFixed(2)}</span></article>)}</div> : <div className="empty-workspace"><h2>No delivery history yet</h2><p>Completed and failed deliveries will appear here.</p></div>}</section>;
 }
 
+/** Self-service deletion, required for apps on the App Store and Google Play. */
+function DeleteRiderAccount({ onDeleted }: { onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const remove = async () => {
+    if (!window.confirm('Delete your rider account? Your details are removed and you are signed out. Payout records are kept for accounting. This cannot be undone.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await riderRequest('/auth/account/delete', { method: 'POST', bodyData: { password } });
+      onDeleted();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Your account could not be deleted.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="rider-delete-account">
+    {!open ? <button type="button" className="rider-delete-account__open" onClick={() => setOpen(true)}>Delete my account</button> : <form onSubmit={(event) => { event.preventDefault(); void remove(); }}>
+      <strong>Delete account</strong>
+      <p>Finish any active delivery first. Your phone, vehicle details and sign-in are removed.</p>
+      <label>Current password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+      {error && <p className="registration-error" role="alert">{error}</p>}
+      <div className="rider-delete-account__actions"><button type="submit" disabled={busy || !password}>{busy ? 'Deleting…' : 'Delete permanently'}</button><button type="button" className="rider-auth-back" onClick={() => { setOpen(false); setError(''); }}>Cancel</button></div>
+    </form>}
+  </div>;
+}
+
 function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: RiderProfile; onSaved: (profile: RiderProfile) => void; onSignOut: () => void; onHistory: () => void }) {
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [vehicleType, setVehicleType] = useState(profile.vehicleType ?? 'BIKE');
@@ -796,7 +823,7 @@ function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: Ride
       setBusy(false);
     }
   };
-  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><label>Vehicle type<select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}><option value="BIKE">Bike</option><option value="TUK">Tuk</option><option value="CAR">Car</option></select></label><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div></section>;
+  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><label>Vehicle type<select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}><option value="BIKE">Bike</option><option value="TUK">Tuk</option><option value="CAR">Car</option></select></label><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
 }
 
 function EarningsPage() {

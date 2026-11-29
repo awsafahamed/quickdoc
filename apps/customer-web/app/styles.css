@@ -674,3 +674,19 @@ textarea, input, select, button { font-family: inherit; }
 .wizard-actions .auth-submit { margin-top: 0; }
 .wizard-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; padding: 10px 12px; color: #475467; background: #f6f8fb; border-radius: 8px; font-size: 13px; }
 .wizard-summary .text-button { margin-left: auto; }
+.app-start { display: flex; min-height: 100dvh; flex-direction: column; justify-content: space-between; gap: 28px; padding: calc(32px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #eef4ff 0%, #ffffff 55%); }
+.app-start--loading { align-items: center; justify-content: center; }
+.app-start img { width: 160px; height: auto; }
+.app-start__hero h1 { margin: 36px 0 12px; font-size: 32px; line-height: 1.12; letter-spacing: -.03em; }
+.app-start__hero > p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.app-start__points { display: grid; gap: 10px; margin: 26px 0 0; padding: 0; list-style: none; }
+.app-start__points li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; font-weight: 600; }
+.app-start__points span { font-size: 20px; }
+.app-start__actions { display: grid; gap: 10px; }
+.app-start__actions .button { width: 100%; min-height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; }
+.app-start__guest { padding: 12px; color: var(--blue); background: none; border: 0; font-size: 15px; font-weight: 700; }
+.delete-account { margin-top: 16px; padding: 20px; }
+.delete-account h3 { margin: 0 0 6px; font-size: 15px; }
+.delete-account p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.delete-account__open { padding-left: 0; color: #b42318 !important; }
+.delete-account__confirm { color: #fff; background: #b42318; border-color: #b42318; }

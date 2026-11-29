@@ -1,0 +1,26 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+// The app shows the live QuickDoc customer web app inside a native shell, so every web
+// release reaches app users immediately. Point it elsewhere with QUICKDOC_START_URL.
+const startUrl = process.env.QUICKDOC_START_URL || 'https://customer-web-murex-seven.vercel.app/app';
+
+const config: CapacitorConfig = {
+  appId: 'lk.quickdoc.customer',
+  appName: 'QuickDoc',
+  webDir: 'www',
+  appendUserAgent: 'QuickDocApp/1.0 (customer)',
+  backgroundColor: '#ffffff',
+  server: {
+    url: startUrl,
+    errorPath: 'offline.html',
+    allowNavigation: [new URL(startUrl).host],
+  },
+  android: { allowMixedContent: false },
+  ios: { contentInset: 'never', limitsNavigationsToAppBoundDomains: false },
+  plugins: {
+    SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#ffffff', showSpinner: false, androidScaleType: 'CENTER_CROP' },
+    StatusBar: { style: 'LIGHT', backgroundColor: '#ffffff', overlaysWebView: false },
+  },
+};
+
+export default config;

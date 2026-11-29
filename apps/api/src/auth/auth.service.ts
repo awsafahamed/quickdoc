@@ -266,6 +266,54 @@ export class AuthService {
   }
 
   /**
+   * Self-service account deletion (required by the App Store and Google Play).
+   * Personal data is removed and the account can no longer sign in; order, payout and audit
+   * records are kept without the person's details so shops, riders and finance stay consistent.
+   */
+  async deleteAccount(userId: string, dto: { password?: string }) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { UserRole: true, RiderProfile: { select: { userId: true } }, agentProfile: { select: { id: true } }, shop: { select: { id: true } } },
+    });
+    if (!user || user.suspended) throw new UnauthorizedException('This account is unavailable');
+    if (user.UserRole.some((role) => role.role === 'ADMIN')) throw new BadRequestException('Administrator accounts are removed by another administrator.');
+    if (!user.isGuest && !(dto.password && await bcrypt.compare(dto.password, user.passwordHash))) {
+      throw new BadRequestException('Enter your current password to delete your account');
+    }
+    const active = ['PENDING_ACCEPTANCE', 'ACCEPTED', 'PRINTING', 'READY_FOR_PICKUP', 'RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'] as const;
+    const [openOrders, openDeliveries, openJobs] = await Promise.all([
+      this.prisma.order.count({ where: { customerId: userId, status: { in: [...active] } } }),
+      this.prisma.deliveryAssignment.count({ where: { riderId: userId, Order: { status: { in: ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'] } } } }),
+      this.prisma.attestationJob.count({ where: { customerId: userId, status: { notIn: ['COMPLETED', 'CANCELLED'] } } }),
+    ]);
+    if (openOrders || openDeliveries || openJobs) {
+      throw new BadRequestException('Finish or cancel your open orders, deliveries and bookings before deleting your account.');
+    }
+    if (user.shop.length || user.agentProfile) {
+      throw new BadRequestException('This account runs a shop or agency. Contact QuickDoc support to close the business first.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.actionToken.deleteMany({ where: { userId } });
+      await tx.address.deleteMany({ where: { userId } });
+      await tx.notification.deleteMany({ where: { userId } });
+      await tx.customerProfile.updateMany({ where: { userId }, data: { phone: null } });
+      if (user.RiderProfile) {
+        await tx.riderAvailability.updateMany({ where: { riderId: userId }, data: { online: false } });
+        await tx.riderProfile.update({ where: { userId }, data: { phone: null, registration: null, status: 'SUSPENDED', updatedAt: new Date() } });
+      }
+      // Unused uploads are removed by the document clean-up job once they expire.
+      await tx.document.updateMany({ where: { userId, OrderItem: { none: {} } }, data: { expiresAt: new Date() } });
+      await tx.user.update({
+        where: { id: userId },
+        data: { name: 'Deleted user', email: `deleted-${userId}@deleted.quickdoc.invalid`, passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 12), suspended: true, emailVerified: false },
+      });
+      await tx.auditLog.create({ data: { id: randomUUID(), actorId: userId, action: 'ACCOUNT_SELF_DELETED', entityId: userId } });
+    });
+    return { deleted: true };
+  }
+
+  /**
    * Guest checkout: a lightweight customer account identified only by name and phone. It uses
    * every normal customer feature on this device and can be saved as a full account later.
    */
