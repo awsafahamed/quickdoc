@@ -1,0 +1,52 @@
+name: CI
+
+# Checks the API and every web portal the same way Render and Vercel build them,
+# so a broken build shows up here with readable logs before it reaches a deploy.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['mobile/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['mobile/**', '**/*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (tests and build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm --workspace apps/api run typecheck
+      - run: npm --workspace apps/api run test
+        env:
+          NODE_ENV: test
+      - run: npm --workspace apps/api run build
+
+  web:
+    name: Web (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer-web, shop-web, rider-web, agent-web, admin-web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --workspace apps/${{ matrix.app }} run typecheck
+      - run: npm --workspace apps/${{ matrix.app }} run build
+        env:
+          NODE_ENV: production
