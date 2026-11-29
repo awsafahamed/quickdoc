@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import { ThemeToggle } from '../theme';
 import Link from 'next/link';
 
 export default function ResetPasswordPage() {
@@ -44,7 +45,7 @@ export default function ResetPasswordPage() {
   };
 
   return <main className="auth-page">
-    <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
+    <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div><ThemeToggle className="theme-toggle--corner" />
     <section className="auth-panel">
       <p className="section-label">Account recovery</p>
       <h1>{complete ? 'Password updated.' : 'Choose a new password.'}</h1>

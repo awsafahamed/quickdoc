@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import { ThemeToggle } from '../theme';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
 import { isInternationalPhone, PhoneInput } from '../phone-input';
@@ -53,7 +54,7 @@ export default function GuestCheckoutPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
+      <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div><ThemeToggle className="theme-toggle--corner" />
       <section className="auth-panel">
         <p className="section-label">Guest checkout</p>
         <h1>Order without an account.</h1>
