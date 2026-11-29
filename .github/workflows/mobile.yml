@@ -1,0 +1,8 @@
+name: Mobile apps
+on:
+  workflow_dispatch:
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Mobile build workflow is being set up."
