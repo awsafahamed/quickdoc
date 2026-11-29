@@ -83,12 +83,8 @@ export function UiHost() {
 function DialogView({ dialog }: { dialog: DialogRequest }) {
   const titleId = useId();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    confirmRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDialog(dialog.id, false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [dialog.id]);
+  useEffect(() => { confirmRef.current?.focus(); }, [dialog.id]);
+  useBackToClose(true, () => closeDialog(dialog.id, false));
   useBodyLock(true);
   return <div className="ui-layer">
     <button type="button" className="ui-backdrop" aria-label="Close" tabIndex={-1} onClick={() => closeDialog(dialog.id, false)} />
@@ -102,6 +98,31 @@ function DialogView({ dialog }: { dialog: DialogRequest }) {
       </div>
     </div>
   </div>;
+}
+
+/**
+ * Phone back button / back gesture closes the open sheet instead of leaving the screen.
+ * Opening adds one history entry; back pops it and closes. Escape also closes.
+ */
+export function useBackToClose(open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const marker = `sheet-${Math.random().toString(36).slice(2)}`;
+    window.history.pushState({ ...(window.history.state ?? {}), quickdocSheet: marker }, '');
+    let poppedByBack = false;
+    const onPop = () => { poppedByBack = true; closeRef.current(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current(); };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+      // Closed by a tap: drop the history entry we added so back still works normally.
+      if (!poppedByBack && window.history.state?.quickdocSheet === marker) window.history.back();
+    };
+  }, [open]);
 }
 
 function useBodyLock(active: boolean) {
@@ -151,12 +172,7 @@ export function Select({ value, onChange, options, label, placeholder = 'Chooseâ
   }, [options, query]);
   const mounted = useMounted();
   useBodyLock(open);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  useBackToClose(open, () => setOpen(false));
   const pick = (next: string) => { onChange(next); setOpen(false); setQuery(''); };
   return <>
     <button id={id} type="button" className={`ui-select ${compact ? 'ui-select--compact' : ''} ${className ?? ''}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel ? `${ariaLabel}: ${current?.label ?? placeholder}` : undefined} onClick={() => setOpen(true)}>

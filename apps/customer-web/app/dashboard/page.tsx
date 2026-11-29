@@ -6,7 +6,7 @@ import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { OrderChatSheet, ShopsView } from './shops';
 import { AdaptiveHome } from './adaptive-home';
-import { confirmDialog, Segmented, toast } from '../ui';
+import { confirmDialog, Segmented, toast, useBackToClose } from '../ui';
 import { useThemeChoice, type ThemeChoice } from '../theme';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import CustomerSupportPage from './support-page';
@@ -207,6 +207,7 @@ export default function CustomerDashboardPage() {
   const [view, setView] = useState<View>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  useBackToClose(moreOpen, () => setMoreOpen(false));
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'unavailable'>('loading');
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
   const [session, setSession] = useState<CustomerSession | null>(null);
@@ -309,7 +310,7 @@ export default function CustomerDashboardPage() {
                 lines: [
                   ...(order.OrderItem ?? []).map((item) => ({
                     label: item.Document?.name ?? 'Document',
-                    value: `${item.printedSides} pages · ${item.copies} ${item.copies === 1 ? 'copy' : 'copies'} · ${item.paperSize} · ${item.colour ? 'Colour' : 'Black & white'} · ${item.duplex ? 'Double-sided' : 'Single-sided'}${item.binding ? ' · Binding' : ''}${item.stapling ? ' · Stapling' : ''}${item.lamination ? ' · Lamination' : ''}`,
+                    value: `${item.printedSides} page${item.printedSides === 1 ? "" : "s"} · ${item.copies} ${item.copies === 1 ? 'copy' : 'copies'} · ${item.paperSize} · ${item.colour ? 'Colour' : 'Black & white'} · ${item.duplex ? 'Double-sided' : 'Single-sided'}${item.binding ? ' · Binding' : ''}${item.stapling ? ' · Stapling' : ''}${item.lamination ? ' · Lamination' : ''}`,
                   })),
                   ...(order.OrderProductItem ?? []).map((item) => ({ label: `${item.quantity} × ${item.name}`, value: `LKR ${Number(item.total).toFixed(2)}` })),
                   ...(order.Shop ? [{ label: 'Shop', value: [order.Shop.name, order.Shop.address, order.Shop.phone].filter(Boolean).join(' · ') }] : []),

@@ -51,7 +51,7 @@
 .ui-days button small { color: var(--ui-muted); font-size: 11px; font-weight: 650; }
 .ui-days button strong { font-size: 20px; line-height: 1.2; }
 .ui-days button.is-selected { color: var(--ui-accent-ink); background: var(--ui-accent); border-color: var(--ui-accent); }
-.ui-days button.is-selected small { color: inherit; opacity: .85; }
+.ui-days button.is-selected small { color: inherit; opacity: 1; }
 
 /* Toasts */
 .ui-toasts { position: fixed; z-index: 2100; top: calc(10px + env(safe-area-inset-top)); right: 12px; left: 12px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
