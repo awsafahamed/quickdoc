@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   appName: 'QuickDoc Rider',
   webDir: 'www',
   appendUserAgent: 'QuickDocApp/1.0 (rider)',
-  backgroundColor: '#ffffff',
+  backgroundColor: '#0b0d10',
   server: {
     url: startUrl,
     errorPath: 'offline.html',
@@ -18,8 +18,8 @@ const config: CapacitorConfig = {
   android: { allowMixedContent: false },
   ios: { contentInset: 'never', limitsNavigationsToAppBoundDomains: false },
   plugins: {
-    SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#ffffff', showSpinner: false, androidScaleType: 'CENTER_CROP' },
-    StatusBar: { style: 'LIGHT', backgroundColor: '#ffffff', overlaysWebView: false },
+    SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#0b0d10', showSpinner: false, androidScaleType: 'CENTER_CROP' },
+    StatusBar: { style: 'DARK', backgroundColor: '#0b0d10', overlaysWebView: false },
   },
 };
 
