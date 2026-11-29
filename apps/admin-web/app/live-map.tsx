@@ -33,9 +33,10 @@ type Props = {
   minimal?: boolean;
 };
 
-// Muted basemap so pins and routes carry the colour (CARTO Positron). Override with NEXT_PUBLIC_MAP_TILE_URL.
-const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Map tiles: OpenStreetMap by default (no key needed). Set NEXT_PUBLIC_MAP_TILE_URL to a tile URL
+// template from your tile provider (it may include that provider's key) for a different style.
+const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 const glyphs: Record<MapMarker['kind'], string> = {
   rider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z"/></svg>',

@@ -34,13 +34,17 @@ type Props = {
   minimal?: boolean;
 };
 
-// Muted basemaps so pins and routes carry the colour (CARTO Positron / Dark Matter), switched with
-// the app theme. NEXT_PUBLIC_MAP_TILE_URL overrides both.
-const TILE_URLS = {
-  light: process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-  dark: process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-};
-const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Map tiles. Default: OpenStreetMap standard tiles, which need no key (dark mode darkens them with a
+// CSS filter). For the muted look, set NEXT_PUBLIC_MAP_TILE_URL (light) and NEXT_PUBLIC_MAP_TILE_URL_DARK
+// to a tile URL template from your tile provider (it may include that provider's key), and
+// NEXT_PUBLIC_MAP_ATTRIBUTION for its credit line.
+const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const CUSTOM_LIGHT = process.env.NEXT_PUBLIC_MAP_TILE_URL || '';
+const CUSTOM_DARK = process.env.NEXT_PUBLIC_MAP_TILE_URL_DARK || '';
+const TILE_URLS = { light: CUSTOM_LIGHT || DEFAULT_TILES, dark: CUSTOM_DARK || CUSTOM_LIGHT || DEFAULT_TILES };
+// Light tiles shown in dark mode get darkened with CSS; a dedicated dark tile URL does not.
+const DARKEN_IN_DARK_MODE = !CUSTOM_DARK;
+const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 const glyphs: Record<MapMarker['kind'], string> = {
   rider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
@@ -153,7 +157,7 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
   };
 
   return (
-    <div className={`live-map ${className ?? ''}`}>
+    <div className={`live-map ${theme === 'dark' && DARKEN_IN_DARK_MODE ? 'live-map--dark-filter' : ''} ${className ?? ''}`}>
       <div ref={container} className="live-map__canvas" role="region" aria-label={ariaLabel} />
       {ready && markers.length > 0 && <button type="button" className="live-map__recenter" onClick={fitAll} aria-label="Show everyone on the map">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>

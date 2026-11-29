@@ -23,3 +23,6 @@
 .map-pin--stale .map-pin__label { color: var(--muted); }
 .leaflet-control-attribution { font-size: 9px !important; background: color-mix(in srgb, var(--panel) 75%, transparent) !important; color: var(--muted) !important; }
 @media (prefers-reduced-motion: reduce) { .leaflet-marker-icon.map-pin-wrapper { transition: none; } }
+
+/* Light tiles in dark mode (no dedicated dark tile URL): invert + tint so the map suits the dark UI. */
+.live-map--dark-filter .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.88) contrast(.92) saturate(.65); }

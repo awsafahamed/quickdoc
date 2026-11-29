@@ -196,6 +196,19 @@ Set `GOOGLE_MAPS_API_KEY` in the Vercel projects for **customer-web** and **shop
 
 Without the key, the portals fall back to the device-location buttons. The route accepts same-origin requests only and allows 20 lookups per minute per IP per server instance.
 
+## Map tiles and keys
+
+The pictures on the maps (the streets) and the address lookup are two separate things with two separate settings:
+
+| What | Setting | Needs a key? |
+|---|---|---|
+| **Map pictures** (streets, pins) | `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_TILE_URL_DARK`, `NEXT_PUBLIC_MAP_ATTRIBUTION` | No. By default the maps use OpenStreetMap tiles, and dark mode darkens them. |
+| **Address lookup** ("use my location", typed addresses) | `GOOGLE_MAPS_API_KEY` (server-side only, see above) | Optional; falls back to OpenStreetMap search. |
+
+The Google key is **not** used for the map pictures, so adding it does not change how the map looks.
+
+Muted map styles such as CARTO Positron / Dark Matter now require their own free key. If you want that look, request the key from the provider, then set `NEXT_PUBLIC_MAP_TILE_URL` (light) and `NEXT_PUBLIC_MAP_TILE_URL_DARK` (dark) in the Vercel projects for **customer-web**, **rider-web** and **admin-web** to the provider's tile URL template (including the key it gives you), and `NEXT_PUBLIC_MAP_ATTRIBUTION` to its credit line. Redeploy afterwards: `NEXT_PUBLIC_` values are baked in at build time. A tile key is public by nature (browsers must send it), so restrict it by domain if the provider allows. A tile URL without a valid key shows an "API KEY REQUIRED" watermark across the map.
+
 ## Live delivery tracking
 
 While a rider has an accepted delivery, the rider portal shares the phone's GPS every few seconds, or whenever the rider moves about 20 m. Each point records accuracy, heading and speed, and is stored as a trail.
