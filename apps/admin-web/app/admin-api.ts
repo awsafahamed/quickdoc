@@ -18,6 +18,11 @@ async function readError(response: Response) {
   } catch {
     // Keep the HTTP status message when the server does not return JSON.
   }
+  // The API answers "Cannot GET /api/v1/…" for routes it does not have: the admin portal was
+  // deployed with features the running API server does not include yet.
+  if (response.status === 404 && /^Cannot (GET|POST|PATCH|PUT|DELETE) \/api\/v1\//.test(message)) {
+    return 'The QuickDoc API server is running an older version than this admin panel, so this section is not available yet. Redeploy the API on Render (Manual Deploy → Deploy latest commit), wait until it is live, then reload this page.';
+  }
   return message;
 }
 

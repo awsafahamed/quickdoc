@@ -58,3 +58,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.toggle input{width:18px;height:18px}
 .settings-card--stack{grid-template-columns:1fr;max-width:640px}
 @media(max-width:680px){.inline-form{grid-template-columns:1fr}.rule-card{align-items:flex-start;flex-direction:column}.form-grid-2{grid-template-columns:1fr}.drawer__head{padding:18px 16px 12px}.drawer__body{padding:6px 16px 32px}}
+.version-card{grid-template-columns:1fr 1fr}.version-card>div{display:grid;gap:4px}.version-card>div>span{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.version-card strong{font-family:ui-monospace,Menlo,monospace;font-size:15px}.version-card .error-notice,.version-card .operational-note{grid-column:1/-1;margin:0}
+/* Keep empty and loading messages visible on phones even when the table scrolls sideways. */
+.data-table .table-empty,.data-table .loading-block{position:sticky;left:0;width:min(100%,calc(100vw - 34px));max-width:100%}
+@media(max-width:680px){.data-table td[colspan]{padding:0}.data-table .table-empty,.data-table .loading-block{width:calc(100vw - 34px);padding:0 12px}.version-card{grid-template-columns:1fr}}
