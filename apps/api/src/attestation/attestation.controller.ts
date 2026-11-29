@@ -22,6 +22,7 @@ import {
 import { AttestationQuoteDto } from './attestation-quote.dto';
 import { AttestationCatalogService } from './attestation-catalog.service';
 import { deliveryDistanceKm } from '../common/geo';
+import { cancelCourierTasks, customerCourierView, openCourierTask } from './courier';
 
 type DistanceInput = {
   pickupDistanceKm?: number; returnDistanceKm?: number;
@@ -223,6 +224,8 @@ export class AttestationController {
         id: true,
         userId: true,
         businessName: true,
+        address: true,
+        phone: true,
         latitude: true,
         longitude: true,
         services: {
@@ -309,6 +312,8 @@ export class AttestationController {
           note: `Pickup scheduled for ${dto.pickupDate} (${dto.pickupSlot})`,
         },
       });
+      // A rider collects the originals from the customer and takes them to the agent.
+      await openCourierTask(transaction, created, agent, 'ATTESTATION_PICKUP');
       await transaction.notification.create({
         data: {
           id: randomUUID(),
@@ -341,6 +346,7 @@ export class AttestationController {
         data: { status: 'CANCELLED', cancelledAt: new Date() },
       });
       if (updated.count !== 1) return false;
+      await cancelCourierTasks(transaction, id);
       await transaction.custodyEvent.create({
         data: { id: randomUUID(), jobId: id, eventType: 'CANCELLED', actorId: request.user.id, note: 'Cancelled by customer before collection' },
       });
@@ -364,15 +370,16 @@ export class AttestationController {
   @Get('me/jobs')
   @UseGuards(AuthGuard('jwt'))
   async customerJobs(@Req() request: { user: { id: string } }) {
-    return {
-      data: await this.prisma.attestationJob.findMany({
-        where: { customerId: request.user.id },
-        include: {
-          agent: { select: { businessName: true } },
-          custodyEvents: { orderBy: { createdAt: 'desc' } },
-        },
-        orderBy: { createdAt: 'desc' },
-      }),
-    };
+    const jobs = await this.prisma.attestationJob.findMany({
+      where: { customerId: request.user.id },
+      include: {
+        agent: { select: { businessName: true } },
+        custodyEvents: { orderBy: { createdAt: 'desc' } },
+        courierTasks: { include: { rider: { select: { phone: true, User: { select: { name: true } } } } }, orderBy: { createdAt: 'asc' } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    // Each leg's code is shown to the customer only while the rider still needs it.
+    return { data: jobs.map(({ courierTasks, ...job }) => ({ ...job, courier: courierTasks.map(customerCourierView) })) };
   }
 }

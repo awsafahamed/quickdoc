@@ -35,6 +35,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { notifyUsers } from '../orders/order-lifecycle';
 import { PrismaService } from '../prisma/prisma.service';
+import { openCourierTask } from '../attestation/courier';
 
 class AgentProfileDto {
   @IsString()
@@ -247,6 +248,7 @@ export class AgentsController {
         where: { agentId: profile.id },
         include: {
           custodyEvents: { orderBy: { createdAt: 'desc' } },
+          courierTasks: { select: { id: true, kind: true, status: true, pickedUpAt: true, deliveredAt: true, rider: { select: { phone: true, User: { select: { name: true } } } } }, orderBy: { createdAt: 'asc' } },
         },
         orderBy: { createdAt: 'desc' },
       }),
@@ -268,7 +270,11 @@ export class AgentsController {
     });
     if (!job) throw new NotFoundException('This job was not found');
 
-    const transition = nextStatus[dto.eventType];
+    if (dto.eventType === 'RETURNED') {
+      const riderOnIt = await this.prisma.courierTask.count({ where: { attestationJobId: job.id, kind: 'ATTESTATION_RETURN', status: { in: ['ASSIGNED', 'PICKED_UP'] } } });
+      if (riderOnIt) throw new ConflictException('A rider is returning these documents. The booking completes when the customer confirms with their code.');
+    }
+        const transition = nextStatus[dto.eventType];
     if (!transition.from.some((status) => status === job.status)) {
       throw new BadRequestException(
         `This job must be ${transition.from[0].toLowerCase().replaceAll('_', ' ')} before this update`,
@@ -303,6 +309,11 @@ export class AgentsController {
             skipDuplicates: true,
           });
         }
+      }
+      if (dto.eventType === 'RETURN_READY') {
+        // A rider brings the attested originals back to the customer.
+        const agent = await transaction.agentProfile.findUniqueOrThrow({ where: { id: profile.id }, select: { id: true, userId: true, businessName: true, address: true, phone: true, latitude: true, longitude: true } });
+        await openCourierTask(transaction, { ...job, status: 'RETURN_READY' }, agent, 'ATTESTATION_RETURN');
       }
       const message = customerCustodyMessages[dto.eventType](job.reference);
       await notifyUsers(transaction, [job.customerId], message.title, message.body);

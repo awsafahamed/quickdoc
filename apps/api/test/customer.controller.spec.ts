@@ -182,6 +182,7 @@ describe('CustomerController print orders', () => {
     expect(expectedDistance).toBeGreaterThan(4);
     expect(pricing.calculate).toHaveBeenCalledWith({
       pageCount: 20,
+      products: [],
       copies: 1,
       paperSize: PrintPaperSize.A4,
       colour: PrintColour.BLACK_WHITE,

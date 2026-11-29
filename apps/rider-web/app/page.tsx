@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
 import { currentPosition, watchPosition } from './native';
@@ -635,7 +635,9 @@ function RequestsPage({ offers, assignments, loading, position, onUpdated, onOpe
         </ol>
         <div className="offer-card__actions"><button type="button" className="decline" disabled={busyId === offer.id} onClick={() => void respond(offer, false)}>Decline</button><button type="button" disabled={busyId === offer.id || activeAssignments.length > 0} onClick={() => void respond(offer, true)}>{busyId === offer.id ? 'Saving…' : 'Accept ride'}</button></div>
       </article>;
-    })}</div> : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
+    })}</div> : null}
+    <DocumentJobs mode="open" onAccepted={onOpenActive} />
+    {offers.length || loading ? null : <div className="empty-workspace"><h2>No nearby requests</h2><p>{activeAssignments.length ? 'You already have an active delivery. Complete it before taking another request.' : 'New delivery requests within 8 km will appear here when you are online and your location is current.'}</p></div>}
   </section>;
 }
 
@@ -684,6 +686,7 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
     }
   };
   return <section className="rider-content"><div className="shop-heading"><div><p>Current task</p><h1>Active delivery</h1></div></div>
+    <DocumentJobs mode="mine" />
     {error && <p className="registration-error" role="alert">{error}</p>}
     {!selected ? <div className="empty-workspace"><h2>No active delivery</h2><p>Accept a nearby request to start a delivery.</p></div> : <>{(() => {
       const shop = toPoint(selected.Order.Shop?.latitude, selected.Order.Shop?.longitude);
@@ -844,4 +847,71 @@ function EarningsPage() {
   return <section className="rider-content"><div className="shop-heading"><div><p>Earnings</p><h1>Settlements</h1></div><button className="rider-refresh" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>{error && <p className="registration-error" role="alert">{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
     <div className="earnings-grid"><article><span>Total earned</span><strong>{loading ? '—' : `LKR ${Number(earnings.earned).toFixed(2)}`}</strong></article><article><span>Pending settlement</span><strong>{loading ? '—' : `LKR ${Number(earnings.pending).toFixed(2)}`}</strong></article><article><span>Cash to hand over</span><strong>{loading ? '—' : `LKR ${Number(earnings.cashToRemit ?? 0).toFixed(2)}`}</strong><small>Cash collected from customers that you still owe QuickDoc.</small></article></div>
     <h2 className="rider-section-title">Settlement history</h2>{loading && !earnings.settlements?.length ? <div className="empty-workspace" role="status">Loading settlements…</div> : earnings.settlements?.length ? <div className="delivery-list">{earnings.settlements.map((item) => <article className="delivery-request" key={item.id}><div><strong>{item.reference ?? `Settlement ${item.id.slice(0, 8)}`}</strong><p>{item.status.replaceAll('_', ' ')} · {new Date(item.createdAt).toLocaleDateString()}</p></div><span>LKR {Number(item.amount).toFixed(2)}</span></article>)}</div> : !error && <div className="empty-workspace"><h2>No settlements recorded</h2><p>Completed rider settlements will appear here.</p></div>}</section>;
+}
+
+
+type CourierPlace = { line?: string; latitude?: number; longitude?: number; contactName?: string; contactPhone?: string; name?: string; phone?: string };
+type CourierJob = { id: string; kind: 'ATTESTATION_PICKUP' | 'ATTESTATION_RETURN'; status: string; reference: string; serviceName: string | null; earnings: number; from: CourierPlace; to: CourierPlace; distanceKm: number | null; customer: { name: string; phone: string | null; contactName: string | null } | null; pickupSlot: string | null; pickupScheduledAt: string | null; needsCodeToCollect: boolean; needsCodeToDeliver: boolean };
+
+const directions = (place: CourierPlace) => place.latitude != null && place.longitude != null
+  ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`
+  : place.line ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place.line)}` : null;
+
+/**
+ * Attestation document runs: collect originals from a customer and take them to the agent,
+ * or bring attested documents back. The customer's code confirms each handover at their end.
+ */
+function DocumentJobs({ mode, onAccepted }: { mode: 'open' | 'mine'; onAccepted?: () => void }) {
+  const [jobs, setJobs] = useState<CourierJob[]>([]);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState('');
+  const load = useCallback(async () => {
+    try { setJobs(await riderRequest<CourierJob[]>(`/riders/courier-tasks/${mode}`)); setError(''); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Document jobs could not be loaded.'); }
+  }, [mode]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 20000); return () => window.clearInterval(timer); }, [load]);
+  const act = async (job: CourierJob, action: 'accept' | 'collect' | 'deliver' | 'release', success: string) => {
+    setBusyId(job.id); setError(''); setNotice('');
+    try {
+      const needsCode = (action === 'collect' && job.needsCodeToCollect) || (action === 'deliver' && job.needsCodeToDeliver);
+      await riderRequest(`/riders/courier-tasks/${job.id}/${action}`, { method: 'POST', bodyData: needsCode ? { code: codes[job.id] ?? '' } : {} });
+      setNotice(success);
+      await load();
+      if (action === 'accept') onAccepted?.();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'This job could not be updated.'); }
+    finally { setBusyId(''); }
+  };
+  const visible = mode === 'mine' ? jobs.filter((job) => job.status === 'ASSIGNED' || job.status === 'PICKED_UP') : jobs;
+  if (!visible.length && !error) return mode === 'open' ? null : null;
+  const label = (job: CourierJob) => job.kind === 'ATTESTATION_PICKUP' ? 'Document pickup' : 'Document return';
+  return <section className="doc-jobs">
+    <h2>{mode === 'open' ? 'Document pickups and returns' : 'Attestation document runs'}</h2>
+    {error && <p className="registration-error" role="alert">{error}</p>}
+    {notice && <p className="rider-success" role="status">{notice}</p>}
+    {visible.map((job) => {
+      const collecting = job.status === 'ASSIGNED';
+      const place = collecting || job.status === 'OPEN' ? job.from : job.to;
+      const link = directions(place);
+      return <article key={job.id} className="offer-card doc-job">
+        <header><div><span className="offer-card__earn">LKR {job.earnings.toFixed(2)}</span><small>{label(job)} · {job.serviceName ?? 'Attestation'}</small></div><span className="offer-card__ref">{job.reference}</span></header>
+        <ol className="offer-route">
+          <li><i className="offer-route__dot offer-route__dot--pickup" /><span><strong>{job.kind === 'ATTESTATION_PICKUP' ? (job.from.contactName ?? job.customer?.name ?? 'Customer') : job.from.name ?? 'Agent'}</strong><small>{job.from.line}</small></span>{job.distanceKm !== null && <em>{job.distanceKm.toFixed(1)} km away</em>}</li>
+          <li><i className="offer-route__dot offer-route__dot--drop" /><span><strong>{job.kind === 'ATTESTATION_PICKUP' ? job.to.name ?? 'Attestation agent' : job.customer?.name ?? 'Customer'}</strong><small>{job.to.line}</small></span></li>
+        </ol>
+        {job.pickupScheduledAt && job.kind === 'ATTESTATION_PICKUP' && <p className="doc-job__slot">Pickup {new Date(job.pickupScheduledAt).toLocaleDateString()} · {job.pickupSlot}</p>}
+        {mode === 'open' ? <div className="offer-card__actions"><button type="button" disabled={busyId === job.id} onClick={() => void act(job, 'accept', 'Job accepted. It is in your Active tab.')}>Accept job</button></div> : <>
+          <p className="delivery-contact">{link && <a href={link} target="_blank" rel="noreferrer">Directions to {collecting ? 'pickup' : 'drop-off'}</a>}{(job.kind === 'ATTESTATION_PICKUP' && collecting) || (job.kind === 'ATTESTATION_RETURN' && !collecting) ? (job.from.contactPhone ?? job.customer?.phone) && <> · <a href={`tel:${job.from.contactPhone ?? job.customer?.phone}`}>Call customer</a></> : place.phone && <> · <a href={`tel:${place.phone}`}>Call agent</a></>}</p>
+          {((collecting && job.needsCodeToCollect) || (!collecting && job.needsCodeToDeliver)) && <label className="doc-job__code">Customer’s code<input inputMode="text" autoCapitalize="characters" maxLength={12} value={codes[job.id] ?? ''} onChange={(event) => setCodes({ ...codes, [job.id]: event.target.value.toUpperCase() })} placeholder="Ask the customer" /></label>}
+          <div className="offer-card__actions">
+            {collecting && <button type="button" className="decline" disabled={busyId === job.id} onClick={() => { if (window.confirm('Release this job for another rider?')) void act(job, 'release', 'Job released.'); }}>Release</button>}
+            {collecting
+              ? <button type="button" disabled={busyId === job.id || (job.needsCodeToCollect && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'collect', job.kind === 'ATTESTATION_PICKUP' ? 'Collected. Take the originals to the agent.' : 'Collected. Take the documents to the customer.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Collected from customer' : 'Collected from agent'}</button>
+              : <button type="button" disabled={busyId === job.id || (job.needsCodeToDeliver && !(codes[job.id] ?? '').trim())} onClick={() => void act(job, 'deliver', 'Delivered. Your earnings were added to Settlements.')}>{job.kind === 'ATTESTATION_PICKUP' ? 'Handed to agent' : 'Delivered to customer'}</button>}
+          </div>
+        </>}
+      </article>;
+    })}
+  </section>;
 }

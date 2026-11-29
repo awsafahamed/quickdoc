@@ -137,3 +137,8 @@ textarea, input, select, button { font-family: inherit; }
 .rider-delete-account input { padding: 12px; border: 1px solid #d0d5dd; border-radius: 10px; font: inherit; }
 .rider-delete-account__actions { display: grid; gap: 6px; }
 .rider-delete-account__actions button[type=submit] { padding: 13px; color: #fff; background: #b42318; border: 0; border-radius: 12px; font: inherit; font-weight: 700; }
+.doc-jobs { display: grid; gap: 12px; margin: 18px 0; }
+.doc-jobs h2 { margin: 6px 0 0; font-size: 17px; }
+.doc-job__slot { margin: 0; color: #475467; font-size: 13px; }
+.doc-job__code { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.doc-job__code input { padding: 12px; border: 1px solid #d0d5dd; border-radius: 10px; font: inherit; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; }

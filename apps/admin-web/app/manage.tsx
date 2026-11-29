@@ -297,7 +297,8 @@ function PersonDrawer({ id, currentUserId, onClose, onChanged, onSessionExpired 
 
 /* ───────────────────────── Shops ───────────────────────── */
 
-type ShopDetail = { id: string; name: string; address: string; phone: string; latitude: number; longitude: number; status: string; isOpen: boolean; createdAt: string; rating: number | null; owner: { id: string; name: string; email: string }; ShopPrice: { paperSize: string; colour: boolean; duplex: boolean; pricePerSide: number }[]; services: { id: string; code: string; name: string; price: number; enabled: boolean; reviewStatus: string; isCustom: boolean }[]; _count: { Order: number; Review: number; catalogDocuments: number } };
+type Plan = { id: string; name: string; kind: 'COMMISSION' | 'SUBSCRIPTION'; monthlyFee: number; commissionRate: number; description: string | null; active: boolean; _count?: { shops: number } };
+type ShopDetail = { plan?: Plan | null; id: string; name: string; address: string; phone: string; latitude: number; longitude: number; status: string; isOpen: boolean; createdAt: string; rating: number | null; owner: { id: string; name: string; email: string }; ShopPrice: { paperSize: string; colour: boolean; duplex: boolean; pricePerSide: number }[]; services: { id: string; code: string; name: string; price: number; enabled: boolean; reviewStatus: string; isCustom: boolean }[]; _count: { Order: number; Review: number; catalogDocuments: number } };
 
 export function ShopDrawer({ id, onClose, onChanged, onSessionExpired }: Expire & { id: string; onClose: () => void; onChanged: () => void }) {
   const { data, error, reload } = useLoad<ShopDetail>(`/admin/shops/${id}`, onSessionExpired);
@@ -324,6 +325,7 @@ export function ShopDrawer({ id, onClose, onChanged, onSessionExpired }: Expire 
       <Section title="Verification">
         <div className="button-row">{(['APPROVED', 'SUSPENDED', 'REJECTED'] as const).filter((status) => status !== data.status).map((status) => <button key={status} type="button" className={status === 'APPROVED' ? 'primary-action' : 'danger-action'} disabled={action.busy} onClick={() => { if (window.confirm(`${human(status)} ${data.name}?`)) void action.run(`/admin/shops/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, `Shop ${status.toLowerCase()}.`).then(after); }}>{status === 'APPROVED' ? 'Approve' : status === 'SUSPENDED' ? 'Suspend' : 'Reject'}</button>)}</div>
       </Section>
+      <ShopPlanPicker shopId={id} current={data.plan ?? null} onChanged={after} onSessionExpired={onSessionExpired} />
       <Section title="Business details">
         <form className="drawer-form" onSubmit={(event) => { event.preventDefault(); void action.run(`/admin/shops/${id}`, { method: 'PATCH', body: JSON.stringify(form) }, 'Shop details saved.').then(after); }}>
           <Field label="Shop name"><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
@@ -396,10 +398,11 @@ export function AgentDrawer({ agent, onClose, onChanged, onSessionExpired }: Exp
 
 const ORDER_STATUSES = ['PENDING_ACCEPTANCE', 'ACCEPTED', 'REJECTED', 'PRINTING', 'READY_FOR_PICKUP', 'RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'DELIVERY_FAILED'];
 type OrderDetail = {
-  id: string; reference: string; status: string; currency: string; total: string; printSubtotal: string; deliveryFee: string; platformFee: string; commission: string; instructions: string | null; createdAt: string;
+  id: string; reference: string; status: string; currency: string; total: string; printSubtotal: string; productSubtotal?: string; deliveryFee: string; platformFee: string; commission: string; instructions: string | null; createdAt: string;
   deliveryAddress: { line?: string; latitude?: number; longitude?: number; recipientName?: string; recipientPhone?: string } | null;
   customer: { id: string; name: string; email: string; CustomerProfile: { phone: string | null } | null };
   Shop: { name: string; phone: string; address: string };
+  OrderProductItem?: { id: string; name: string; quantity: number; total: string }[];
   OrderItem: { id: string; copies: number; paperSize: string; colour: boolean; duplex: boolean; printedSides: number; total: string; Document: { name: string; pageCount: number | null } }[];
   OrderStatusHistory: { id: string; status: string; reason: string | null; createdAt: string }[];
   Payment: { id: string; status: string; method: string; amount: string } | null;
@@ -429,8 +432,9 @@ export function OrderDrawer({ id, onClose, onChanged, onSessionExpired }: Expire
         {data.instructions && <p className="detail-line">Instructions: {data.instructions}</p>}
       </Section>
       <Section title="Items and money">
+        {(data.OrderProductItem ?? []).length > 0 && <ul className="mini-list">{data.OrderProductItem!.map((item) => <li key={item.id}><span><strong>{item.name}</strong> × {item.quantity}</span><span>{lkr(item.total, data.currency)}</span></li>)}</ul>}
         <ul className="mini-list">{data.OrderItem.map((item) => <li key={item.id}><span><strong>{item.Document.name}</strong> {item.printedSides} sides · {item.copies}× {item.paperSize} {item.colour ? 'colour' : 'B&W'} {item.duplex ? 'double-sided' : ''}</span><span>{lkr(item.total, data.currency)}</span></li>)}</ul>
-        <dl className="money-list"><div><dt>Printing</dt><dd>{lkr(data.printSubtotal, data.currency)}</dd></div><div><dt>Delivery</dt><dd>{lkr(data.deliveryFee, data.currency)}</dd></div><div><dt>Platform fee</dt><dd>{lkr(data.platformFee, data.currency)}</dd></div><div><dt>Total</dt><dd>{lkr(data.total, data.currency)}</dd></div></dl>
+        <dl className="money-list"><div><dt>Printing</dt><dd>{lkr(data.printSubtotal, data.currency)}</dd></div>{Number(data.productSubtotal ?? 0) > 0 && <div><dt>Items</dt><dd>{lkr(data.productSubtotal, data.currency)}</dd></div>}<div><dt>Delivery</dt><dd>{lkr(data.deliveryFee, data.currency)}</dd></div><div><dt>Platform fee</dt><dd>{lkr(data.platformFee, data.currency)}</dd></div><div><dt>Total</dt><dd>{lkr(data.total, data.currency)}</dd></div></dl>
         {data.Settlement.length > 0 && <ul className="mini-list">{data.Settlement.map((settlement) => <li key={settlement.id}><span>{human(settlement.kind)}</span><span>{lkr(settlement.amount)}</span><Badge status={settlement.status} /></li>)}</ul>}
       </Section>
       <Section title="Change order status">
@@ -573,4 +577,82 @@ export function AnnouncementsPage({ onSessionExpired }: Expire) {
       <button className="primary-action" disabled={action.busy}>{action.busy ? 'Sending…' : 'Send announcement'}</button>
     </form>
   </section>;
+}
+
+/* ───────────────────────── Plans & fees ───────────────────────── */
+
+const pct = (rate: number) => `${(rate * 100).toFixed(rate * 100 % 1 ? 1 : 0)}%`;
+const planSummary = (plan: Plan) => plan.kind === 'SUBSCRIPTION' ? `${lkr(plan.monthlyFee)}/month + ${pct(plan.commissionRate)} commission` : `${pct(plan.commissionRate)} commission, no monthly fee`;
+
+function ShopPlanPicker({ shopId, current, onChanged, onSessionExpired }: Expire & { shopId: string; current: Plan | null; onChanged: (result: unknown) => void }) {
+  const { data } = useLoad<{ plans: Plan[]; defaultCommissionRate: number }>('/admin/plans', onSessionExpired);
+  const [planId, setPlanId] = useState(current?.id ?? '');
+  const action = useAction(onSessionExpired);
+  useEffect(() => setPlanId(current?.id ?? ''), [current?.id]);
+  return <Section title="Billing plan">
+    <Notices error={action.error} notice={action.notice} />
+    <div className="inline-form inline-form--2"><select aria-label="Billing plan" value={planId} onChange={(event) => setPlanId(event.target.value)}>
+      <option value="">Standard commission ({data ? pct(data.defaultCommissionRate) : '…'})</option>
+      {(data?.plans ?? []).filter((plan) => plan.active || plan.id === current?.id).map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {planSummary(plan)}</option>)}
+    </select><button className="primary-action" type="button" disabled={action.busy || planId === (current?.id ?? '')} onClick={() => void action.run(`/admin/shops/${shopId}/plan`, { method: 'PATCH', body: JSON.stringify({ planId: planId || null }) }, 'Plan changed. It applies to new orders; the shop was notified.').then(onChanged)}>Apply</button></div>
+    <p className="operational-note">{current ? `Now on ${current.name}: ${planSummary(current)}.` : 'Now on the standard commission.'} Subscription fees are billed on the 1st of each month and appear in Finance.</p>
+  </Section>;
+}
+
+export function PlansPage({ onSessionExpired, onOpenRules }: Expire & { onOpenRules: () => void }) {
+  const { data, setData, loading, error, reload } = useLoad<{ plans: Plan[]; shopsOnDefault: number; defaultCommissionRate: number }>('/admin/plans', onSessionExpired);
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null);
+  const action = useAction(onSessionExpired);
+  return <section className="admin-content">
+    <Heading title="Plans & fees" description="How QuickDoc earns: shops pay a commission per order or a monthly subscription (with a lower commission), customers pay a service fee, and riders keep a share of each delivery fee." action={<button className="primary-action" type="button" onClick={() => setEditing('new')}>+ New plan</button>} />
+    {error && <p className="error-notice" role="alert"><span>{error}</span></p>}
+    <Notices error={action.error} notice={action.notice} />
+    {loading && !data && <div className="loading-block"><span className="loading-indicator" />Loading plans…</div>}
+    {data && <>
+      <div className="plan-grid">
+        <article className="plan-card plan-card--default"><span className="plan-kind">Default</span><h3>Standard commission</h3><strong>{pct(data.defaultCommissionRate)}</strong><p>For shops without a plan. {data.shopsOnDefault} shop{data.shopsOnDefault === 1 ? '' : 's'}.</p><button className="table-action" type="button" onClick={onOpenRules}>Change in Business rules</button></article>
+        {data.plans.map((plan) => <article key={plan.id} className={`plan-card ${plan.active ? '' : 'plan-card--off'}`}>
+          <span className="plan-kind">{plan.kind === 'SUBSCRIPTION' ? 'Subscription' : 'Commission'}{plan.active ? '' : ' · off'}</span>
+          <h3>{plan.name}</h3>
+          <strong>{plan.kind === 'SUBSCRIPTION' ? `${lkr(plan.monthlyFee)}/mo` : pct(plan.commissionRate)}</strong>
+          <p>{planSummary(plan)}</p>
+          {plan.description && <p className="plan-desc">{plan.description}</p>}
+          <small>{plan._count?.shops ?? 0} shop{(plan._count?.shops ?? 0) === 1 ? '' : 's'} on this plan</small>
+          <div className="row-actions"><button className="table-action" type="button" onClick={() => setEditing(plan)}>Edit</button><button className="table-action table-action--danger" type="button" disabled={action.busy} onClick={() => { if (window.confirm(`Delete the ${plan.name} plan? Its shops move to the standard commission.`)) void action.run(`/admin/plans/${plan.id}`, { method: 'DELETE' }, 'Plan deleted.').then((result) => { if (result) reload(); }); }}>Delete</button></div>
+        </article>)}
+      </div>
+      <h2 className="subsection-title">Fees at a glance</h2>
+      <div className="fee-list">
+        <div><strong>Customer service fee</strong><span>Flat fee per order (Catalogue &amp; pricing → SHOP_SERVICE_FEE) plus an optional percentage (Business rules → Customer service fee).</span></div>
+        <div><strong>Rider share of delivery fee</strong><span>Business rules → Rider share of delivery fee. Applies to print deliveries and attestation pickups and returns.</span></div>
+        <div><strong>Shop commission</strong><span>From the shop’s plan, or the standard commission. Taken from printing and items, not from delivery.</span></div>
+        <div><strong>Monthly subscriptions</strong><span>Billed automatically each month as a fee the shop owes; record payment in Finance.</span></div>
+      </div>
+      <button className="secondary-action" type="button" onClick={onOpenRules}>Open Business rules</button>
+    </>}
+    {editing && <PlanEditor plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={(plan) => { setEditing(null); setData((current) => current ? { ...current, plans: [...current.plans.filter((item) => item.id !== plan.id), plan] } : current); reload(); }} onSessionExpired={onSessionExpired} />}
+  </section>;
+}
+
+function PlanEditor({ plan, onClose, onSaved, onSessionExpired }: Expire & { plan: Plan | null; onClose: () => void; onSaved: (plan: Plan) => void }) {
+  const [form, setForm] = useState({ name: plan?.name ?? '', kind: plan?.kind ?? 'SUBSCRIPTION', monthlyFee: String(plan?.monthlyFee ?? 2500), commission: String(plan ? Math.round(plan.commissionRate * 1000) / 10 : 5), description: plan?.description ?? '', active: plan?.active ?? true });
+  const action = useAction(onSessionExpired);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const body = { name: form.name, kind: form.kind, monthlyFee: form.kind === 'COMMISSION' ? 0 : Number(form.monthlyFee), commissionRate: Number(form.commission) / 100, description: form.description || undefined, active: form.active };
+    const result = await action.run<{ data: Plan }>(plan ? `/admin/plans/${plan.id}` : '/admin/plans', { method: plan ? 'PATCH' : 'POST', body: JSON.stringify(body) }, 'Plan saved.');
+    if (result) onSaved(result.data);
+  };
+  return <Drawer title={plan ? `Edit ${plan.name}` : 'New plan'} subtitle="Changes apply to new orders; existing orders keep their commission." onClose={onClose}>
+    <form className="drawer-form" onSubmit={(event) => void submit(event)}>
+      <Field label="Plan name"><input required minLength={2} maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Pro" /></Field>
+      <Field label="Type"><div className="role-picker">{(['SUBSCRIPTION', 'COMMISSION'] as const).map((kind) => <label key={kind} className={form.kind === kind ? 'checked' : ''}><input type="radio" name="kind" checked={form.kind === kind} onChange={() => setForm({ ...form, kind })} />{kind === 'SUBSCRIPTION' ? 'Monthly subscription' : 'Commission only'}</label>)}</div></Field>
+      {form.kind === 'SUBSCRIPTION' && <Field label="Monthly fee (LKR)"><input type="number" min="0" step="0.01" required value={form.monthlyFee} onChange={(event) => setForm({ ...form, monthlyFee: event.target.value })} /></Field>}
+      <Field label="Commission on printing and items (%)" hint={form.kind === 'SUBSCRIPTION' ? 'Usually lower than the standard commission, or 0.' : 'Taken from each order’s printing and items.'}><input type="number" min="0" max="90" step="0.1" required value={form.commission} onChange={(event) => setForm({ ...form, commission: event.target.value })} /></Field>
+      <Field label="Description" hint="Shown to shops."><textarea rows={3} maxLength={500} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+      <label className="switch-row"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} /> Available to assign</label>
+      <Notices error={action.error} notice={action.notice} />
+      <div className="drawer-actions"><button className="secondary-action" type="button" onClick={onClose}>Cancel</button><button className="primary-action" disabled={action.busy}>{action.busy ? 'Saving…' : 'Save plan'}</button></div>
+    </form>
+  </Drawer>;
 }

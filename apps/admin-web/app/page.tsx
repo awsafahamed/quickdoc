@@ -10,7 +10,7 @@ import {
 import PlatformCatalogPage from './catalog-page';
 import SupportAdminPage from './support-page';
 import { LiveDeliveriesPage } from './live-deliveries';
-import { AgentDrawer, AnnouncementsPage, AttestationJobsPage, DashboardPanels, OrderDrawer, PeoplePage, ReviewsPage, RiderDrawer, RulesPage, ShopDrawer } from './manage';
+import { PlansPage, AgentDrawer, AnnouncementsPage, AttestationJobsPage, DashboardPanels, OrderDrawer, PeoplePage, ReviewsPage, RiderDrawer, RulesPage, ShopDrawer } from './manage';
 
 type AdminView =
   | 'overview'
@@ -21,6 +21,7 @@ type AdminView =
   | 'orders'
   | 'attestation'
   | 'rules'
+  | 'plans'
   | 'reviews'
   | 'announcements'
   | 'live'
@@ -50,6 +51,7 @@ const nav: { id: AdminView; label: string; icon: string; group: string }[] = [
   { id: 'riders', label: 'Riders', icon: 'route', group: 'Accounts' },
   { id: 'agents', label: 'Attestation agents', icon: 'agents', group: 'Accounts' },
   { id: 'services', label: 'Catalogue & pricing', icon: 'tag', group: 'Business' },
+  { id: 'plans', label: 'Plans & fees', icon: 'wallet', group: 'Business' },
   { id: 'rules', label: 'Business rules', icon: 'settings', group: 'Business' },
   { id: 'finance', label: 'Finance', icon: 'wallet', group: 'Business' },
   { id: 'reviews', label: 'Reviews', icon: 'help', group: 'Business' },
@@ -172,6 +174,7 @@ export default function AdminPortal() {
         {view === 'users' && <PeoplePage currentUserId={session.id} onSessionExpired={handleSessionExpired} />}
         {view === 'attestation' && <AttestationJobsPage onSessionExpired={handleSessionExpired} />}
         {view === 'rules' && <RulesPage onSessionExpired={handleSessionExpired} />}
+        {view === 'plans' && <PlansPage onSessionExpired={handleSessionExpired} onOpenRules={() => setView('rules')} />}
         {view === 'reviews' && <ReviewsPage onSessionExpired={handleSessionExpired} />}
         {view === 'announcements' && <AnnouncementsPage onSessionExpired={handleSessionExpired} />}
         {view === 'shops' && <ShopsPage reloadKey={reloadKey} onMutation={() => setReloadKey((key) => key + 1)} onSessionExpired={handleSessionExpired} />}
@@ -388,11 +391,12 @@ type FinanceData = {
 function SettlementRow({ settlement, onPaid }: { settlement: FinanceData['settlements'][number]; onPaid: (id: string, reference: string) => Promise<boolean> }) {
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
-  const remittance = settlement.kind === 'CASH_REMITTANCE';
+  const remittance = settlement.kind === 'CASH_REMITTANCE' || settlement.kind === 'SUBSCRIPTION_FEE';
+  const subscription = settlement.kind === 'SUBSCRIPTION_FEE';
   const partner = settlement.Shop?.name ?? settlement.RiderProfile?.User.name ?? settlement.AgentProfile?.businessName ?? 'Unassigned partner';
   return <tr>
     <td><strong className="table-primary">{settlement.Order?.reference ?? settlement.AttestationJob?.reference ?? '—'}</strong><span className="table-secondary">{settlement.note ?? ''}</span></td>
-    <td>{partner}<span className="table-secondary">{remittance ? 'Rider owes QuickDoc (cash collected)' : 'QuickDoc owes partner'}</span></td>
+    <td>{partner}<span className="table-secondary">{subscription ? 'Shop owes QuickDoc (monthly plan fee)' : remittance ? 'Rider owes QuickDoc (cash collected)' : 'QuickDoc owes partner'}</span></td>
     <td><StatusBadge status={settlement.status} />{settlement.reference && <span className="table-secondary">Ref {settlement.reference}</span>}</td>
     <td>{formatMoney(settlement.amount, 'LKR')}</td>
     <td>{formatDate(settlement.createdAt)}</td>

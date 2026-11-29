@@ -662,6 +662,31 @@ async function seedSupportAndOperations() {
   });
 }
 
+/** Billing plans and items for sale at the demo shop. */
+async function seedPlansAndProducts() {
+  const plans = [
+    { id: '90000000-0000-4000-8000-000000000001', name: 'Standard', kind: 'COMMISSION', monthlyFee: 0, commissionRate: 0.1, description: 'No monthly fee. 10% commission on printing and items.' },
+    { id: '90000000-0000-4000-8000-000000000002', name: 'Pro', kind: 'SUBSCRIPTION', monthlyFee: 2500, commissionRate: 0.04, description: 'LKR 2,500 a month with a lower 4% commission. Best for busy shops.' },
+  ];
+  for (const plan of plans) {
+    await prisma.subscriptionPlan.upsert({ where: { id: plan.id }, create: plan, update: plan });
+  }
+  const products = [
+    ['A4 paper ream (500 sheets)', 'Paper', 1650, 'ream', 25],
+    ['Clear document folder', 'Folders', 120, 'item', 80],
+    ['Ring binder, A4', 'Folders', 450, 'item', 30],
+    ['Blue ballpoint pen', 'Pens', 40, 'item', 200],
+    ['Highlighter set (4 colours)', 'Pens', 380, 'set', 40],
+    ['Exercise book, 120 pages', 'Books', 220, 'item', 60],
+    ['Envelope, A4 brown', 'Envelopes', 35, 'item', null],
+  ];
+  for (const [index, [name, category, price, unit, stock]] of products.entries()) {
+    const id = `91000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
+    const data = { id, shopId: ids.approvedShop, name, category, price, unit, stock, active: true, description: null };
+    await prisma.shopProduct.upsert({ where: { id }, create: data, update: data });
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Demo seeding is disabled when NODE_ENV=production');
@@ -679,6 +704,7 @@ async function main() {
   await seedPartnerProfiles();
   await seedOrders();
   await seedSupportAndOperations();
+  await seedPlansAndProducts();
 
   process.stdout.write(`Demo records are ready. All demo accounts use: ${DEMO_PASSWORD}\n`);
   for (const account of accounts) {

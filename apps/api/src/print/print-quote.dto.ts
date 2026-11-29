@@ -1,5 +1,16 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateNested } from 'class-validator';
+
+export class QuoteProductDto {
+  @IsUUID()
+  productId!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  quantity!: number;
+}
 import { DeliverySpeed, PrintColour, PrintPaperSize, PrintSides } from './print.types';
 
 export class PrintQuoteDto {
@@ -66,4 +77,12 @@ export class PrintQuoteDto {
   @ArrayUnique()
   @IsString({ each: true })
   shopServiceCodes?: string[];
+
+  /** Shop items (folders, pens, paper…) added to the print order; needs shopId. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => QuoteProductDto)
+  products?: QuoteProductDto[];
 }

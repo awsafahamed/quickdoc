@@ -9,6 +9,7 @@ import { loadTracking } from '../orders/tracking';
 import { issueHandoverCodes } from '../orders/handover-codes';
 import { notifyCustomerOfStatus, serializeOrder, voidPendingPayment } from '../orders/order-lifecycle';
 import { PrismaService } from '../prisma/prisma.service';
+import { rule } from '../common/platform-rules';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 
 class ShopProfileDto {
@@ -119,6 +120,26 @@ export class ShopPortalController {
     shop: Pick<Shop, 'latitude' | 'longitude'>,
   ) {
     return offerToNearbyRiders(transaction, order, shop);
+  }
+
+  /** The shop's billing plan, what it costs, and its plan fees so far. */
+  @Get('plan')
+  async plan(@Req() req: { user: { id: string } }) {
+    const shop = await this.shopForOwner(req.user.id);
+    const [plan, fees, plans] = await Promise.all([
+      shop.planId ? this.prisma.subscriptionPlan.findUnique({ where: { id: shop.planId } }) : Promise.resolve(null),
+      this.prisma.settlement.findMany({ where: { shopId: shop.id, kind: 'SUBSCRIPTION_FEE' }, orderBy: { createdAt: 'desc' }, take: 24 }),
+      this.prisma.subscriptionPlan.findMany({ where: { active: true }, orderBy: { monthlyFee: 'asc' } }),
+    ]);
+    const money = <T extends { monthlyFee: unknown; commissionRate: unknown }>(item: T) => ({ ...item, monthlyFee: Number(item.monthlyFee), commissionRate: Number(item.commissionRate) });
+    return {
+      data: {
+        plan: plan?.active ? money(plan) : null,
+        defaultCommissionRate: rule('SHOP_COMMISSION_RATE'),
+        available: plans.map(money),
+        fees: fees.map((fee) => ({ id: fee.id, amount: Number(fee.amount), status: fee.status, note: fee.note, createdAt: fee.createdAt, paidAt: fee.paidAt })),
+      },
+    };
   }
 
   @Get()
@@ -359,6 +380,9 @@ export class ShopPortalController {
           DeliveryAssignment: { select: { id: true, riderId: true, earnings: true, updatedAt: true } },
           DeliveryOffer: { where: { status: 'PENDING' }, select: { id: true } },
           Payment: { select: { status: true, method: true, amount: true } },
+          OrderProductItem: { select: { id: true, name: true, unitPrice: true, quantity: true, total: true } },
+          _count: { select: { OrderMessage: { where: { senderRole: 'CUSTOMER', readAt: null } } } },
+          productSubtotal: true,
           pickupCodeEncrypted: true,
           pinAttempts: true,
           printSubtotal: true,

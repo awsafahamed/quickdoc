@@ -101,7 +101,7 @@ export async function settleCompletedOrder(tx: Tx, orderId: string): Promise<voi
   const total = Number(order.total);
   const printSubtotal = Number(order.printSubtotal);
   const commission = Number(order.commission);
-  const shopPayable = money(printSubtotal - commission);
+  const shopPayable = money(printSubtotal + Number(order.productSubtotal ?? 0) - commission);
   const riderPayable = money(Number(order.DeliveryAssignment?.earnings ?? 0));
   const platformRevenue = money(total - shopPayable - riderPayable);
   const cashCollectedByRider = order.Payment?.method === 'CASH_ON_DELIVERY' && order.DeliveryAssignment;

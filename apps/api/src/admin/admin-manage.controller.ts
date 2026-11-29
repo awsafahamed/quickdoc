@@ -130,6 +130,19 @@ class RuleDto {
   @Type(() => Number) @IsNumber() value!: number;
 }
 
+class PlanDto {
+  @Transform(trim) @IsString() @Length(2, 80) name!: string;
+  @IsIn(['COMMISSION', 'SUBSCRIPTION']) kind!: 'COMMISSION' | 'SUBSCRIPTION';
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(10000000) monthlyFee!: number;
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(0.9) commissionRate!: number;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) description?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+class ShopPlanDto {
+  @IsOptional() @IsString() planId?: string | null;
+}
+
 class BroadcastDto {
   @IsIn(['ALL', ...ROLES]) audience!: 'ALL' | RoleName;
   @Transform(trim) @IsString() @Length(3, 120) title!: string;
@@ -372,6 +385,7 @@ export class AdminManageController {
       where: { id },
       include: {
         owner: { select: { id: true, name: true, email: true } },
+        plan: true,
         ShopPrice: { orderBy: [{ paperSize: 'asc' }, { colour: 'asc' }, { duplex: 'asc' }] },
         services: { orderBy: { code: 'asc' } },
         _count: { select: { Order: true, Review: true, catalogDocuments: true } },
@@ -385,6 +399,7 @@ export class AdminManageController {
         latitude: Number(shop.latitude),
         longitude: Number(shop.longitude),
         rating: rating._avg.shopRating,
+        plan: shop.plan ? this.plan(shop.plan) : null,
         ShopPrice: shop.ShopPrice.map((price) => ({ ...price, pricePerSide: Number(price.pricePerSide) })),
         services: shop.services.map((service) => ({ ...service, price: Number(service.price) })),
       },
@@ -623,6 +638,79 @@ export class AdminManageController {
     });
     await loadRules(this.prisma);
     return { data: ruleSnapshot().find((item) => item.key === key) };
+  }
+
+  // ───────────────────────── Plans & fees ─────────────────────────
+
+  private plan<T extends { monthlyFee: unknown; commissionRate: unknown }>(plan: T) {
+    return { ...plan, monthlyFee: Number(plan.monthlyFee), commissionRate: Number(plan.commissionRate) };
+  }
+
+  @Get('plans')
+  async plans(@Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    const plans = await this.prisma.subscriptionPlan.findMany({ include: { _count: { select: { shops: true } } }, orderBy: [{ active: 'desc' }, { monthlyFee: 'asc' }] });
+    const unassigned = await this.prisma.shop.count({ where: { planId: null } });
+    return { data: { plans: plans.map((plan) => this.plan(plan)), shopsOnDefault: unassigned, defaultCommissionRate: ruleSnapshot().find((rule) => rule.key === 'SHOP_COMMISSION_RATE')?.value } };
+  }
+
+  @Post('plans')
+  async createPlan(@Body() dto: PlanDto, @Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    if (dto.kind === 'COMMISSION' && dto.monthlyFee > 0) throw new BadRequestException('Commission plans have no monthly fee');
+    return {
+      data: await this.prisma.$transaction(async (tx) => {
+        const plan = await tx.subscriptionPlan.create({ data: { id: randomUUID(), name: dto.name, kind: dto.kind, monthlyFee: dto.monthlyFee, commissionRate: dto.commissionRate, description: dto.description || null, active: dto.active ?? true } });
+        await this.audit(tx, request, 'PLAN_CREATED', plan.id);
+        return this.plan(plan);
+      }),
+    };
+  }
+
+  @Patch('plans/:id')
+  async updatePlan(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: PlanDto, @Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    if (dto.kind === 'COMMISSION' && dto.monthlyFee > 0) throw new BadRequestException('Commission plans have no monthly fee');
+    return {
+      data: await this.prisma.$transaction(async (tx) => {
+        const plan = await tx.subscriptionPlan.update({ where: { id }, data: { name: dto.name, kind: dto.kind, monthlyFee: dto.monthlyFee, commissionRate: dto.commissionRate, description: dto.description || null, ...(dto.active === undefined ? {} : { active: dto.active }) } });
+        await this.audit(tx, request, 'PLAN_UPDATED', id);
+        return this.plan(plan);
+      }),
+    };
+  }
+
+  /** Plans used by shops are switched off instead of deleted; those shops move to the default commission. */
+  @Delete('plans/:id')
+  async deletePlan(@Param('id', new ParseUUIDPipe()) id: string, @Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    const plan = await this.prisma.subscriptionPlan.findUnique({ where: { id }, include: { _count: { select: { shops: true } } } });
+    if (!plan) throw new NotFoundException('Plan was not found');
+    await this.prisma.$transaction(async (tx) => {
+      if (plan._count.shops) {
+        await tx.shop.updateMany({ where: { planId: id }, data: { planId: null } });
+      }
+      await tx.subscriptionPlan.delete({ where: { id } });
+      await this.audit(tx, request, 'PLAN_DELETED', id);
+    });
+    return { data: { id, deleted: true, shopsMovedToDefault: plan._count.shops } };
+  }
+
+  @Patch('shops/:id/plan')
+  async setShopPlan(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ShopPlanDto, @Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    const planId = dto.planId || null;
+    if (planId && !await this.prisma.subscriptionPlan.findFirst({ where: { id: planId, active: true }, select: { id: true } })) throw new BadRequestException('Choose an active plan');
+    return {
+      data: await this.prisma.$transaction(async (tx) => {
+        const shop = await tx.shop.update({ where: { id }, data: { planId }, include: { plan: true } });
+        await this.audit(tx, request, 'SHOP_PLAN_CHANGED', id);
+        await notifyUsers(tx, [shop.ownerId], 'Your QuickDoc plan changed', shop.plan
+          ? `${shop.name} is now on the ${shop.plan.name} plan: ${shop.plan.kind === 'SUBSCRIPTION' ? `LKR ${Number(shop.plan.monthlyFee).toFixed(2)} a month and ` : ''}${(Number(shop.plan.commissionRate) * 100).toFixed(1)}% commission on new orders.`
+          : `${shop.name} is now on the standard commission for new orders.`);
+        return { id: shop.id, planId: shop.planId, plan: shop.plan ? this.plan(shop.plan) : null };
+      }),
+    };
   }
 
   // ───────────────────────── Reviews & announcements ─────────────────────────

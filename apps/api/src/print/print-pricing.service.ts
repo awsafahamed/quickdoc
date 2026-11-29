@@ -2,7 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { deliveryDistanceKm } from '../common/geo';
-import { PrintQuoteBreakdown, PrintQuoteRequest } from './print.types';
+import { rule } from '../common/platform-rules';
+import { PrintQuoteBreakdown, PrintQuoteRequest, ProductQuoteLine } from './print.types';
 
 const DEFAULT_PRICING = {
   PAPER_A4_MULTIPLIER: 1,
@@ -37,6 +38,10 @@ export class PrintPricingService {
       throw new BadRequestException('Select a shop before adding its custom services');
     }
 
+    const productRequests = (request.products ?? []).filter((item) => item.quantity > 0);
+    if (productRequests.length && !request.shopId) throw new BadRequestException('Select a shop before adding its items');
+    if (request.pageCount < 1 && !productRequests.length) throw new BadRequestException('Add a document to print or an item to buy');
+    let products: ProductQuoteLine[] = [];
     let shopServices: { code: string; name: string; price: number }[] = [];
     let shopPricePerSide: number | undefined;
     let distanceKm = request.deliveryDistanceKm;
@@ -63,6 +68,21 @@ export class PrintPricingService {
         select: { pricePerSide: true },
       });
       if (shopPrice) shopPricePerSide = Number(shopPrice.pricePerSide);
+
+      if (productRequests.length) {
+        const ids = [...new Set(productRequests.map((item) => item.productId))];
+        if (ids.length !== productRequests.length) throw new BadRequestException('Each item can be added only once');
+        const rows = await this.prisma.shopProduct.findMany({ where: { id: { in: ids }, shopId: request.shopId, active: true } });
+        if (rows.length !== ids.length) throw new BadRequestException('One or more items are no longer sold by this shop');
+        products = productRequests.map((item) => {
+          const row = rows.find((product) => product.id === item.productId)!;
+          if (row.stock !== null && item.quantity > row.stock) {
+            throw new BadRequestException(row.stock > 0 ? `Only ${row.stock} of ${row.name} left` : `${row.name} is out of stock`);
+          }
+          const unitPrice = Number(row.price);
+          return { productId: row.id, name: row.name, unitPrice, quantity: item.quantity, total: money(unitPrice * item.quantity) };
+        });
+      }
 
       if (shopServiceCodes.length) {
         const offers = await this.prisma.shopService.findMany({
@@ -100,19 +120,21 @@ export class PrintPricingService {
       : printedPages
         * pricing[request.colour === 'COLOUR' ? 'COLOUR_RATE' : 'BLACK_WHITE_RATE']
         * pricing[`PAPER_${request.paperSize}_MULTIPLIER`];
-    const finishing = (request.binding ? pricing.BINDING_FEE : 0)
+    const finishing = printedPages === 0 ? 0 : (request.binding ? pricing.BINDING_FEE : 0)
       + (request.stapling ? pricing.STAPLING_FEE : 0)
       + (request.lamination ? pricing.LAMINATION_PER_PAGE * printedPages : 0);
     const delivery = pricing.DELIVERY_BASE + distanceKm * pricing.DELIVERY_PER_KM;
     const express = request.deliverySpeed === 'EXPRESS'
       ? pricing.EXPRESS_BASE + distanceKm * pricing.EXPRESS_PER_KM
       : 0;
-    const shopService = pricing.SHOP_SERVICE_FEE;
+    const productSubtotal = money(products.reduce((sum, item) => sum + item.total, 0));
+    // Customer service fee: a flat amount plus an optional share of what the shop sells (Admin → Plans & fees).
+    const shopService = pricing.SHOP_SERVICE_FEE + money((printing + finishing + productSubtotal) * rule('CUSTOMER_SERVICE_FEE_RATE'));
     const shopServiceTotal = shopServices.reduce((total, service) => total + service.price, 0);
     const discount = printedPages >= pricing.VOLUME_DISCOUNT_MIN_PAGES
       ? money((printing + finishing) * pricing.VOLUME_DISCOUNT_RATE)
       : 0;
-    const subtotal = printing + finishing + shopService + shopServiceTotal + delivery + express - discount;
+    const subtotal = printing + finishing + productSubtotal + shopService + shopServiceTotal + delivery + express - discount;
     const tax = money(subtotal * pricing.TAX_RATE);
 
     return {
@@ -131,6 +153,8 @@ export class PrintPricingService {
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       sheets,
       deliveryDistanceKm: distanceKm,
+      products,
+      productSubtotal,
     };
   }
 }
