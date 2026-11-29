@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsUUID, isUUID, Max, Min, ValidateNested } from 'class-validator';
 import { PrintPricingService } from '../print/print-pricing.service';
@@ -36,7 +37,7 @@ class ItemsQuoteDto {
 
 @Controller('shops')
 export class ShopsController {
-  constructor(private readonly shops: ShopsService, private readonly pricing: PrintPricingService) {}
+  constructor(private readonly shops: ShopsService, private readonly pricing: PrintPricingService, private readonly prisma: PrismaService) {}
 
   @Get()
   async list(
@@ -74,6 +75,15 @@ export class ShopsController {
         shopId: id, products: dto.products,
       }),
     };
+  }
+
+  /** Public shop picture. The URL is versioned (?v=), so browsers and CDNs may cache it for a year. */
+  @Get(':id/logo')
+  async logo(@Param('id', new ParseUUIDPipe()) id: string, @Res() response: Response) {
+    const logo = await this.prisma.shopLogo.findUnique({ where: { shopId: id } });
+    if (!logo) throw new NotFoundException('This shop has no picture');
+    response.set({ 'Content-Type': logo.mimeType, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Length': String(logo.data.length) });
+    response.end(Buffer.from(logo.data));
   }
 
   @Get(':id')

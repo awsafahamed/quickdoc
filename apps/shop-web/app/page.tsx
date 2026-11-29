@@ -31,6 +31,7 @@ type ShopProfile = {
   longitude: number | string;
   status: string;
   isOpen: boolean;
+  logoUrl?: string | null;
 };
 
 type Order = {
@@ -552,7 +553,7 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
     {mobileOpen && <button className="mobile-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}>
       <div className="sidebar-top"><a className="brand" href="#" onClick={(event) => { event.preventDefault(); openView('overview'); }} aria-label="QuickDoc overview"><span className="brand-mark">q</span><span className="brand-name">quickdoc</span></a><button className="collapse-button" type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}><span /></button></div>
-      <div className="sidebar-shop"><span className="shop-avatar">{initials(shop.name)}</span><span className="sidebar-shop-text"><strong>{shop.name}</strong><small>{shop.status === 'APPROVED' ? 'Verified shop' : 'Pending review'}</small></span><span className={`online-dot ${shop.isOpen ? 'online-dot--on' : ''}`} title={shop.isOpen ? 'Accepting orders' : 'Closed to orders'} /></div>
+      <div className="sidebar-shop"><ShopAvatar shop={shop} /><span className="sidebar-shop-text"><strong>{shop.name}</strong><small>{shop.status === 'APPROVED' ? 'Verified shop' : 'Pending review'}</small></span><span className={`online-dot ${shop.isOpen ? 'online-dot--on' : ''}`} title={shop.isOpen ? 'Accepting orders' : 'Closed to orders'} /></div>
       <nav className="primary-nav" aria-label="Main navigation">
         {navGroups.map((group) => <div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map((item) => <button key={item.id} type="button" data-tour={item.id} className={`nav-item ${view === item.id ? 'nav-item--active' : ''}`} onClick={() => openView(item.id)} title={collapsed ? item.label : undefined} aria-current={view === item.id ? 'page' : undefined}><Icon name={item.icon} /><span>{item.label}</span>{item.id === 'orders' && <span className="nav-indicator" />}</button>)}</div>)}
       </nav>
@@ -1134,6 +1135,65 @@ function TeamPage() {
   </section>;
 }
 
+/** The shop's picture, or its initials until one is uploaded. */
+function ShopAvatar({ shop, large }: { shop: ShopProfile; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [shop.logoUrl]);
+  return <span className={`shop-avatar ${large ? 'shop-avatar--large' : ''}`}>{shop.logoUrl && !failed ? <img src={`${API_URL}${shop.logoUrl}`} alt="" onError={() => setFailed(true)} /> : initials(shop.name)}</span>;
+}
+
+/** Crop the picked image to a centred square and resize it to 512px JPEG in the browser (fast uploads, small pages). */
+async function squareJpeg(file: File): Promise<Blob> {
+  if (!file.type.startsWith('image/')) throw new Error('Choose a photo or logo image (JPEG, PNG or WebP).');
+  if (file.size > 15 * 1024 * 1024) throw new Error('That image is larger than 15 MB. Choose a smaller one.');
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('That image could not be read. Try a JPEG or PNG.'); });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const size = Math.min(512, side);
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Your browser could not prepare the image.');
+  context.fillStyle = '#ffffff'; context.fillRect(0, 0, size, size);
+  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The image could not be prepared.'))), 'image/jpeg', 0.86));
+}
+
+function ShopLogoPanel({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopProfile) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement | null>(null);
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const body = await squareJpeg(file);
+      const result = await api<Envelope<{ logoUrl: string }>>('/shop/me/logo', { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body });
+      onSave({ ...shop, logoUrl: result.data.logoUrl });
+      setMessage('Picture updated. Customers now see it on your shop page.');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'The picture could not be uploaded.'); }
+    finally { setBusy(false); if (input.current) input.current.value = ''; }
+  };
+  const remove = async () => {
+    setBusy(true); setError(''); setMessage('');
+    try { await api('/shop/me/logo', { method: 'DELETE' }); onSave({ ...shop, logoUrl: null }); setMessage('Picture removed.'); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'The picture could not be removed.'); }
+    finally { setBusy(false); }
+  };
+  return <section className="panel logo-panel">
+    <ShopAvatar shop={shop} large />
+    <div className="logo-panel__text"><h2>Shop picture</h2><p>Your logo or a photo of your shop front. Customers see it in the shop list and on your shop page. Square images look best.</p>
+      {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="success-message" role="status">{message}</p>}
+      <div className="logo-panel__actions">
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden onChange={(event) => void upload(event.target.files?.[0])} />
+        <button className="button button--primary" type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : shop.logoUrl ? 'Change picture' : 'Upload picture'}</button>
+        {shop.logoUrl && <button className="button button--secondary" type="button" disabled={busy} onClick={() => void remove()}>Remove</button>}
+      </div>
+    </div>
+  </section>;
+}
+
 function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopProfile) => void }) {
   const [form, setForm] = useState({ name: shop.name, address: shop.address, phone: shop.phone, latitude: Number(shop.latitude), longitude: Number(shop.longitude) });
   const { data: hours, loading: hoursLoading, error: hoursError, reload: reloadHours } = useRemote<OpeningHour[]>('/shop/me/hours', []);
@@ -1162,7 +1222,7 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
   };
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setSaved('');
-    try { const result = await api<Envelope<ShopProfile>>('/shop/me', { method: 'PATCH', json: form }); onSave(result.data); setSaved('Shop profile updated.'); }
+    try { const result = await api<Envelope<ShopProfile>>('/shop/me', { method: 'PATCH', json: form }); onSave({ ...result.data, logoUrl: result.data.logoUrl ?? shop.logoUrl }); setSaved('Shop profile updated.'); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Shop profile could not be saved.'); }
     finally { setBusy(false); }
   };
@@ -1173,6 +1233,7 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Opening hours could not be saved.'); }
   };
   return <section className="content"><PageHeader title="Shop profile" description="Keep your public business details and opening hours accurate." />
+    <ShopLogoPanel shop={shop} onSave={onSave} />
     <div className="profile-layout"><form className="panel profile-form" onSubmit={(event) => void saveProfile(event)}><div className="panel-heading"><div><h2>Business details</h2><p>Shown to customers when they choose a print shop.</p></div><StatusBadge status={shop.status} /></div><label>Shop name<input required minLength={2} maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label>Business address<input required minLength={5} maxLength={500} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label><div className="location-actions"><button className="button button--secondary" type="button" disabled={locating} onClick={() => void useHere()}>{locating ? 'Locating…' : 'Use my current location'}</button><button className="button button--secondary" type="button" disabled={locating || form.address.trim().length < 5} onClick={() => void locateAddress()}>Update location from address</button></div><label>Phone<input required minLength={7} maxLength={20} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label><div className="form-grid"><label>Latitude<input required type="number" min="-90" max="90" step="0.0000001" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: Number(event.target.value) })} /></label><label>Longitude<input required type="number" min="-180" max="180" step="0.0000001" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: Number(event.target.value) })} /></label></div><div className="form-end"><button className="button button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save business details'}</button>{saved && <span className="success-message" role="status">{saved}</span>}</div>{error && <LoadError message={error} />}</form>
       <section className="panel hours-panel"><div className="panel-heading"><div><h2>Opening hours</h2><p>Set a regular schedule for each day.</p></div></div>{hoursError && <LoadError message={hoursError} retry={reloadHours} />}{hoursLoading ? <LoadingRows count={3} /> : weekdays.map((day, index) => { const hour = hourDrafts[index] ?? hours.find((item) => item.dayOfWeek === index) ?? { dayOfWeek: index, opensAt: '09:00', closesAt: '18:00', isClosed: true }; return <div className="hour-row" key={day}><strong>{day}</strong><label className="toggle-control"><input type="checkbox" checked={!hour.isClosed} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, isClosed: !event.target.checked } }))} /><span /><b>{hour.isClosed ? 'Closed' : 'Open'}</b></label><input type="time" aria-label={`${day} opening time`} disabled={hour.isClosed} value={hour.opensAt} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, opensAt: event.target.value } }))} /><span className="hour-to">to</span><input type="time" aria-label={`${day} closing time`} disabled={hour.isClosed} value={hour.closesAt} onChange={(event) => setHourDrafts((drafts) => ({ ...drafts, [index]: { ...hour, closesAt: event.target.value } }))} /><button className="text-button" type="button" onClick={() => void saveHour(index)}>Save</button></div>; })}</section></div>
   </section>;

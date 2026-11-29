@@ -1,4 +1,5 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { detectShopLogoType, shopLogoPath } from './shop-logo';
 import { AuthGuard } from '@nestjs/passport';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
@@ -173,18 +174,41 @@ export class ShopPortalController {
   @Get()
   async profile(@Req() req: { user: { id: string } }) {
     const shop = await this.shopForOwner(req.user.id);
-    return {
-      data: await this.prisma.shop.findUnique({
-        where: { id: shop.id },
-        include: { services: true, openingHours: true, staff: true },
-      }),
-    };
+    const profile = await this.prisma.shop.findUniqueOrThrow({
+      where: { id: shop.id },
+      include: { services: true, openingHours: true, staff: true },
+    });
+    return { data: { ...profile, logoUrl: shopLogoPath(profile) } };
+  }
+
+  /** Upload the shop's profile picture (raw JPEG, PNG or WebP body). Shown on the customer shop pages. */
+  @Put('logo')
+  async uploadLogo(@Req() req: { user: { id: string }; body: unknown }) {
+    const shop = await this.shopForOwner(req.user.id);
+    const mimeType = detectShopLogoType(req.body);
+    const data = new Uint8Array(req.body as Buffer);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.shopLogo.upsert({ where: { shopId: shop.id }, create: { shopId: shop.id, mimeType, data }, update: { mimeType, data } });
+      return tx.shop.update({ where: { id: shop.id }, data: { logoUpdatedAt: new Date() }, select: { id: true, logoUpdatedAt: true } });
+    });
+    return { data: { logoUrl: shopLogoPath(updated) } };
+  }
+
+  @Delete('logo')
+  async removeLogo(@Req() req: { user: { id: string } }) {
+    const shop = await this.shopForOwner(req.user.id);
+    await this.prisma.$transaction([
+      this.prisma.shopLogo.deleteMany({ where: { shopId: shop.id } }),
+      this.prisma.shop.update({ where: { id: shop.id }, data: { logoUpdatedAt: null } }),
+    ]);
+    return { data: { logoUrl: null } };
   }
 
   @Patch()
   async updateProfile(@Req() req: { user: { id: string } }, @Body() dto: ShopProfileDto) {
     const shop = await this.shopForOwner(req.user.id);
-    return { data: await this.prisma.shop.update({ where: { id: shop.id }, data: { name: dto.name, address: dto.address, phone: dto.phone, latitude: dto.latitude, longitude: dto.longitude } }) };
+    const updated = await this.prisma.shop.update({ where: { id: shop.id }, data: { name: dto.name, address: dto.address, phone: dto.phone, latitude: dto.latitude, longitude: dto.longitude } });
+    return { data: { ...updated, logoUrl: shopLogoPath(updated) } };
   }
 
   @Patch('availability')

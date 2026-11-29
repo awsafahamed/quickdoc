@@ -1,6 +1,8 @@
 export interface PrintShop {
   id: string;
   name: string;
+  /** Versioned public picture path relative to the API base, e.g. /shops/{id}/logo?v=…; null when none. */
+  logoUrl: string | null;
   description: string;
   address: string;
   /** Public shop location, shown on the customer's delivery map. */
