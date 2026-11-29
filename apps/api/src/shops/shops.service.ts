@@ -1,3 +1,4 @@
+import { shopLogoPath } from './shop-logo';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrintShop } from './shop.types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -66,6 +67,7 @@ export class ShopsService {
     return {
       id: shop.id,
       name: shop.name,
+      logoUrl: shopLogoPath(shop),
       description: 'Verified printing partner.',
       address: shop.address,
       latitude: Number(shop.latitude),

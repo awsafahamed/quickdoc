@@ -57,6 +57,9 @@ export function validateEnvironment(env: Environment = process.env): string[] {
     if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET || !env.GOOGLE_OAUTH_REDIRECT_URI) {
       warnings.push('Google sign-in is unavailable until the GOOGLE_OAUTH_* variables are configured');
     }
+    if (!env.RIDER_WEB_ORIGIN) {
+      warnings.push('RIDER_WEB_ORIGIN is not set; rider password reset and Google sign-in redirects are unavailable');
+    }
     if (!env.CUSTOMER_WEB_ORIGIN) {
       warnings.push('CUSTOMER_WEB_ORIGIN is not set; password reset and Google sign-in redirects are unavailable');
     }

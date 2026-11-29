@@ -109,3 +109,36 @@ export function watchPosition(onPosition: (position: Position) => void, onError:
   );
   return () => navigator.geolocation.clearWatch(watchId);
 }
+
+/**
+ * Google refuses sign-in inside embedded web views, so in the mobile app the Google page opens in
+ * the system browser (Custom Tab / SFSafariViewController) and returns through the app's deep link
+ * (lk.quickdoc.<app>://auth?google_code=…). On the web it is a normal redirect.
+ * `returnPath` is the page that already knows how to finish sign-in from ?google_code=.
+ */
+let deepLinkListening = false;
+export function startGoogleSignIn(apiBase: string, app: 'customer' | 'rider', returnPath: string) {
+  const cap = bridge();
+  const base = `${apiBase.replace(/\/+$/, '')}/auth/oauth/google?app=${app}`;
+  if (cap?.nativePromise && cap.nativeCallback && hasPlugin('Browser') && hasPlugin('App')) {
+    if (!deepLinkListening) {
+      deepLinkListening = true;
+      cap.nativeCallback<{ url: string }>('App', 'addListener', { eventName: 'appUrlOpen' }, (event) => {
+        if (!event?.url) return;
+        let link: URL;
+        try { link = new URL(event.url); } catch { return; }
+        const code = link.searchParams.get('google_code');
+        const error = link.searchParams.get('google_error');
+        if (!code && !error) return;
+        void cap.nativePromise!('Browser', 'close').catch(() => undefined);
+        const target = new URL(returnPath, window.location.origin);
+        if (code) target.searchParams.set('google_code', code);
+        if (error) target.searchParams.set('google_error', error);
+        window.location.assign(target.toString());
+      });
+    }
+    void cap.nativePromise('Browser', 'open', { url: `${base}&native=1`, presentationStyle: 'popover' });
+    return;
+  }
+  window.location.assign(base);
+}

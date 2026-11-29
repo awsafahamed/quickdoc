@@ -3,7 +3,7 @@ import { rule } from '../common/platform-rules';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
-import { AuthService } from './auth.service';
+import { AuthService, parseGoogleOAuthTarget } from './auth.service';
 import { ChangePasswordDto, DeleteAccountDto, ClaimGuestDto, GoogleExchangeDto, GuestDto, LoginDto, OtpRequestDto, OtpVerifyDto, RefreshDto, RegisterDto, ResetPasswordDto, ResetRequestDto, ShopOwnerRegisterDto } from './auth.dto';
 
 // Credential endpoints are attractive brute-force targets; keep their per-IP budget small.
@@ -112,15 +112,13 @@ export class AuthController {
   }
 
   @Get('oauth/google')
-  async google(@Res() response: Response) {
+  async google(@Req() request: Request, @Res() response: Response) {
     const state = this.auth.createGoogleOAuthState();
-    response.cookie('quickdoc_google_oauth_state', state, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 5 * 60 * 1000,
-      path: '/api/v1/auth/oauth/google/callback',
-    });
+    const cookie = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, maxAge: 5 * 60 * 1000, path: '/api/v1/auth/oauth/google/callback' };
+    response.cookie('quickdoc_google_oauth_state', state, cookie);
+    // ?app=rider|customer&native=1 picks where the callback returns (validated, never a free URL).
+    const target = parseGoogleOAuthTarget(`${request.query.app === 'rider' ? 'rider' : 'customer'}:${request.query.native === '1' ? 'native' : 'web'}`);
+    response.cookie('quickdoc_google_oauth_target', `${target.app}:${target.native ? 'native' : 'web'}`, cookie);
     response.redirect(this.auth.getGoogleAuthorizationUrl(state));
   }
 
@@ -135,6 +133,10 @@ export class AuthController {
     const stateCookie = cookies
       .find((cookie) => cookie.startsWith('quickdoc_google_oauth_state='))
       ?.slice('quickdoc_google_oauth_state='.length);
+    const target = parseGoogleOAuthTarget(decodeURIComponent(cookies
+      .find((cookie) => cookie.startsWith('quickdoc_google_oauth_target='))
+      ?.slice('quickdoc_google_oauth_target='.length) ?? ''));
+    response.clearCookie('quickdoc_google_oauth_target', { secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/v1/auth/oauth/google/callback' });
 
     response.clearCookie('quickdoc_google_oauth_state', {
       secure: process.env.NODE_ENV === 'production',
@@ -142,18 +144,18 @@ export class AuthController {
       path: '/api/v1/auth/oauth/google/callback',
     });
 
-    if (request.query.error) return response.redirect(this.auth.getGoogleLoginErrorRedirect());
+    if (request.query.error) return response.redirect(this.auth.getGoogleLoginErrorRedirect(target));
     if (!code || !stateCookie || !this.auth.validateGoogleOAuthState(state, stateCookie)) {
       this.logger.warn('Google OAuth callback rejected because state validation failed');
-      return response.redirect(this.auth.getGoogleLoginErrorRedirect());
+      return response.redirect(this.auth.getGoogleLoginErrorRedirect(target));
     }
 
     try {
       const loginCode = await this.auth.completeGoogleOAuth(code);
-      response.redirect(this.auth.getGoogleLoginRedirect(loginCode));
+      response.redirect(this.auth.getGoogleLoginRedirect(loginCode, target));
     } catch (error) {
       this.logger.error('Google OAuth callback failed', error instanceof Error ? error.message : 'Unknown error');
-      response.redirect(this.auth.getGoogleLoginErrorRedirect());
+      response.redirect(this.auth.getGoogleLoginErrorRedirect(target));
     }
   }
 

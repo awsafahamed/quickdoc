@@ -5,6 +5,8 @@ import { detectCurrentAddress, geocodeAddress, type CurrentAddress } from '../ge
 import { LiveMap } from '../live-map';
 import { currentPosition } from '../native';
 import { QuantityStepper } from './print-request';
+import { Select } from '../ui';
+import { Clock, MapPin, Navigation, Phone, Printer, Share2, ShoppingBag, Star } from 'lucide-react';
 
 const apiBase = () => (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
 const money = (value: number) => `LKR ${value.toFixed(2)}`;
@@ -16,7 +18,7 @@ async function readError(response: Response, fallback: string) {
   return new Error(message || fallback);
 }
 
-type DirectoryShop = { id: string; name: string; address: string; distanceKm: number | null; rating: number; reviewCount: number; isOpen: boolean; productCount: number; catalogCount: number; colourPrinting: boolean };
+type DirectoryShop = { id: string; name: string; logoUrl?: string | null; address: string; distanceKm: number | null; rating: number; reviewCount: number; isOpen: boolean; productCount: number; catalogCount: number; colourPrinting: boolean };
 type Product = { id: string; name: string; category: string; description: string | null; price: number; unit: string; inStock: boolean; stock: number | null };
 type Storefront = DirectoryShop & {
   phone: string; latitude: number; longitude: number; estimatedMinutes: number;
@@ -29,6 +31,19 @@ type Storefront = DirectoryShop & {
 };
 type SavedAddress = { id: string; label: string; line: string; latitude?: number | string | null; longitude?: number | string | null };
 export type PlacedShopOrder = { id: string; reference: string; status: string };
+
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+const distanceLabel = (km: number) => (km < 0.1 ? 'Nearby' : km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
+
+/** Shop picture uploaded by the shop, or its initials until it has one (or if the picture fails to load). */
+export function ShopAvatar({ name, logoUrl, large }: { name: string; logoUrl?: string | null; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  return <span className={`shop-avatar ${large ? 'shop-avatar--large' : ''}`}>
+    {logoUrl && !failed
+      ? <img src={`${apiBase()}${logoUrl}`} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      : initialsOf(name)}
+  </span>;
+}
 
 function Stars({ rating, count }: { rating: number; count: number }) {
   return <span className="stars" aria-label={count ? `${rating.toFixed(1)} out of 5 from ${count} review${count === 1 ? '' : 's'}` : 'No reviews yet'}>
@@ -77,10 +92,8 @@ export function ShopsView({ addresses, onPrintAtShop, onOrderPlaced }: { address
     {error && <p className="flow-error" role="alert">{error}</p>}
     {loading && !shops.length ? <div className="shop-grid">{[0, 1, 2].map((key) => <div key={key} className="shop-tile shop-tile--loading" aria-hidden="true" />)}</div>
       : shops.length ? <div className="shop-grid">{shops.map((shop) => <button key={shop.id} type="button" className={`shop-tile ${shop.isOpen ? '' : 'shop-tile--closed'}`} onClick={() => setOpenId(shop.id)}>
-        <span className="shop-tile__head"><span className="shop-avatar">{shop.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span><span className={`open-pill ${shop.isOpen ? 'open-pill--open' : ''}`}>{shop.isOpen ? 'Open' : 'Closed'}</span></span>
-        <strong>{shop.name}</strong>
-        <small>{shop.address}</small>
-        <span className="shop-tile__meta"><Stars rating={shop.rating} count={shop.reviewCount} />{shop.distanceKm !== null && <span>{shop.distanceKm.toFixed(1)} km</span>}</span>
+        <span className="shop-tile__head"><ShopAvatar name={shop.name} logoUrl={shop.logoUrl} /><span className="shop-tile__name"><strong>{shop.name}</strong><small>{shop.address}</small></span><span className={`open-pill ${shop.isOpen ? 'open-pill--open' : ''}`}>{shop.isOpen ? 'Open' : 'Closed'}</span></span>
+        <span className="shop-tile__meta"><span className="meta-item meta-item--rating"><Star aria-hidden="true" />{shop.reviewCount ? <><strong>{shop.rating.toFixed(1)}</strong><small>({shop.reviewCount})</small></> : <small>New</small>}</span>{shop.distanceKm !== null && <span className="shop-tile__dist"><MapPin aria-hidden="true" />{distanceLabel(shop.distanceKm)}</span>}</span>
         <span className="shop-tile__tags">{shop.colourPrinting && <em>Colour</em>}{shop.productCount > 0 && <em>{shop.productCount} items for sale</em>}{shop.catalogCount > 0 && <em>{shop.catalogCount} documents</em>}</span>
       </button>)}</div>
       : <div className="empty-panel"><h3>No shops found</h3><p>Try another name or area.</p></div>}
@@ -116,19 +129,35 @@ function ShopPage({ shopId, here, addresses, onBack, onPrintAtShop, onOrderPlace
   return <section className="simple-page shop-page">
     <button className="back-link" type="button" onClick={onBack}><span>←</span> All shops</button>
     <header className="shop-hero panel">
-      <div className="shop-hero__title"><span className="shop-avatar shop-avatar--large">{shop.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
-        <div><h1>{shop.name}</h1><p><Stars rating={shop.rating} count={shop.reviewCount} /> · <span className={`open-pill ${shop.isOpen ? 'open-pill--open' : ''}`}>{shop.isOpen ? 'Open now' : 'Closed'}</span>{hoursToday && !hoursToday.isClosed && <small> · today {hoursToday.opensAt}–{hoursToday.closesAt}</small>}{shop.distanceKm !== null && <small> · {shop.distanceKm.toFixed(1)} km away</small>}</p></div></div>
-      <p className="shop-hero__address">{shop.address}</p>
-      <div className="shop-hero__actions">
-        <button className="button button--primary" type="button" disabled={!shop.isOpen} onClick={() => onPrintAtShop(shop.id)}>Print a document here</button>
-        <a className="button button--secondary" href={`tel:${shop.phone}`}>Call shop</a>
-        <a className="button button--quiet" href={`https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}`} target="_blank" rel="noreferrer">Directions</a>
+      <div className="shop-hero__title">
+        <ShopAvatar name={shop.name} logoUrl={shop.logoUrl} large />
+        <div className="shop-hero__name">
+          <h1>{shop.name}</h1>
+          <p className="shop-hero__meta">
+            <span className="meta-item meta-item--rating"><Star aria-hidden="true" />{shop.reviewCount ? <><strong>{shop.rating.toFixed(1)}</strong><small>({shop.reviewCount})</small></> : <small>New</small>}</span>
+            <span className={`open-pill ${shop.isOpen ? 'open-pill--open' : ''}`}>{shop.isOpen ? 'Open now' : 'Closed'}</span>
+            {hoursToday && !hoursToday.isClosed && <span className="meta-item"><Clock aria-hidden="true" />{hoursToday.opensAt}–{hoursToday.closesAt}</span>}
+            {shop.distanceKm !== null && <span className="meta-item"><MapPin aria-hidden="true" />{distanceLabel(shop.distanceKm)}</span>}
+          </p>
+        </div>
       </div>
+      <p className="shop-hero__address"><MapPin aria-hidden="true" /><span>{shop.address}</span></p>
+      <button className="button button--primary shop-hero__print" type="button" disabled={!shop.isOpen} onClick={() => onPrintAtShop(shop.id)}><Printer aria-hidden="true" />Print a document here</button>
+      <nav className="shop-actions" aria-label="Shop actions">
+        <a className="shop-action" href={`tel:${shop.phone}`}><span className="shop-action__icon"><Phone aria-hidden="true" /></span>Call</a>
+        <a className="shop-action" href={`https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}`} target="_blank" rel="noreferrer"><span className="shop-action__icon"><Navigation aria-hidden="true" /></span>Directions</a>
+        {shop.products.length > 0 && <a className="shop-action" href="#shop-items"><span className="shop-action__icon"><ShoppingBag aria-hidden="true" /></span>Items</a>}
+        <button className="shop-action" type="button" onClick={() => {
+          const text = `${shop.name} on QuickDoc — ${shop.address}`;
+          if (navigator.share) void navigator.share({ title: shop.name, text }).catch(() => undefined);
+          else void navigator.clipboard?.writeText(text);
+        }}><span className="shop-action__icon"><Share2 aria-hidden="true" /></span>Share</button>
+      </nav>
       {!shop.isOpen && <p className="office-note">This shop is closed right now, so new orders can’t be placed. You can still look around.</p>}
     </header>
     <div className="shop-map"><LiveMap ariaLabel={`${shop.name} location`} fitKey={shop.id} markers={[{ id: 'shop', kind: 'shop', label: shop.name, latitude: shop.latitude, longitude: shop.longitude }, ...(here ? [{ id: 'me', kind: 'destination' as const, label: 'You', ...here }] : [])]} /></div>
 
-    {shop.products.length > 0 && <section className="shop-section">
+    {shop.products.length > 0 && <section className="shop-section" id="shop-items">
       <div className="shop-section__head"><h2>Items for sale</h2><span>Buy on their own or with your prints. Delivered by a QuickDoc rider.</span></div>
       {categories.length > 2 && <div className="chip-filter">{categories.map((name) => <button key={name} type="button" className={category === name ? 'active' : ''} onClick={() => setCategory(name)}>{name}</button>)}</div>}
       <div className="product-grid">{shop.products.filter((product) => category === 'All' || product.category === category).map((product) => <article key={product.id} className={`product-card ${product.inStock ? '' : 'product-card--out'}`}>
@@ -259,7 +288,7 @@ function ItemsCheckout({ shop, lines, addresses, onClose, onPlaced }: { shop: St
         <button type="button" role="radio" aria-checked={mode === 'custom'} className={mode === 'custom' ? 'selected' : ''} onClick={() => setMode('custom')}><span><strong>A different address</strong><small>Home, office or someone else</small></span></button>
       </div>
       {mode === 'current' && <label className="field-label">Delivery address<textarea rows={2} value={line} onChange={(event) => setLine(event.target.value)} placeholder={locating ? 'Finding your address…' : 'Building, street and area'} /></label>}
-      {mode === 'saved' && <label className="field-label">Saved address<select value={savedId} onChange={(event) => setSavedId(event.target.value)}>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.line}</option>)}</select></label>}
+      {mode === 'saved' && <div className="field-label">Saved address<Select label="Deliver to" ariaLabel="Saved address" value={savedId} onChange={setSavedId} options={addresses.map((address) => ({ value: address.id, label: address.label, hint: address.line }))} /></div>}
       {mode === 'custom' && <label className="field-label">Delivery address<textarea rows={2} value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Building, street, area and city" /><small>{location ? '✓ Pinned on the map' : 'Pinned on the map as you type'}</small></label>}
       <label className="consent-row recipient-toggle"><input type="checkbox" checked={recipient.on} onChange={(event) => setRecipient({ ...recipient, on: event.target.checked })} /><span>Someone else receives it</span></label>
       {recipient.on && <div className="booking-fields"><label className="field-label">Recipient name<input value={recipient.name} onChange={(event) => setRecipient({ ...recipient, name: event.target.value })} /></label><label className="field-label">Recipient phone<input type="tel" value={recipient.phone} onChange={(event) => setRecipient({ ...recipient, phone: event.target.value })} placeholder="+94 77 123 4567" /></label></div>}

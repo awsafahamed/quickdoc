@@ -1,4 +1,5 @@
 'use client';
+import { Segmented, Select } from '../ui';
 
 import { detectCurrentAddress, geocodeAddress, type CurrentAddress, type GeocodedAddress as FoundAddress } from '../geocode';
 import { LiveMap } from '../live-map';
@@ -692,7 +693,7 @@ export default function PrintRequestFlow({
     }
   };
 
-  const backToDashboard = <button className="back-link" type="button" onClick={onBack}><span>←</span> Back to dashboard</button>;
+  const backToDashboard = <button className="back-link back-link--home" type="button" onClick={onBack}><span aria-hidden="true">←</span> Back to dashboard</button>;
 
   if (step === 2) {
     return (
@@ -774,7 +775,7 @@ export default function PrintRequestFlow({
               <label className="field-label">Delivery address<textarea rows={3} value={currentLine} onChange={(event) => setCurrentLine(event.target.value)} placeholder={detecting ? 'Finding your address…' : 'Building, street and area'} /><small>Filled in from your location. Add a flat or house number if needed.</small></label>
               <button className="text-button" type="button" disabled={detecting || busy} onClick={() => void detectAddress()}>{detecting ? 'Locating…' : currentAddress ? 'Detect my location again' : 'Use my current location'}</button>
             </>}
-            {addressMode === 'saved' && <label className="field-label">Saved address<select value={selectedAddressId} onChange={(event) => setSelectedAddressId(event.target.value)}>{addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.line}</option>)}</select></label>}
+            {addressMode === 'saved' && <div className="field-label">Saved address<Select label="Deliver to" ariaLabel="Saved address" value={selectedAddressId} onChange={setSelectedAddressId} options={addresses.map((address) => ({ value: address.id, label: address.label, hint: address.line }))} /></div>}
             {addressMode === 'custom' && <>
               <label className="field-label">Delivery address<textarea rows={3} value={customAddress} onChange={(event) => setCustomAddress(event.target.value)} placeholder="Building, street, area and city" /><small>{locatingAddress ? 'Finding it on the map…' : 'We pin it on the map automatically as you type.'}</small></label>
               {customAddress.trim().length >= 5 && !geocodedFor(customAddress) && !locatingAddress && <button className="text-button" type="button" disabled={busy} onClick={() => void locateCustomAddress()}>Find this address on the map</button>}
@@ -863,11 +864,11 @@ export default function PrintRequestFlow({
           <div className="form-divider" />
           <div className="print-options">
             <label className="field-label">Pages to print<input type="number" min="1" max="10000" step="1" readOnly={Boolean(savedDocument?.pageCount)} disabled={busy || quoteState === 'loading' || !savedDocument} value={savedDocument?.pageCount ?? config.pages} onChange={(event) => updateConfig('pages', Number(event.target.value))} aria-describedby="page-count-help" /><small id="page-count-help">{savedDocument?.pageCount ? 'Counted from your document' : busy ? 'Counting pages…' : 'Counted after upload'}</small></label>
-            <label className="field-label">Copies<input type="number" min="1" max="100" step="1" disabled={busy || quoteState === 'loading'} value={config.copies} onChange={(event) => updateConfig('copies', Number(event.target.value))} /></label>
-            <label className="field-label">Paper size<select disabled={busy || quoteState === 'loading'} value={config.paperSize} onChange={(event) => updateConfig('paperSize', event.target.value)}><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option></select></label>
-            <label className="field-label">Colour<select disabled={busy || quoteState === 'loading'} value={config.colour} onChange={(event) => updateConfig('colour', event.target.value)}><option value="BLACK_WHITE">Black & white</option><option value="COLOUR">Colour</option></select></label>
-            <label className="field-label">Sides<select disabled={busy || quoteState === 'loading'} value={config.sides} onChange={(event) => updateConfig('sides', event.target.value)}><option value="SINGLE">Single-sided</option><option value="DUPLEX">Double-sided</option></select></label>
-            <label className="field-label">Delivery<select disabled={busy || quoteState === 'loading'} value={config.deliverySpeed} onChange={(event) => updateConfig('deliverySpeed', event.target.value)}><option value="STANDARD">Standard</option><option value="EXPRESS">Express</option></select></label>
+            <div className="field-label">Copies<QuantityStepper label="copy" ariaLabel="Copies" min={1} max={100} disabled={busy || quoteState === 'loading'} value={config.copies} onChange={(value) => updateConfig('copies', value)} /></div>
+            <div className="field-label">Paper size<Segmented ariaLabel="Paper size" disabled={busy || quoteState === 'loading'} value={config.paperSize} onChange={(value) => updateConfig('paperSize', value)} options={[{ value: 'A4', label: 'A4' }, { value: 'A3', label: 'A3' }, { value: 'A5', label: 'A5' }]} /></div>
+            <div className="field-label">Colour<Segmented ariaLabel="Colour" disabled={busy || quoteState === 'loading'} value={config.colour} onChange={(value) => updateConfig('colour', value)} options={[{ value: 'BLACK_WHITE', label: 'Black & white' }, { value: 'COLOUR', label: 'Colour' }]} /></div>
+            <div className="field-label">Sides<Segmented ariaLabel="Sides" disabled={busy || quoteState === 'loading'} value={config.sides} onChange={(value) => updateConfig('sides', value)} options={[{ value: 'SINGLE', label: 'Single-sided' }, { value: 'DUPLEX', label: 'Double-sided' }]} /></div>
+            <div className="field-label">Delivery<Segmented ariaLabel="Delivery speed" disabled={busy || quoteState === 'loading'} value={config.deliverySpeed} onChange={(value) => updateConfig('deliverySpeed', value)} options={[{ value: 'STANDARD', label: 'Standard' }, { value: 'EXPRESS', label: 'Express', hint: 'Faster' }]} /></div>
             <div className="option-toggles"><label><input type="checkbox" disabled={busy || quoteState === 'loading'} checked={config.binding} onChange={(event) => updateConfig('binding', event.target.checked)} /> Binding</label><label><input type="checkbox" disabled={busy || quoteState === 'loading'} checked={config.stapling} onChange={(event) => updateConfig('stapling', event.target.checked)} /> Stapling</label><label><input type="checkbox" disabled={busy || quoteState === 'loading'} checked={config.lamination} onChange={(event) => updateConfig('lamination', event.target.checked)} /> Lamination</label></div>
             <button className="button button--secondary quote-button" type="button" disabled={!hasPrintDocument || !configIsValid || quoteState === 'loading'} onClick={requestQuote}>{quoteState === 'loading' ? 'Calculating live quote…' : 'Get live quote'} <Icon name="arrow" /></button>
             {quoteState === 'error' && !error && <p className="quote-error">The pricing service is unavailable. Check your connection and try again.</p>}
@@ -882,9 +883,9 @@ export default function PrintRequestFlow({
   );
 }
 
-export function QuantityStepper({ value, onChange, max = 99, disabled, label }: { value: number; onChange: (value: number) => void; max?: number; disabled?: boolean; label: string }) {
-  return <div className="qty" role="group" aria-label={`Quantity of ${label}`}>
-    <button type="button" aria-label={`Remove one ${label}`} disabled={disabled || value <= 0} onClick={() => onChange(Math.max(0, value - 1))}>−</button>
+export function QuantityStepper({ value, onChange, max = 99, min = 0, disabled, label, ariaLabel }: { value: number; onChange: (value: number) => void; max?: number; min?: number; disabled?: boolean; label: string; ariaLabel?: string }) {
+  return <div className="qty" role="group" aria-label={ariaLabel ?? `Quantity of ${label}`}>
+    <button type="button" aria-label={`Remove one ${label}`} disabled={disabled || value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
     <output aria-live="polite">{value}</output>
     <button type="button" aria-label={`Add one ${label}`} disabled={disabled || value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
   </div>;

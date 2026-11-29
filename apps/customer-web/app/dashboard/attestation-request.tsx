@@ -1,4 +1,5 @@
 'use client';
+import { DayPicker, Segmented, Select } from '../ui';
 
 import { useEffect, useState } from 'react';
 import { detectCurrentAddress, geocodeAddress } from '../geocode';
@@ -290,7 +291,7 @@ export default function AttestationRequestFlow({
   if (booking) {
     return (
       <section className="request-page">
-        <button className="back-link" type="button" onClick={onBack}><span aria-hidden="true">←</span> Back to dashboard</button>
+        <button className="back-link back-link--home" type="button" onClick={onBack}><span aria-hidden="true">←</span> Back to dashboard</button>
         <div className="attest-confirmation" role="status">
           <span className="attest-confirmation__mark" aria-hidden="true">✓</span>
           <h1>Your booking is in.</h1>
@@ -309,7 +310,7 @@ export default function AttestationRequestFlow({
 
   return (
     <section className="request-page">
-      <button className="back-link" type="button" onClick={onBack}><span aria-hidden="true">←</span> Back to dashboard</button>
+      <button className="back-link back-link--home" type="button" onClick={onBack}><span aria-hidden="true">←</span> Back to dashboard</button>
       <div className="request-heading">
         <h1>Arrange a careful return.</h1>
         <p>Choose an attestation service and an available agent. Your original documents will be collected and returned to the addresses you provide.</p>
@@ -326,17 +327,13 @@ export default function AttestationRequestFlow({
             <h2>Service and collection details</h2>
             <p className="form-copy">Select an available agent, then confirm where and when your originals can be collected and returned.</p>
             <div className="attestation-options">
-              <label className="field-label">Attestation service
-                <select value={serviceId} disabled={servicesLoading || !services.length} onChange={(event) => {
-                  setServiceId(event.target.value);
+              <div className="field-label">Attestation service
+                <Select label="Attestation service" ariaLabel="Attestation service" value={serviceId} disabled={servicesLoading || !services.length} placeholder={servicesLoading ? 'Loading services…' : services.length ? 'Choose a service' : 'No services available'} onChange={(next) => {
+                  setServiceId(next);
                   setQuote(null);
                   setError('');
-                }}>
-                  {servicesLoading && <option value="">Loading services…</option>}
-                  {!servicesLoading && !services.length && <option value="">No services available</option>}
-                  {services.map((service) => <option key={service.id} value={service.id}>{service.name}{service.providerName ? ` — ${service.providerName}` : ''}</option>)}
-                </select>
-              </label>
+                }} options={services.map((service) => ({ value: service.id, label: service.name, hint: service.providerName ?? undefined }))} />
+              </div>
 
               {selectedService && <div className="requirements">
                 <strong>Originals to prepare</strong>
@@ -378,17 +375,12 @@ export default function AttestationRequestFlow({
                 <label className="field-label">Contact phone<input type="tel" value={pickupContactPhone} onChange={(event) => setPickupContactPhone(event.target.value)} placeholder="+94 77 123 4567" /></label>
               </div>}
               <div className="booking-fields">
-                <label className="field-label">Pickup date
-                  <input type="date" min={today} value={pickupDate} onChange={(event) => setPickupDate(event.target.value)} />
-                </label>
-                <label className="field-label">Pickup time
-                  <select value={pickupSlot} onChange={(event) => setPickupSlot(event.target.value)}>
-                    <option value="">Choose a time</option>
-                    <option value="09:00-12:00">09:00–12:00</option>
-                    <option value="12:00-15:00">12:00–15:00</option>
-                    <option value="15:00-18:00">15:00–18:00</option>
-                  </select>
-                </label>
+                <div className="field-label">Pickup date
+                  <DayPicker min={today} value={pickupDate} onChange={setPickupDate} ariaLabel="Pickup date" />
+                </div>
+                <div className="field-label">Pickup time
+                  <Segmented ariaLabel="Pickup time" value={pickupSlot} onChange={setPickupSlot} options={[{ value: '09:00-12:00', label: 'Morning', hint: '9–12' }, { value: '12:00-15:00', label: 'Midday', hint: '12–3' }, { value: '15:00-18:00', label: 'Afternoon', hint: '3–6' }]} />
+                </div>
               </div>
               {selectedAgent && !agentHasLocation && <div className="booking-fields">
                 <label className="field-label">Estimated pickup distance (km)

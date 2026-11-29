@@ -10,6 +10,7 @@ describe('RidersController', () => {
       findUnique: jest.fn(),
       upsert: jest.fn(),
     },
+    userRole: { upsert: jest.fn() },
     deliveryAssignment: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -32,14 +33,19 @@ describe('RidersController', () => {
     jest.clearAllMocks();
   });
 
-  it('rejects customer access to rider endpoints', async () => {
-    await expect(
-      controller.register(
-        { user: { id: 'customer-id', roles: ['CUSTOMER'] } },
-        { phone: '+94701234567', vehicleType: 'BIKE' },
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.riderProfile.upsert).not.toHaveBeenCalled();
+  it('lets a signed-in customer (e.g. a Google account) apply to ride: adds the role, application stays pending', async () => {
+    prisma.riderProfile.upsert.mockResolvedValue({ userId: 'customer-id', status: 'PENDING' });
+    await controller.register(
+      { user: { id: 'customer-id', roles: ['CUSTOMER'] } },
+      { phone: '+94701234567', vehicleType: 'BIKE' },
+    );
+    expect(prisma.userRole.upsert).toHaveBeenCalledWith({ where: { userId_role: { userId: 'customer-id', role: 'RIDER' } }, create: { userId: 'customer-id', role: 'RIDER' }, update: {} });
+    expect(prisma.riderProfile.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ status: 'PENDING' }) }));
+  });
+
+  it('still refuses rider work endpoints without a rider profile', async () => {
+    prisma.riderProfile.findUnique.mockResolvedValue(null);
+    await expect(controller.me({ user: { id: 'customer-id', roles: ['CUSTOMER'] } })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('creates rider applications as pending and does not change approval on profile updates', async () => {

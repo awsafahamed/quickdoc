@@ -146,9 +146,21 @@ model Shop {
   /// Billing plan (commission or monthly subscription); null means the default commission rule.
   planId       String?           @db.Uuid
   plan         SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  /// Set when the shop uploads a profile picture; versions the public picture URL.
+  logoUpdatedAt DateTime?
+  logo         ShopLogo?
 
   @@index([ownerId])
   @@index([status, isOpen])
+}
+
+/// Shop profile picture, kept apart from Shop so shop queries never load the image bytes.
+model ShopLogo {
+  shopId    String   @id @db.Uuid
+  mimeType  String   @db.VarChar(40)
+  data      Bytes
+  updatedAt DateTime @updatedAt
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
 }
 
 model ShopStaff {
