@@ -5,6 +5,7 @@ import { ArrayMaxSize, ArrayUnique, IsArray, IsEmail, IsEnum, IsOptional, IsStri
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { deliveryDistanceKm, maxDeliveryDistanceKm } from '../common/geo';
+import { rule } from '../common/platform-rules';
 import { issueHandoverCodes } from '../orders/handover-codes';
 import { loadTracking } from '../orders/tracking';
 import {
@@ -12,7 +13,7 @@ import {
   notifyUsers,
   orderReference,
   serializeOrder,
-  SHOP_COMMISSION_RATE,
+  shopCommissionRate,
   completeDeliveredOrder,
   voidPendingPayment,
 } from '../orders/order-lifecycle';
@@ -342,7 +343,7 @@ export class CustomerController {
     }
     const objectKey = dto.objectKey;
     const stored = await this.storage.verifyUpload(objectKey, dto.sizeBytes, { converted: format.kind === 'image' });
-    return { data: await this.prisma.document.create({ data: { id: randomUUID(), userId: request.user.id, objectKey, name: storedFileName(dto.name, format), mimeType: stored.mimeType, sizeBytes: stored.sizeBytes, pageCount: stored.pageCount, scanStatus: 'VERIFIED', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), updatedAt: new Date() } }) };
+    return { data: await this.prisma.document.create({ data: { id: randomUUID(), userId: request.user.id, objectKey, name: storedFileName(dto.name, format), mimeType: stored.mimeType, sizeBytes: stored.sizeBytes, pageCount: stored.pageCount, scanStatus: 'VERIFIED', expiresAt: new Date(Date.now() + rule('DOCUMENT_RETENTION_DAYS') * 24 * 60 * 60 * 1000), updatedAt: new Date() } }) };
   }
 
   @Get('documents/:id')
@@ -395,7 +396,7 @@ export class CustomerController {
           mimeType: 'application/pdf',
           sizeBytes: catalogDocument.sizeBytes,
           pageCount: catalogDocument.pageCount,
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          expiresAt: new Date(Date.now() + rule('DOCUMENT_RETENTION_DAYS') * 24 * 60 * 60 * 1000),
           updatedAt: new Date(),
         },
       });
@@ -608,7 +609,7 @@ export class CustomerController {
     const printSubtotal = Number((quote.printing + quote.finishing + quote.shopServiceTotal).toFixed(2));
     const deliveryFee = Number((quote.delivery + quote.express).toFixed(2));
     const platformFee = Number((quote.total - printSubtotal - deliveryFee).toFixed(2));
-    const commission = Number((printSubtotal * SHOP_COMMISSION_RATE).toFixed(2));
+    const commission = Number((printSubtotal * shopCommissionRate()).toFixed(2));
     const total = quote.total;
     if (dto.expectedTotal !== undefined && Math.abs(dto.expectedTotal - total) > 0.009) {
       throw new ConflictException(`The price is now LKR ${total.toFixed(2)} (you were shown LKR ${dto.expectedTotal.toFixed(2)}). Review the updated total and place the request again.`);

@@ -258,6 +258,13 @@ export default function PlatformCatalogPage({ onSessionExpired }: { onSessionExp
               <div className={styles.actions}>
                 <button className="primary-action" type="submit" disabled={savingService}>{savingService ? 'Saving…' : adding ? 'Create service' : 'Save changes'}</button>
                 {adding && <button className="secondary-action" type="button" disabled={savingService} onClick={cancelAdd}>Cancel</button>}
+                {!adding && <button className="danger-action" type="button" disabled={savingService} onClick={() => {
+                  if (!window.confirm(`Delete ${form.name}? Services already offered by agents or used in bookings cannot be deleted; turn them off instead.`)) return;
+                  setError(''); setNotice('');
+                  adminRequest(`/admin/catalog/services/${encodeURIComponent(form.code)}`, { method: 'DELETE' })
+                    .then(() => { setNotice('Service deleted.'); setSelectedCode(''); setRefreshKey((key) => key + 1); })
+                    .catch((reason: unknown) => { setError(reason instanceof Error ? reason.message : 'The service could not be deleted.'); if (reason instanceof AdminApiError && reason.status === 401) onSessionExpired(); });
+                }}>Delete</button>}
               </div>
             </form>
           ) : <div className={styles.emptyEditor}>Select a service to review its customer-facing details.</div>}

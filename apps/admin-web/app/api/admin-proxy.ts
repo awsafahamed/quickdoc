@@ -58,7 +58,7 @@ function responseFrom(upstream: Response) {
 export async function forwardAdminRequest(
   request: NextRequest,
   apiPath: string,
-  method: 'GET' | 'PATCH' | 'POST',
+  method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE',
 ) {
   const incomingAccess = request.cookies.get(ACCESS_COOKIE)?.value;
   let refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
@@ -78,7 +78,7 @@ export async function forwardAdminRequest(
   const send = async (accessToken: string) => {
     const headers = new Headers({ Authorization: `Bearer ${accessToken}` });
     let body: ArrayBuffer | undefined;
-    if (method !== 'GET') {
+    if (method !== 'GET' && method !== 'DELETE') {
       body = await request.arrayBuffer();
       const contentType = request.headers.get('content-type');
       if (contentType) headers.set('Content-Type', contentType);

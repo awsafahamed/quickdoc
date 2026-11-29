@@ -1,6 +1,7 @@
 'use client';
 
 import { detectCurrentAddress, geocodeAddress } from './geocode';
+import { OnboardingTour, tourSeen, type TourStep } from './onboarding-tour';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 type View =
@@ -525,18 +526,34 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
       .catch(() => setNoticeCount(0));
   }, [view]);
   const openView = (next: View) => { setView(next); setMobileOpen(false); };
+  // First visit: a guided tour of the workspace (replay any time from the top bar).
+  const tourKey = `quickdoc-shop-tour:${shop.id}`;
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => { if (!tourSeen(tourKey)) setTourOpen(true); }, [tourKey]);
+  const tourSteps: TourStep[] = [
+    { label: 'Welcome', title: `Welcome to QuickDoc, ${shop.name}`, body: shop.status === 'APPROVED' ? 'This short tour shows where everything is. It takes about a minute; you can skip it and replay it any time from “Take the tour”.' : 'Your shop is being reviewed by QuickDoc. While you wait, set up your prices and services so you are ready for your first order. This tour shows you where.', target: '.sidebar-shop', onEnter: () => openView('overview') },
+    { label: 'Overview', title: 'Your day at a glance', body: 'New orders, jobs in production and today’s earnings. Use the switch here to open or close your shop to new orders.', target: '[data-tour="overview"]', onEnter: () => openView('overview') },
+    { label: 'Orders', title: 'Accept and print orders', body: 'New orders arrive here. Accept or decline, open the customer’s file, start printing, then mark it ready so a rider is sent automatically.', target: '[data-tour="orders"]', onEnter: () => openView('orders') },
+    { label: 'Handover', title: 'Hand over to the rider', body: 'When the rider arrives, check their pickup code here before giving them the documents.', target: '[data-tour="delivery"]', onEnter: () => openView('delivery') },
+    { label: 'Prices', title: 'Set your services and prices', body: 'Choose the paper sizes, colour and finishing you offer and your price per printed side. Customers only see shops that offer what they need.', target: '[data-tour="services"]', onEnter: () => openView('services') },
+    { label: 'Catalogue', title: 'Sell ready-made documents', body: 'Upload forms, past papers and other PDFs customers can order printed without having their own file.', target: '[data-tour="catalog"]', onEnter: () => openView('catalog') },
+    { label: 'Earnings', title: 'Track earnings and payouts', body: 'See what each completed order earned you and when QuickDoc pays you out.', target: '[data-tour="earnings"]', onEnter: () => openView('earnings') },
+    { label: 'Profile', title: 'Keep your shop details current', body: 'Your address, phone and map location help customers and riders find you. Update them here if anything changes.', target: '[data-tour="profile"]', onEnter: () => openView('profile') },
+    { label: 'Done', title: 'You’re ready', body: 'Start by checking your prices in Services & pricing. Need help? Open Help & support, or replay this tour from the top bar.', target: '[data-tour="services"]', onEnter: () => openView('services') },
+  ];
   return <div className={`portal ${collapsed ? 'portal--collapsed' : ''}`} data-theme={theme}>
+    <OnboardingTour steps={tourSteps} storageKey={tourKey} open={tourOpen} onClose={() => setTourOpen(false)} />
     {mobileOpen && <button className="mobile-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}>
       <div className="sidebar-top"><a className="brand" href="#" onClick={(event) => { event.preventDefault(); openView('overview'); }} aria-label="QuickDoc overview"><span className="brand-mark">q</span><span className="brand-name">quickdoc</span></a><button className="collapse-button" type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}><span /></button></div>
       <div className="sidebar-shop"><span className="shop-avatar">{initials(shop.name)}</span><span className="sidebar-shop-text"><strong>{shop.name}</strong><small>{shop.status === 'APPROVED' ? 'Verified shop' : 'Pending review'}</small></span><span className={`online-dot ${shop.isOpen ? 'online-dot--on' : ''}`} title={shop.isOpen ? 'Accepting orders' : 'Closed to orders'} /></div>
       <nav className="primary-nav" aria-label="Main navigation">
-        {navGroups.map((group) => <div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map((item) => <button key={item.id} type="button" className={`nav-item ${view === item.id ? 'nav-item--active' : ''}`} onClick={() => openView(item.id)} title={collapsed ? item.label : undefined} aria-current={view === item.id ? 'page' : undefined}><Icon name={item.icon} /><span>{item.label}</span>{item.id === 'orders' && <span className="nav-indicator" />}</button>)}</div>)}
+        {navGroups.map((group) => <div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map((item) => <button key={item.id} type="button" data-tour={item.id} className={`nav-item ${view === item.id ? 'nav-item--active' : ''}`} onClick={() => openView(item.id)} title={collapsed ? item.label : undefined} aria-current={view === item.id ? 'page' : undefined}><Icon name={item.icon} /><span>{item.label}</span>{item.id === 'orders' && <span className="nav-indicator" />}</button>)}</div>)}
       </nav>
       <div className="sidebar-bottom"><button className="nav-item" type="button" onClick={() => setTheme((value) => value === 'light' ? 'dark' : 'light')} title={collapsed ? `Switch to ${theme === 'light' ? 'dark' : 'light'} mode` : undefined}><Icon name={theme === 'light' ? 'moon' : 'sun'} /><span>{theme === 'light' ? 'Dark appearance' : 'Light appearance'}</span></button><button className="profile-link" type="button" onClick={() => openView('profile')}><span className="profile-avatar">{initials(shop.name)}</span><span className="profile-label"><strong>{shop.name}</strong><small>Shop owner</small></span><span className="profile-more">···</span></button></div>
     </aside>
     <main className="portal-main">
-      <header className="topbar"><button className="mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" /></button><div className="page-context"><span>Shop workspace</span><i>/</i><strong>{pageName}</strong></div><div className="topbar-actions"><button className="icon-button notification-trigger" type="button" aria-label={`Notifications${noticeCount ? `, ${noticeCount} unread` : ''}`} onClick={() => openView('notifications')}><Icon name="bell" />{noticeCount > 0 && <span className="notification-count">{noticeCount > 9 ? '9+' : noticeCount}</span>}</button><span className="topbar-separator" /><button className="topbar-shop" type="button" onClick={() => openView('profile')}><span className="profile-avatar">{initials(shop.name)}</span><span>{shop.name}</span></button><button className="icon-button signout-button" type="button" aria-label="Sign out" onClick={onSignOut}><Icon name="logout" /></button></div></header>
+      <header className="topbar"><button className="mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Icon name="menu" /></button><div className="page-context"><span>Shop workspace</span><i>/</i><strong>{pageName}</strong></div><div className="topbar-actions"><button className="tour-launch" type="button" onClick={() => setTourOpen(true)} aria-label="Take the tour"><span className="tour-launch__long">Take the tour</span><span className="tour-launch__short">Tour</span></button><button className="icon-button notification-trigger" type="button" aria-label={`Notifications${noticeCount ? `, ${noticeCount} unread` : ''}`} onClick={() => openView('notifications')}><Icon name="bell" />{noticeCount > 0 && <span className="notification-count">{noticeCount > 9 ? '9+' : noticeCount}</span>}</button><span className="topbar-separator" /><button className="topbar-shop" type="button" onClick={() => openView('profile')}><span className="profile-avatar">{initials(shop.name)}</span><span>{shop.name}</span></button><button className="icon-button signout-button" type="button" aria-label="Sign out" onClick={onSignOut}><Icon name="logout" /></button></div></header>
       {view === 'overview' && <DashboardPage shop={shop} onShopUpdate={setShop} onNavigate={openView} />}
       {view === 'orders' && <OrdersPage />}
       {view === 'delivery' && <DeliveryPage />}

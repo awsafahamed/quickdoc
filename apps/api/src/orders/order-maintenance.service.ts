@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { PrismaService } from '../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 import { randomUUID } from 'node:crypto';
-import { acceptanceTimeoutMs, AUTO_COMPLETE_AFTER_MS, completeDeliveredOrder, notifyUsers, voidPendingPayment } from './order-lifecycle';
+import { acceptanceTimeoutMs, autoCompleteAfterMs, completeDeliveredOrder, notifyUsers, voidPendingPayment } from './order-lifecycle';
 
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const BATCH_SIZE = 50;
@@ -59,7 +59,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
 
   async autoCompleteDeliveredOrders(now = new Date()): Promise<number> {
     const due = await this.prisma.order.findMany({
-      where: { status: 'DELIVERED', updatedAt: { lte: new Date(now.getTime() - AUTO_COMPLETE_AFTER_MS) } },
+      where: { status: 'DELIVERED', updatedAt: { lte: new Date(now.getTime() - autoCompleteAfterMs()) } },
       select: { id: true, reference: true, customerId: true },
       take: BATCH_SIZE,
     });
@@ -71,7 +71,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
           transaction,
           order.id,
           order.customerId,
-          'Completed automatically 48 hours after confirmed delivery',
+          `Completed automatically ${Math.round(autoCompleteAfterMs() / 3600000)} hours after confirmed delivery`,
         );
         if (changed) {
           await notifyUsers(

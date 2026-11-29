@@ -1,18 +1,22 @@
 import type { Order, OrderStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { decryptHandoverCode } from './handover-codes';
+import { rule } from '../common/platform-rules';
 
 type Tx = Prisma.TransactionClient;
 
-/** Platform commission on the shop's print subtotal. */
-export const SHOP_COMMISSION_RATE = 0.1;
+/** Platform commission on the shop's print subtotal (Admin → Business rules). */
+export function shopCommissionRate(): number {
+  return rule('SHOP_COMMISSION_RATE');
+}
 /** Delivered orders the customer has not confirmed are completed automatically after this. */
-export const AUTO_COMPLETE_AFTER_MS = 48 * 60 * 60 * 1000;
+export function autoCompleteAfterMs(): number {
+  return rule('AUTO_COMPLETE_HOURS') * 60 * 60 * 1000;
+}
 
 /** Orders a shop has not accepted within this window are cancelled so customers are not left waiting. */
 export function acceptanceTimeoutMs(): number {
-  const hours = Number(process.env.SHOP_ACCEPTANCE_TIMEOUT_HOURS);
-  return (Number.isFinite(hours) && hours > 0 ? hours : 24) * 60 * 60 * 1000;
+  return rule('SHOP_ACCEPTANCE_TIMEOUT_HOURS') * 60 * 60 * 1000;
 }
 
 const money = (value: number) => Math.round(value * 100) / 100;
