@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import { ThemeToggle } from '../theme';
 
 /** Opened from the password-reset email sent to riders. */
 export default function RiderResetPasswordPage() {
@@ -33,7 +34,7 @@ export default function RiderResetPasswordPage() {
     } finally { setBusy(false); }
   };
 
-  return <main className="rider-registration rider-reset">
+  return <main className="rider-registration rider-reset"><ThemeToggle className="theme-toggle--corner" />
     <section className="rider-registration-copy"><span className="registration-mark"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></span><p>RIDER PORTAL</p><h1>{complete ? 'You’re all set.' : 'Choose a new password.'}</h1><p>Reset links are single-use and expire after 30 minutes.</p></section>
     <section className="rider-registration-panel">
       <p className="step-label">Account recovery</p>

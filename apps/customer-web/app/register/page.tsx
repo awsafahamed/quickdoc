@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import { ThemeToggle } from '../theme';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
 import { isInternationalPhone, PhoneInput } from '../phone-input';
@@ -54,7 +55,7 @@ export default function CustomerRegisterPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
+      <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div><ThemeToggle className="theme-toggle--corner" />
       <section className="auth-panel auth-panel--register">
         <p className="section-label">Create customer account</p>
         <h1>Join QuickDoc.</h1>

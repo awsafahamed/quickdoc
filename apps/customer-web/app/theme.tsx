@@ -6,6 +6,7 @@
  * status bar follows the theme too.
  */
 import { useEffect, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 const KEY = 'quickdoc-theme';
@@ -16,7 +17,7 @@ export function resolvedTheme(): 'light' | 'dark' {
 }
 
 function readChoice(): ThemeChoice {
-  try { const value = localStorage.getItem(KEY); return value === 'light' || value === 'dark' ? value : 'system'; } catch { return 'system'; }
+  try { const value = localStorage.getItem(KEY); return value === 'dark' || value === 'system' ? value : 'light'; } catch { return 'light'; }
 }
 
 function apply(choice: ThemeChoice) {
@@ -51,7 +52,7 @@ export function ThemeSync() {
 
 /** Current choice plus a setter, for the appearance setting. */
 export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
-  const [choice, setChoice] = useState<ThemeChoice>('system');
+  const [choice, setChoice] = useState<ThemeChoice>('light');
   useEffect(() => setChoice(readChoice()), []);
   return [choice, (next) => {
     try { localStorage.setItem(KEY, next); } catch { /* private mode: still apply for this visit */ }
@@ -70,4 +71,14 @@ export function useResolvedTheme(): 'light' | 'dark' {
     return () => window.removeEventListener('quickdoc-theme', onTheme);
   }, []);
   return theme;
+}
+
+/** One-tap light/dark switch for the top bar (and the sign-in screens). */
+export function ThemeToggle({ className }: { className?: string }) {
+  const [, setChoice] = useThemeChoice();
+  const theme = useResolvedTheme();
+  const dark = theme === 'dark';
+  return <button type="button" className={`theme-toggle ${className ?? ''}`} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={() => setChoice(dark ? 'light' : 'dark')}>
+    {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+  </button>;
 }

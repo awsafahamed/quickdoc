@@ -985,3 +985,11 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 :root[data-theme="dark"] .avatar, :root[data-theme="dark"] .topbar__avatar, :root[data-theme="dark"] .profile-large-avatar { color: #6ee7b7; background: var(--green-soft); }
 :root[data-theme="dark"] .sidebar { background: var(--card); border-color: var(--line); }
 :root[data-theme="dark"] .order-row:hover { background: var(--card-2); }
+
+/* Light / dark toggle */
+.theme-toggle { display: grid; flex: none; place-items: center; width: 38px; height: 38px; color: var(--ink); background: var(--card-2); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; transition: transform .2s var(--ease-spring, ease), background .15s ease; }
+.theme-toggle svg { width: 18px; height: 18px; }
+.theme-toggle:active { transform: scale(.9) rotate(-20deg); }
+.theme-toggle:focus-visible { outline: 3px solid #155eef55; outline-offset: 2px; }
+.theme-toggle--corner { position: fixed; z-index: 50; top: calc(14px + env(safe-area-inset-top)); right: 14px; background: var(--card); box-shadow: 0 4px 14px rgba(16, 24, 40, .10); }
+.topbar__actions { gap: 8px; }
