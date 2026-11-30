@@ -470,6 +470,8 @@ model Notification {
   pushedAt  DateTime?
   /// Which app this is for ('RIDER', 'CUSTOMER'); null means every app the person uses.
   audience  String?   @db.VarChar(10)
+  /// True for admin announcements sent to many people; sent after urgent alerts such as delivery requests.
+  bulk      Boolean   @default(false)
   User      User      @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])

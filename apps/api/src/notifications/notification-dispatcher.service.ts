@@ -9,6 +9,8 @@ const TICK_MS = 1500;
 /** Notifications older than this are never pushed (a long outage should not replay old alerts). */
 const MAX_AGE_MINUTES = 15;
 const BATCH_SIZE = 100;
+/** People whose phones are contacted at the same time. */
+const PUSH_CONCURRENCY = 10;
 /** More than this many alerts for one person in one tick are folded into a single summary. */
 const SUMMARY_AFTER = 3;
 
@@ -57,7 +59,7 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
         WHERE id IN (
           SELECT id FROM "Notification"
           WHERE "pushedAt" IS NULL AND "createdAt" >= (now() AT TIME ZONE 'UTC') - make_interval(mins => ${MAX_AGE_MINUTES}::int)
-          ORDER BY "createdAt" LIMIT ${BATCH_SIZE} FOR UPDATE SKIP LOCKED)
+          ORDER BY bulk ASC, "createdAt" LIMIT ${BATCH_SIZE} FOR UPDATE SKIP LOCKED)
         RETURNING id, "userId", title, body, audience`;
       if (!claimed.length) return 0;
       await this.deliver(claimed);
@@ -82,9 +84,9 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
     const devices = await this.prisma.deviceToken.findMany({ where: { userId: { in: [...byUser.keys()] } }, select: { userId: true, token: true, app: true } });
     if (!devices.length) return;
     const dead = new Set<string>();
-    for (const [userId, list] of byUser) {
+    const sendToUser = async (userId: string, list: ClaimedNotification[]) => {
       const mine = devices.filter((device) => device.userId === userId);
-      if (!mine.length) continue;
+      if (!mine.length) return;
       const messages = list.length > SUMMARY_AFTER
         ? [{ title: 'QuickDoc', body: `You have ${list.length} new updates.`, audience: null as string | null }]
         : list.map((row) => ({ title: row.title, body: row.body, audience: row.audience }));
@@ -92,6 +94,11 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
         const tokens = mine.filter((device) => !message.audience || device.app === message.audience.toLowerCase()).map((device) => device.token);
         for (const token of await this.push.send(tokens, { title: message.title, body: message.body })) dead.add(token);
       }
+    };
+    // Several people at a time, so a large announcement does not hold up urgent delivery requests.
+    const entries = [...byUser];
+    for (let index = 0; index < entries.length; index += PUSH_CONCURRENCY) {
+      await Promise.all(entries.slice(index, index + PUSH_CONCURRENCY).map(([userId, list]) => sendToUser(userId, list)));
     }
     if (dead.size) await this.prisma.deviceToken.deleteMany({ where: { token: { in: [...dead] } } });
   }
