@@ -45,7 +45,7 @@ html, body { min-height: 100%; background: var(--surface); }
   body { background: var(--surface); }
   .rider-sidebar, .rider-menu, .mobile-backdrop, .breadcrumb, .rider-sign-out { display: none !important; }
   .rider-main { width: 100%; margin: 0; }
-  .topbar { position: sticky; top: 0; z-index: 20; height: calc(56px + var(--safe-top)) !important; padding: var(--safe-top) 16px 0 !important; background: #ffffffeb !important; backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); }
+  .topbar { position: sticky; top: 0; z-index: 35; height: calc(56px + var(--safe-top)) !important; padding: var(--safe-top) 16px 0 !important; background: #ffffffeb !important; backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); }
   .app-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .app-title img { width: 26px; height: 26px; object-fit: contain; object-position: left; }
   .app-title strong { overflow: hidden; font-size: 17px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
