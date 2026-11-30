@@ -3,6 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import './live-map.css';
 import { resolvedTheme, useResolvedTheme } from './theme';
+import { mapStyle } from './map-style';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLngExpression, Map as LeafletMap, Marker, Polyline } from 'leaflet';
 
@@ -34,17 +35,9 @@ type Props = {
   minimal?: boolean;
 };
 
-// Map tiles. Default: OpenStreetMap standard tiles, which need no key (dark mode darkens them with a
-// CSS filter). For the muted look, set NEXT_PUBLIC_MAP_TILE_URL (light) and NEXT_PUBLIC_MAP_TILE_URL_DARK
-// to a tile URL template from your tile provider (it may include that provider's key), and
-// NEXT_PUBLIC_MAP_ATTRIBUTION for its credit line.
-const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const CUSTOM_LIGHT = process.env.NEXT_PUBLIC_MAP_TILE_URL || '';
-const CUSTOM_DARK = process.env.NEXT_PUBLIC_MAP_TILE_URL_DARK || '';
-const TILE_URLS = { light: CUSTOM_LIGHT || DEFAULT_TILES, dark: CUSTOM_DARK || CUSTOM_LIGHT || DEFAULT_TILES };
-// Light tiles shown in dark mode get darkened with CSS; a dedicated dark tile URL does not.
-const DARKEN_IN_DARK_MODE = !CUSTOM_DARK;
-const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const TILE_URLS = { light: mapStyle.light, dark: mapStyle.dark };
+const DARKEN_IN_DARK_MODE = !mapStyle.dedicatedDark;
+const TILE_ATTRIBUTION = mapStyle.attribution;
 
 const glyphs: Record<MapMarker['kind'], string> = {
   rider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z"/></svg>',

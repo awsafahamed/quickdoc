@@ -207,7 +207,12 @@ The pictures on the maps (the streets) and the address lookup are two separate t
 
 The Google key is **not** used for the map pictures, so adding it does not change how the map looks.
 
-Muted map styles such as CARTO Positron / Dark Matter now require their own free key. If you want that look, request the key from the provider, then set `NEXT_PUBLIC_MAP_TILE_URL` (light) and `NEXT_PUBLIC_MAP_TILE_URL_DARK` (dark) in the Vercel projects for **customer-web**, **rider-web** and **admin-web** to the provider's tile URL template (including the key it gives you), and `NEXT_PUBLIC_MAP_ATTRIBUTION` to its credit line. Redeploy afterwards: `NEXT_PUBLIC_` values are baked in at build time. A tile key is public by nature (browsers must send it), so restrict it by domain if the provider allows. A tile URL without a valid key shows an "API KEY REQUIRED" watermark across the map.
+Styled maps that follow the light/dark theme: pick **MapTiler** or **Stadia Maps**, create a free key, then set these in the Vercel projects for **customer-web**, **rider-web** and **admin-web** and redeploy (`NEXT_PUBLIC_` values are baked in at build time):
+
+- `NEXT_PUBLIC_MAP_PROVIDER` = `maptiler` (or `stadia`)
+- `NEXT_PUBLIC_MAP_KEY` = your key (public by nature, so restrict it to your domains in the provider's dashboard)
+
+MapTiler uses its muted *Dataviz Light* and *Dataviz Dark* styles; Stadia uses *Alidade Smooth* and *Alidade Smooth Dark*. Credits are added automatically. Without these variables the maps stay on OpenStreetMap. Advanced: `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_TILE_URL_DARK` and `NEXT_PUBLIC_MAP_ATTRIBUTION` still work for any other provider.
 
 ## Live delivery tracking
 

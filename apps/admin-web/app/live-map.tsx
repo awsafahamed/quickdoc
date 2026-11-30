@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import './live-map.css';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLngExpression, Map as LeafletMap, Marker, Polyline } from 'leaflet';
+import { mapStyle } from './map-style';
 
 export type MapMarker = {
   id: string;
@@ -33,10 +34,8 @@ type Props = {
   minimal?: boolean;
 };
 
-// Map tiles: OpenStreetMap by default (no key needed). Set NEXT_PUBLIC_MAP_TILE_URL to a tile URL
-// template from your tile provider (it may include that provider's key) for a different style.
-const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const TILE_URL = mapStyle.light;
+const TILE_ATTRIBUTION = mapStyle.attribution;
 
 const glyphs: Record<MapMarker['kind'], string> = {
   rider: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z"/></svg>',
