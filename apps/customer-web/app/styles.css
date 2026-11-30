@@ -511,7 +511,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   body { background: var(--surface); }
   .sidebar, .sidebar--open, .mobile-menu, .nav-backdrop, .breadcrumb { display: none !important; }
   .portal-main { width: 100%; margin-left: 0; }
-  .topbar { position: sticky; top: 0; z-index: 20; height: calc(56px + var(--safe-top)); padding: var(--safe-top) 16px 0; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); }
+  .topbar { position: sticky; top: 0; z-index: 35; height: calc(56px + var(--safe-top)); padding: var(--safe-top) 16px 0; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); }
   .app-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .app-title img { width: 26px; height: 26px; object-fit: contain; object-position: left; }
   .app-title strong { overflow: hidden; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
@@ -833,7 +833,7 @@ textarea, input, select, button { font-family: inherit; }
 .lucide { flex: none; }
 
 .home { display: grid; gap: 18px; }
-.home-hero { position: relative; height: clamp(320px, 52vh, 460px); overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1px var(--glass-edge), 0 18px 40px rgba(23, 33, 43, .12); }
+.home-hero { position: relative; isolation: isolate; height: clamp(320px, 52vh, 460px); overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1px var(--glass-edge), 0 18px 40px rgba(23, 33, 43, .12); }
 .home-hero__map, .home-hero__map .live-map__canvas { position: absolute; inset: 0; height: 100%; min-height: 0; border-radius: 0; }
 .home-hero__top { position: absolute; z-index: 600; top: 12px; right: 12px; left: 12px; padding: 14px 14px 12px; border-radius: 22px; }
 .home-hero__date { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
