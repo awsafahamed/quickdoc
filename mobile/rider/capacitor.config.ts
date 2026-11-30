@@ -19,7 +19,10 @@ const config: CapacitorConfig = {
   ios: { contentInset: 'never', limitsNavigationsToAppBoundDomains: false },
   plugins: {
     SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#ffffff', showSpinner: false, androidScaleType: 'CENTER_CROP' },
-    StatusBar: { style: 'LIGHT', backgroundColor: '#ffffff', overlaysWebView: false },
+    // The app draws edge to edge (see MainActivity): transparent status bar over the page. Icon colour
+    // follows the theme at run time. The page handles the insets itself, so Capacitor's own is off.
+    StatusBar: { style: 'LIGHT', overlaysWebView: true },
+    SystemBars: { insetsHandling: 'disable' },
   },
 };
 

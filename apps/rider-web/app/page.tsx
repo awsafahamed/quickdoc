@@ -4,7 +4,8 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from './theme';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
-import { currentPosition, startGoogleSignIn, watchPosition } from './native';
+import { currentPosition, registerForPush, startGoogleSignIn, unregisterPush, watchPosition } from './native';
+import { startLive } from './live';
 import { confirmDialog, Segmented, toast } from './ui';
 import { Bell, Bike, Check, ChevronRight, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 import { useThemeChoice, type ThemeChoice } from './theme';
@@ -44,6 +45,14 @@ type RiderOffer = {
 };
 
 type Position = { latitude: number; longitude: number; accuracy?: number; heading?: number | null; speed?: number | null; at: number };
+/** Vehicle types a rider can register with. */
+const VEHICLE_OPTIONS = [
+  { value: 'BICYCLE', label: 'Bicycle' },
+  { value: 'BIKE', label: 'Motorbike' },
+  { value: 'TUK', label: 'Tuk' },
+  { value: 'CAR', label: 'Car' },
+];
+const VEHICLE_LABELS: Record<string, string> = Object.fromEntries(VEHICLE_OPTIONS.map((option) => [option.value, option.label]));
 const ACTIVE_STATUSES = ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'];
 
 function addressPoint(address: unknown): { latitude: number; longitude: number } | null {
@@ -228,12 +237,22 @@ export default function RiderPortal() {
     void loadWorkspace();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void loadWorkspace();
-    }, 30000);
+    }, 15000);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
   }, [profile, reloadKey]);
+
+  // Instant updates: a new delivery request or order change refreshes the workspace within a second,
+  // and the phone gets a push alert even when the app is closed.
+  const signedIn = Boolean(profile);
+  useEffect(() => {
+    if (!signedIn) return;
+    const getToken = () => window.sessionStorage.getItem('rider-access-token');
+    void registerForPush(API_URL, 'rider', getToken);
+    return startLive({ apiBase: API_URL, getToken, onSignal: () => setReloadKey((key) => key + 1) });
+  }, [signedIn]);
 
   const [position, setPosition] = useState<Position | null>(null);
   // Street address at the rider's position, refreshed when they move ~300 m or every 3 minutes.
@@ -338,6 +357,8 @@ export default function RiderPortal() {
   const signOut = async () => {
     const refreshToken = window.localStorage.getItem('rider-refresh-token');
     let signOutError = '';
+    // Stop alerts for this phone before the sign-in is removed.
+    await unregisterPush(API_URL, window.sessionStorage.getItem('rider-access-token'));
     try {
       if (refreshToken) {
         await riderRequest('/auth/logout', { method: 'POST', bodyData: { refreshToken } });
@@ -638,7 +659,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
-          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={[{ value: 'BIKE', label: 'Bike' }, { value: 'TUK', label: 'Tuk' }, { value: 'CAR', label: 'Car' }]} /></div></>}
+          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={VEHICLE_OPTIONS} /></div></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
           {mode === 'register' && regStep === 2 && <button className="rider-auth-back" type="button" disabled={submitting} onClick={() => { setRegStep(1); setError(''); }}>← Back to account details</button>}
           <button type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'register' ? (regStep === 1 ? 'Next →' : 'Create rider account') : mode === 'complete' ? 'Save rider application' : 'Sign in'}</button>
@@ -968,7 +989,7 @@ function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: Ride
       setBusy(false);
     }
   };
-  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><RiderProfileCard profile={profile} /><AppearanceSetting /><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={[{ value: 'BIKE', label: 'Bike' }, { value: 'TUK', label: 'Tuk' }, { value: 'CAR', label: 'Car' }]} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
+  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><RiderProfileCard profile={profile} /><AppearanceSetting /><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={VEHICLE_OPTIONS} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
 }
 
 type RiderStats = { name: string; email: string | null; memberSince: string | null; totalRides: number; deliveries: number; documentRuns: number; rating: number | null; ratingCount: number };
@@ -979,7 +1000,7 @@ function RiderProfileCard({ profile }: { profile: RiderProfile }) {
   useEffect(() => { riderRequest<RiderStats>('/riders/me/stats').then(setStats).catch(() => setStats(null)); }, []);
   const name = stats?.name ?? 'Rider';
   const initials = name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'R';
-  const vehicle = ({ BIKE: 'Bike', TUK: 'Tuk', CAR: 'Car' } as Record<string, string>)[profile.vehicleType ?? ''] ?? 'Vehicle';
+  const vehicle = VEHICLE_LABELS[profile.vehicleType ?? ''] ?? 'Vehicle';
   const since = stats?.memberSince ? new Date(stats.memberSince).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : null;
   return <section className="rider-id">
     <div className="rider-id__top">
@@ -1047,7 +1068,13 @@ function DocumentJobs({ mode, onAccepted }: { mode: 'open' | 'mine'; onAccepted?
     try { setJobs(await riderRequest<CourierJob[]>(`/riders/courier-tasks/${mode}`)); setError(''); }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Document jobs could not be loaded.'); }
   }, [mode]);
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 20000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 15000);
+    const onLive = () => void load();
+    window.addEventListener('quickdoc-live', onLive);
+    return () => { window.clearInterval(timer); window.removeEventListener('quickdoc-live', onLive); };
+  }, [load]);
   const act = async (job: CourierJob, action: 'accept' | 'collect' | 'deliver' | 'release', success: string) => {
     setBusyId(job.id); setError(''); setNotice('');
     try {

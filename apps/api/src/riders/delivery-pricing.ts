@@ -1,4 +1,4 @@
-export type VehicleTier = 'FLASH_BIKE' | 'FLASH_TUK' | 'FLASH_CAR';
+export type VehicleTier = 'FLASH_BICYCLE' | 'FLASH_BIKE' | 'FLASH_TUK' | 'FLASH_CAR';
 
 export interface DeliveryFareRequest {
   tier: VehicleTier;
@@ -18,6 +18,7 @@ export interface DeliveryFare {
 }
 
 const TIERS = {
+  FLASH_BICYCLE: { base: 120, perKm: 45 },
   FLASH_BIKE: { base: 180, perKm: 55 },
   FLASH_TUK: { base: 250, perKm: 100 },
   FLASH_CAR: { base: 380, perKm: 145 },

@@ -2,7 +2,7 @@ import type { AttestationJob, CourierTask, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { distanceInKm } from '../common/geo';
 import { rule } from '../common/platform-rules';
-import { RIDER_LOCATION_MAX_AGE_MS } from '../orders/dispatch';
+import { riderLocationMaxAgeMs } from '../orders/dispatch';
 import { decryptHandoverCode, encryptHandoverCode, generateHandoverCode, hashHandoverCode } from '../orders/handover-codes';
 import { notifyUsers } from '../orders/order-lifecycle';
 
@@ -59,7 +59,7 @@ async function notifyNearbyRiders(tx: Tx, task: CourierTask, reference: string) 
   const riders = await tx.riderProfile.findMany({
     where: {
       status: 'APPROVED',
-      RiderAvailability: { is: { online: true, latitude: { not: null }, longitude: { not: null }, updatedAt: { gte: new Date(Date.now() - RIDER_LOCATION_MAX_AGE_MS) } } },
+      RiderAvailability: { is: { online: true, latitude: { not: null }, longitude: { not: null }, updatedAt: { gte: new Date(Date.now() - riderLocationMaxAgeMs()) } } },
     },
     select: { userId: true, RiderAvailability: { select: { latitude: true, longitude: true } } },
   });
@@ -71,7 +71,7 @@ async function notifyNearbyRiders(tx: Tx, task: CourierTask, reference: string) 
       && distanceInKm(from.latitude, from.longitude, Number(location.latitude), Number(location.longitude)) <= radius;
   });
   const label = task.kind === 'ATTESTATION_PICKUP' ? 'Document pickup available' : 'Document return available';
-  await notifyUsers(tx, nearby.map((rider) => rider.userId), label, `Attestation ${reference}: collect originals and earn LKR ${riderEarnings(task).toFixed(2)}. Open delivery requests to accept.`);
+  await notifyUsers(tx, nearby.map((rider) => rider.userId), label, `Attestation ${reference}: collect originals and earn LKR ${riderEarnings(task).toFixed(2)}. Open delivery requests to accept.`, 'RIDER');
 }
 
 export async function cancelCourierTasks(tx: Tx, jobId: string) {

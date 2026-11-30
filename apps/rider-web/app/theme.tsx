@@ -33,8 +33,8 @@ function apply(choice: ThemeChoice) {
   // Native status bar (Capacitor). Style DARK = light text, for a dark background.
   const cap = (window as unknown as { Capacitor?: { nativePromise?: (plugin: string, method: string, options?: unknown) => Promise<unknown>; PluginHeaders?: { name: string }[] } }).Capacitor;
   if (cap?.nativePromise && (cap.PluginHeaders ?? []).some((plugin) => plugin.name === 'StatusBar')) {
+    // The app draws under a transparent status bar, so only the icon colour changes (light icons on dark).
     void cap.nativePromise('StatusBar', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' }).catch(() => undefined);
-    void cap.nativePromise('StatusBar', 'setBackgroundColor', { color: COLORS[theme] }).catch(() => undefined);
   }
 }
 

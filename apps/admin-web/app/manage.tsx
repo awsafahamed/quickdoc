@@ -366,7 +366,7 @@ export function RiderDrawer({ rider, onClose, onChanged, onSessionExpired }: Exp
     <Section title="Rider details">
       <form className="drawer-form" onSubmit={(event) => { event.preventDefault(); void action.run(`/admin/riders/${rider.userId}`, { method: 'PATCH', body: JSON.stringify({ ...form, phone: form.phone || undefined }) }, 'Rider saved.').then((result) => { if (result) onChanged(); }); }}>
         <Field label="Phone" hint="International format, e.g. +94771234567"><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
-        <Field label="Vehicle"><select value={form.vehicleType} onChange={(event) => setForm({ ...form, vehicleType: event.target.value })}><option value="BIKE">Bike</option><option value="TUK">Tuk</option><option value="CAR">Car</option></select></Field>
+        <Field label="Vehicle"><select value={form.vehicleType} onChange={(event) => setForm({ ...form, vehicleType: event.target.value })}><option value="BICYCLE">Bicycle</option><option value="BIKE">Motorbike</option><option value="TUK">Tuk</option><option value="CAR">Car</option></select></Field>
         <Field label="Registration"><input value={form.registration} onChange={(event) => setForm({ ...form, registration: event.target.value })} /></Field>
         <div className="drawer-actions"><button className="primary-action" disabled={action.busy}>Save rider</button></div>
       </form>

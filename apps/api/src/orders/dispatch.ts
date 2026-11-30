@@ -7,7 +7,13 @@ type Tx = Prisma.TransactionClient;
 
 /** Riders within this distance of the shop are offered a ready order (Admin → Business rules). */
 export const riderDispatchRadiusKm = () => rule('RIDER_DISPATCH_RADIUS_KM');
-export const RIDER_LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
+/**
+ * How recent a rider's last location must be to be offered work (Admin → Business rules). This is
+ * deliberately generous: a rider who closed the app is still online and is woken by a phone alert,
+ * so their last known position is used; offers go to every nearby rider and the first to accept wins.
+ */
+export const riderLocationMaxAgeMs = () => rule('RIDER_LOCATION_MAX_AGE_HOURS') * 60 * 60 * 1000;
+export const BICYCLE = 'BICYCLE';
 
 /**
  * Offers a ready order to approved, online, idle riders within range of the shop.
@@ -16,7 +22,7 @@ export const RIDER_LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
  */
 export async function offerToNearbyRiders(
   transaction: Tx,
-  order: Pick<Order, 'id' | 'reference' | 'deliveryFee'>,
+  order: Pick<Order, 'id' | 'reference' | 'deliveryFee'> & { deliveryDistanceKm?: Order['deliveryDistanceKm'] },
   shop: Pick<Shop, 'latitude' | 'longitude'>,
 ): Promise<number> {
   const riders = await transaction.riderProfile.findMany({
@@ -27,7 +33,7 @@ export async function offerToNearbyRiders(
           online: true,
           latitude: { not: null },
           longitude: { not: null },
-          updatedAt: { gte: new Date(Date.now() - RIDER_LOCATION_MAX_AGE_MS) },
+          updatedAt: { gte: new Date(Date.now() - riderLocationMaxAgeMs()) },
         },
       },
       DeliveryAssignment: {
@@ -39,17 +45,31 @@ export async function offerToNearbyRiders(
     },
     select: {
       userId: true,
+      vehicleType: true,
       RiderAvailability: { select: { latitude: true, longitude: true } },
     },
   });
   const shopLatitude = Number(shop.latitude);
   const shopLongitude = Number(shop.longitude);
-  const nearby = riders.flatMap((rider) => {
+  // Bicycles only take short jobs, so the trip length is needed only when one is a candidate.
+  let tripKm: number | undefined;
+  const tripLength = async () => {
+    if (tripKm === undefined) {
+      const known = order.deliveryDistanceKm ?? (await transaction.order.findUnique({ where: { id: order.id }, select: { deliveryDistanceKm: true } }))?.deliveryDistanceKm;
+      tripKm = Number(known ?? 0);
+    }
+    return tripKm;
+  };
+  const nearby: { riderId: string; distance: number }[] = [];
+  for (const rider of riders) {
     const location = rider.RiderAvailability;
-    if (location?.latitude == null || location.longitude == null) return [];
+    if (location?.latitude == null || location.longitude == null) continue;
     const distance = distanceInKm(shopLatitude, shopLongitude, Number(location.latitude), Number(location.longitude));
-    return distance <= riderDispatchRadiusKm() ? [{ riderId: rider.userId, distance }] : [];
-  }).sort((left, right) => left.distance - right.distance);
+    if (distance > riderDispatchRadiusKm()) continue;
+    if (rider.vehicleType === BICYCLE && distance + (await tripLength()) > rule('BICYCLE_MAX_DISTANCE_KM')) continue;
+    nearby.push({ riderId: rider.userId, distance });
+  }
+  nearby.sort((left, right) => left.distance - right.distance);
 
   if (!nearby.length) return 0;
   const now = new Date();
@@ -71,6 +91,7 @@ export async function offerToNearbyRiders(
       userId: riderId,
       title: 'Nearby delivery available',
       body: `Order ${order.reference} is ready for delivery. Open delivery requests to review it.`,
+      audience: 'RIDER',
       createdAt: now,
     })),
   });

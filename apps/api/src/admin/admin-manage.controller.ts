@@ -99,7 +99,7 @@ class ShopPricesDto {
 
 class RiderEditDto {
   @IsOptional() @Transform(trim) @IsString() @Matches(/^\+[1-9][0-9]{6,14}$/) phone?: string;
-  @IsOptional() @IsIn(['BIKE', 'TUK', 'CAR']) vehicleType?: string;
+  @IsOptional() @IsIn(['BICYCLE', 'BIKE', 'TUK', 'CAR']) vehicleType?: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(40) registration?: string;
 }
 

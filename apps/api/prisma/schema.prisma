@@ -24,6 +24,7 @@ model User {
   CustomerProfile CustomerProfile?
   Document        Document[]
   Notification    Notification[]
+  DeviceToken     DeviceToken[]
   orders          Order[]
   RefreshSession  RefreshSession[]
   Review          Review[]
@@ -465,9 +466,27 @@ model Notification {
   body      String
   readAt    DateTime?
   createdAt DateTime  @default(now())
+  /// Set once the live-update stream and the phone push have been sent for this notification.
+  pushedAt  DateTime?
+  /// Which app this is for ('RIDER', 'CUSTOMER'); null means every app the person uses.
+  audience  String?   @db.VarChar(10)
   User      User      @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])
+}
+
+/// A phone (one app install) that can receive push notifications for a user.
+model DeviceToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  token     String   @unique
+  platform  String   @db.VarChar(10)
+  app       String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model OrderItem {

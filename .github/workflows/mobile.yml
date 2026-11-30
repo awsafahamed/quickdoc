@@ -51,7 +51,26 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
+      # Phone push notifications (alerts with the app closed) need a Firebase project. When the
+      # GOOGLE_SERVICES_JSON_BASE64 secret is set, the push plugin and Firebase config are added to
+      # this build; without it the app is built exactly as before (it still updates live while open).
+      - name: Enable push notifications (when Firebase is configured)
+        id: push
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            npm install --no-package-lock --save-exact @capacitor/push-notifications@8.1.3
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Firebase is not configured: building without phone push."
+          fi
       - run: npm run sync
+      - name: Add Firebase configuration
+        if: steps.push.outputs.enabled == 'true'
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
       - name: Prepare release signing
         id: signing
         env:

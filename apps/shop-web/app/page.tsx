@@ -3,6 +3,7 @@
 import { detectCurrentAddress, geocodeAddress } from './geocode';
 import { OnboardingTour, tourSeen, type TourStep } from './onboarding-tour';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { startLive } from './live';
 
 type View =
   | 'overview'
@@ -213,10 +214,11 @@ function useRemote<T>(path: string, initial: T) {
   const live = path.startsWith('/shop/me/orders') || path.startsWith('/shop/me/notifications');
   useEffect(() => {
     if (!live) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') { silent.current = true; setVersion((value) => value + 1); }
-    }, 20_000);
-    return () => window.clearInterval(timer);
+    const refresh = () => { if (document.visibilityState === 'visible') { silent.current = true; setVersion((value) => value + 1); } };
+    const timer = window.setInterval(refresh, 15_000);
+    // The live stream (below) fires this the moment a customer orders, messages or pays.
+    window.addEventListener('quickdoc-live', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('quickdoc-live', refresh); };
   }, [live]);
   useEffect(() => {
     let active = true;
@@ -516,6 +518,8 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
   const [shop, setShop] = useState(initialShop);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [noticeCount, setNoticeCount] = useState(0);
+  // Instant updates: new orders, customer messages and status changes arrive within a second.
+  useEffect(() => startLive({ apiBase: API_URL, getToken: () => window.sessionStorage.getItem('shop-access-token'), onSignal: () => undefined }), []);
   const pageName = useMemo(() => navGroups.flatMap((group) => group.items).find((item) => item.id === view)?.label ?? (view === 'notifications' ? 'Notifications' : 'Overview'), [view]);
 
   useEffect(() => {

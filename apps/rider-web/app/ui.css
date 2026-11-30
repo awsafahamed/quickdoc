@@ -6,7 +6,7 @@
 }
 .ui-layer { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center; }
 .ui-backdrop { position: absolute; inset: 0; border: 0; background: rgba(16, 24, 40, .45); animation: ui-fade .18s ease both; cursor: default; }
-.ui-sheet { position: relative; width: 100%; max-width: 520px; max-height: min(86vh, 720px); display: flex; flex-direction: column; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); color: var(--ui-ink); background: var(--ui-surface); border-radius: var(--ui-radius) var(--ui-radius) 0 0; box-shadow: var(--ui-shadow); animation: ui-up .26s cubic-bezier(.2, .9, .25, 1) both; }
+.ui-sheet { position: relative; width: 100%; max-width: 520px; max-height: min(86vh, 720px); display: flex; flex-direction: column; padding: 10px 20px calc(20px + var(--safe-bottom)); color: var(--ui-ink); background: var(--ui-surface); border-radius: var(--ui-radius) var(--ui-radius) 0 0; box-shadow: var(--ui-shadow); animation: ui-up .26s cubic-bezier(.2, .9, .25, 1) both; }
 .ui-sheet__grip { align-self: center; width: 40px; height: 4px; margin-bottom: 14px; background: var(--ui-line); border-radius: 4px; }
 .ui-sheet h2 { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.01em; }
 .ui-dialog__body { margin-top: 8px; color: var(--ui-muted); font-size: 15px; line-height: 1.5; }
@@ -54,7 +54,7 @@
 .ui-days button.is-selected small { color: inherit; opacity: 1; }
 
 /* Toasts */
-.ui-toasts { position: fixed; z-index: 2100; top: calc(10px + env(safe-area-inset-top)); right: 12px; left: 12px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.ui-toasts { position: fixed; z-index: 2100; top: calc(10px + var(--safe-top)); right: 12px; left: 12px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .ui-toast { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 460px; padding: 10px 8px 10px 12px; color: var(--ui-ink); background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 16px; box-shadow: 0 12px 32px rgba(16, 24, 40, .18); pointer-events: auto; animation: ui-drop .3s cubic-bezier(.2, .9, .25, 1.1) both; }
 .ui-toast__mark { display: grid; flex: none; place-items: center; width: 34px; height: 34px; color: var(--ui-accent); background: var(--ui-accent-soft); border-radius: 10px; }
 .ui-toast--success .ui-toast__mark { color: var(--ui-success); background: color-mix(in srgb, var(--ui-success) 14%, transparent); }
