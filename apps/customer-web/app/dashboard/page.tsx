@@ -6,6 +6,8 @@ import { detectCurrentAddress, geocodeAddress } from '../geocode';
 import { TrackingSheet } from './tracking-sheet';
 import { OrderChatSheet, ShopsView } from './shops';
 import { AdaptiveHome } from './adaptive-home';
+import { startLive } from '../live';
+import { registerForPush, unregisterPush } from '../native';
 import { confirmDialog, Segmented, toast, useBackToClose } from '../ui';
 import { useThemeChoice, type ThemeChoice } from '../theme';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
@@ -277,10 +279,19 @@ export default function CustomerDashboardPage() {
   const [liveKey, setLiveKey] = useState(0);
   const refreshLive = () => setLiveKey((key) => key + 1);
   useEffect(() => {
-    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') refreshLive(); }, 30_000);
+    // Fallback timer: the live stream below normally refreshes within a second of any change.
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') refreshLive(); }, 20_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refreshLive(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+  // Instant updates (order accepted, rider assigned, new message…) and phone alerts when the app is closed.
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+    const getToken = () => window.sessionStorage.getItem('print-attest-access-token');
+    void registerForPush(apiUrl, 'customer', getToken);
+    return startLive({ apiBase: apiUrl, getToken, onSignal: refreshLive });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
@@ -625,6 +636,8 @@ export default function CustomerDashboardPage() {
             if (session?.guest && !(await confirmDialog({ title: 'Sign out without saving?', body: 'You’re checking out as a guest. If you sign out now you won’t be able to see these orders again. Save an account first to keep them.', confirmLabel: 'Sign out anyway', cancelLabel: 'Stay signed in', tone: 'danger' }))) return;
             const refreshToken = window.localStorage.getItem('print-attest-refresh-token');
             const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+            // Stop alerts for this phone before the sign-in is removed.
+            void unregisterPush(apiUrl, window.sessionStorage.getItem('print-attest-access-token'));
             const done = () => {
               window.localStorage.removeItem('print-attest-session');
               window.localStorage.removeItem('print-attest-refresh-token');

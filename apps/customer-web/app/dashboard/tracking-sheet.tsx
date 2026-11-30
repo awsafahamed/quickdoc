@@ -19,7 +19,7 @@ type Tracking = {
 };
 
 const POLL_MS = 5000;
-const vehicles: Record<string, string> = { BIKE: 'Motorbike', TUK: 'Three-wheeler', CAR: 'Car' };
+const vehicles: Record<string, string> = { BICYCLE: 'Bicycle', BIKE: 'Motorbike', TUK: 'Three-wheeler', CAR: 'Car' };
 
 function minutesAgo(value: string) {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));

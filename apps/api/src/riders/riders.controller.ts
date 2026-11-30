@@ -42,8 +42,8 @@ class DeliveryFareDto {
   @Max(200)
   distanceKm!: number;
 
-  @IsIn(['FLASH_BIKE', 'FLASH_TUK', 'FLASH_CAR'])
-  tier!: 'FLASH_BIKE' | 'FLASH_TUK' | 'FLASH_CAR';
+  @IsIn(['FLASH_BICYCLE', 'FLASH_BIKE', 'FLASH_TUK', 'FLASH_CAR'])
+  tier!: 'FLASH_BICYCLE' | 'FLASH_BIKE' | 'FLASH_TUK' | 'FLASH_CAR';
 
   @IsIn(['NORMAL', 'RUSH', 'WEEKEND', 'WEATHER', 'LOW_AVAILABILITY'])
   demand!: 'NORMAL' | 'RUSH' | 'WEEKEND' | 'WEATHER' | 'LOW_AVAILABILITY';
@@ -54,8 +54,8 @@ class RiderProfileDto {
   @Matches(/^\+94[0-9]{9}$/)
   phone!: string;
 
-  @IsIn(['BIKE', 'TUK', 'CAR'])
-  vehicleType!: 'BIKE' | 'TUK' | 'CAR';
+  @IsIn(['BICYCLE', 'BIKE', 'TUK', 'CAR'])
+  vehicleType!: 'BICYCLE' | 'BIKE' | 'TUK' | 'CAR';
 
   @IsOptional()
   @IsString()

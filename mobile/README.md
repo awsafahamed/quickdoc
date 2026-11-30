@@ -29,6 +29,18 @@ Runs on other branches put the APKs under **Actions → Mobile apps → (run) �
 
 > Test APKs are signed with a temporary key that changes between builds. Uninstall the old test app before installing a newer one. Once the signing secrets below are added, each release also has a properly signed APK that updates in place.
 
+## Phone alerts when the app is closed (Firebase)
+
+While an app is open it updates within about a second (a live connection to the API). To also get **alerts on the lock screen when the app is closed or in the background** (for example a rider being told a print is ready), the apps use Firebase Cloud Messaging. This needs a one-time setup that only the account owner can do:
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project (the free plan is enough).
+2. **Project settings → Your apps → Add app → Android**, twice: package names `lk.quickdoc.customer` and `lk.quickdoc.rider`.
+3. After both apps are added, download **`google-services.json`** (it lists both apps). Convert it to base64 (`base64 -w0 google-services.json` on Linux, `base64 -i google-services.json` on macOS) and save it as the GitHub repository secret **`GOOGLE_SERVICES_JSON_BASE64`**.
+4. **Project settings → Service accounts → Generate new private key.** Put the whole downloaded JSON (or its base64) in the API's environment on Render as **`FCM_SERVICE_ACCOUNT_JSON`**, then redeploy the API.
+5. Run the **Mobile apps** workflow again and install the new APKs. The first time a customer or rider signs in, Android asks to allow notifications.
+
+Without these steps nothing breaks: builds are made without the push plugin and the apps still refresh live while open. Notifications are for the right app only (a delivery request goes to the rider app, not the customer app on the same account) and sign-out stops alerts for that phone. iPhone push additionally needs an Apple developer account and an APNs key uploaded in Firebase; it is not set up yet.
+
 ## Build locally
 
 You need Node 22 or newer. For Android, install Android Studio (JDK 21 + Android SDK 36). For iOS, you need a Mac with Xcode.

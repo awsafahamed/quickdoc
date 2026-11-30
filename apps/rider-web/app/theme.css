@@ -213,4 +213,10 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 .theme-toggle svg { width: 18px; height: 18px; }
 .theme-toggle:active { transform: scale(.9) rotate(-20deg); }
 .theme-toggle:focus-visible { outline: 3px solid var(--accent-glow); outline-offset: 2px; }
-.theme-toggle--corner { position: fixed; z-index: 50; top: calc(14px + env(safe-area-inset-top)); right: 14px; background: var(--panel); box-shadow: 0 4px 14px rgba(16, 24, 40, .12); }
+.theme-toggle--corner { position: fixed; z-index: 50; top: calc(14px + var(--safe-top)); right: 14px; background: var(--panel); box-shadow: 0 4px 14px rgba(16, 24, 40, .12); }
+
+/* Full-height screens that draw under the phone's status bar (the app is edge to edge). */
+.rider-shell, .rider-registration { min-height: 100vh; min-height: 100dvh; }
+.rider-registration-copy { padding-top: calc(70px + var(--safe-top)); }
+.rider-registration-panel { padding-bottom: calc(24px + var(--safe-bottom)); }
+@media (max-width: 680px) { .rider-registration-copy { padding-top: calc(56px + var(--safe-top)); padding-bottom: 32px; } }

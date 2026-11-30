@@ -15,7 +15,9 @@ async function edit(path, change) {
 const permissions = [
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.ACCESS_FINE_LOCATION',
-  ...(rider ? ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.POST_NOTIFICATIONS'] : []),
+  // Android 13+ asks the person before showing order and delivery alerts.
+  'android.permission.POST_NOTIFICATIONS',
+  ...(rider ? ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION'] : []),
 ];
 await edit('android/app/src/main/AndroidManifest.xml', (xml) => {
   for (const permission of permissions) {

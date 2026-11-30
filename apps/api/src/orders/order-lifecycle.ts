@@ -30,12 +30,13 @@ export async function notifyUsers(
   userIds: (string | null | undefined)[],
   title: string,
   body: string,
+  audience?: 'RIDER' | 'CUSTOMER',
 ): Promise<void> {
   const recipients = [...new Set(userIds.filter((id): id is string => Boolean(id)))];
   if (!recipients.length) return;
   const createdAt = new Date();
   await tx.notification.createMany({
-    data: recipients.map((userId) => ({ id: randomUUID(), userId, title, body, createdAt })),
+    data: recipients.map((userId) => ({ id: randomUUID(), userId, title, body, audience: audience ?? null, createdAt })),
   });
 }
 

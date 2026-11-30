@@ -142,3 +142,61 @@ export function startGoogleSignIn(apiBase: string, app: 'customer' | 'rider', re
   }
   window.location.assign(base);
 }
+
+/**
+ * Phone push notifications (Firebase Cloud Messaging), so alerts arrive even when the app is closed.
+ * The push plugin is only part of builds made with Firebase configured; without it this returns
+ * 'unavailable' and the app keeps updating live while it is open.
+ */
+const PUSH_TOKEN_KEY = 'quickdoc-push-token';
+let pushListening = false;
+
+export async function registerForPush(apiBase: string, app: 'customer' | 'rider', getAccessToken: () => string | null): Promise<'registered' | 'denied' | 'unavailable'> {
+  const cap = bridge();
+  if (!cap?.nativePromise || !cap.nativeCallback || !hasPlugin('PushNotifications')) return 'unavailable';
+  const platform = nativePlatform();
+  if (platform === 'web') return 'unavailable';
+  const base = apiBase.replace(/\/+$/, '');
+  const send = (path: string, body: unknown) => {
+    const token = getAccessToken();
+    if (!token) return Promise.resolve();
+    return fetch(`${base}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(() => undefined).catch(() => undefined);
+  };
+  try {
+    if (!pushListening) {
+      pushListening = true;
+      cap.nativeCallback<{ value: string }>('PushNotifications', 'addListener', { eventName: 'registration' }, (event) => {
+        if (!event?.value) return;
+        try { window.localStorage.setItem(PUSH_TOKEN_KEY, event.value); } catch { /* storage unavailable */ }
+        void send('/devices', { token: event.value, platform, app });
+      });
+      // A push that arrives while the app is open just triggers an immediate refresh.
+      cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'pushNotificationReceived' }, () => window.dispatchEvent(new Event('quickdoc-live')));
+      cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'registrationError' }, () => undefined);
+    }
+    let permission = await cap.nativePromise<{ receive: string }>('PushNotifications', 'checkPermissions');
+    if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {
+      permission = await cap.nativePromise<{ receive: string }>('PushNotifications', 'requestPermissions');
+    }
+    if (permission.receive !== 'granted') return 'denied';
+    if (platform === 'android') {
+      // High importance = sound and a pop-up banner. Matches the channel the server sends to.
+      await cap.nativePromise('PushNotifications', 'createChannel', { id: 'quickdoc-alerts', name: 'Orders and deliveries', description: 'New delivery requests, order updates and messages', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => undefined);
+    }
+    await cap.nativePromise('PushNotifications', 'register');
+    return 'registered';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+/** Stop alerts for the person who is signing out of this phone. */
+export async function unregisterPush(apiBase: string, accessToken: string | null): Promise<void> {
+  let token: string | null = null;
+  try { token = window.localStorage.getItem(PUSH_TOKEN_KEY); } catch { /* storage unavailable */ }
+  if (!token) return;
+  try {
+    if (accessToken) await fetch(`${apiBase.replace(/\/+$/, '')}/devices/unregister`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+    window.localStorage.removeItem(PUSH_TOKEN_KEY);
+  } catch { /* offline: the server drops dead tokens by itself */ }
+}
