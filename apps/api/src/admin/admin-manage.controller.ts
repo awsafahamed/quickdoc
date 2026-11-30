@@ -754,10 +754,11 @@ export class AdminManageController {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       for (let index = 0; index < users.length; index += 1000) {
-        await tx.notification.createMany({ data: users.slice(index, index + 1000).map((user) => ({ id: randomUUID(), userId: user.id, title: dto.title, body: dto.body, createdAt: now })) });
+        await tx.notification.createMany({ data: users.slice(index, index + 1000).map((user) => ({ id: randomUUID(), userId: user.id, title: dto.title, body: dto.body, bulk: true, createdAt: now })) });
       }
       await this.audit(tx, request, `ANNOUNCEMENT_${dto.audience}`, `${users.length} recipients`);
     });
-    return { data: { recipients: users.length } };
+    const phones = users.length ? (await this.prisma.deviceToken.findMany({ where: { userId: { in: users.map((user) => user.id) } }, select: { userId: true }, distinct: ['userId'] })).length : 0;
+    return { data: { recipients: users.length, phones } };
   }
 }

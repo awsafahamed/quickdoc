@@ -62,11 +62,13 @@ describe('AdminManageController', () => {
     const tx = { notification: { createMany: jest.fn() }, auditLog: { create: jest.fn() } };
     const prisma = {
       user: { findMany: jest.fn().mockResolvedValue([{ id: 'r1' }, { id: 'r2' }]) },
+      deviceToken: { findMany: jest.fn().mockResolvedValue([{ userId: 'r1' }]) },
       $transaction: jest.fn((callback: (t: typeof tx) => unknown) => callback(tx)),
     };
     const result = await new AdminManageController(prisma as unknown as PrismaService).announce({ audience: 'RIDER', title: 'Rain today', body: 'Ride safely.' }, admin);
     expect(prisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ UserRole: { some: { role: 'RIDER' } } }) }));
-    expect(tx.notification.createMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ userId: 'r1', title: 'Rain today' }), expect.objectContaining({ userId: 'r2' })] });
+    expect(tx.notification.createMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ userId: 'r1', title: 'Rain today', bulk: true }), expect.objectContaining({ userId: 'r2' })] });
     expect(result.data.recipients).toBe(2);
+    expect(result.data.phones).toBe(1);
   });
 });
