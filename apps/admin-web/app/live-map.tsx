@@ -119,11 +119,11 @@ export function LiveMap({ markers, trail = [], route = [], fitKey, className, ar
     }
     if (trail.length > 1) {
       if (trailLayer.current) trailLayer.current.setLatLngs(trail);
-      else trailLayer.current = L.polyline(trail, { color: '#0B1F4D', weight: 5, opacity: 0.85, lineCap: 'round' }).addTo(instance);
+      else trailLayer.current = L.polyline(trail, { color: '#14213d', weight: 5, opacity: 0.85, lineCap: 'round' }).addTo(instance);
     } else if (trailLayer.current) { trailLayer.current.remove(); trailLayer.current = null; }
     if (route.length > 1) {
       if (routeLayer.current) routeLayer.current.setLatLngs(route);
-      else routeLayer.current = L.polyline(route, { color: '#0B1F4D', weight: 3, opacity: 0.6, dashArray: '6 8' }).addTo(instance);
+      else routeLayer.current = L.polyline(route, { color: '#14213d', weight: 3, opacity: 0.6, dashArray: '6 8' }).addTo(instance);
     } else if (routeLayer.current) { routeLayer.current.remove(); routeLayer.current = null; }
 
     const key = fitKey ?? markers.map((marker) => marker.id).join('|');

@@ -10,7 +10,7 @@ import { Moon, Sun } from 'lucide-react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 const KEY = 'tabibi-theme';
-const COLORS = { light: '#EEF2F9', dark: '#06122E' };
+const COLORS = { light: '#eceef3', dark: '#000000' };
 
 export function resolvedTheme(): 'light' | 'dark' {
   return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';

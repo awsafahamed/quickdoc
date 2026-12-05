@@ -7,13 +7,13 @@
 .map-pin { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
 .map-pin__body { position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; color: #fff; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 3px 10px #17212b40; }
 .map-pin__body svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
-.map-pin--rider .map-pin__body { background: #0B1F4D; }
+.map-pin--rider .map-pin__body { background: #14213d; }
 .map-pin--rider .map-pin__body svg { transform: rotate(var(--heading, 0deg)); transition: transform .4s ease; }
 .map-pin--shop .map-pin__body { background: var(--strong); border-radius: 10px; }
 .map-pin--shop .map-pin__body svg, .map-pin--destination .map-pin__body svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .map-pin--destination .map-pin__body { background: #159570; }
 .map-pin--stale .map-pin__body { background: #8a96a3; }
-.map-pin__pulse { position: absolute; inset: 0; border-radius: 50%; background: #0B1F4D55; animation: map-pulse 1.8s ease-out infinite; }
+.map-pin__pulse { position: absolute; inset: 0; border-radius: 50%; background: #14213d55; animation: map-pulse 1.8s ease-out infinite; }
 @keyframes map-pulse { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .map-pin__pulse { animation: none; } }
 /* Smooth pin movement between GPS fixes; never during zoom animation. */

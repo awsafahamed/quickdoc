@@ -6,12 +6,12 @@
   "tabibi": {
     "displayName": "Tabibi",
     "startUrl": "https://customer-web-murex-seven.vercel.app/app",
-    "brand": "#0B1F4D"
+    "brand": "#14213d"
   },
   "scripts": {
     "web": "node ../scripts/prepare-web.mjs",
     "brand": "node ../scripts/brand.mjs customer",
-    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#0B1F4D' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#06122E'",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#14213d' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#000000'",
     "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs customer",
     "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",

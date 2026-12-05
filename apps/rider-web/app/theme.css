@@ -4,18 +4,18 @@
 :root {
   color-scheme: light;
   /* Same brand as the customer app: Tabibi blue on calm neutrals. */
-  --ink: #0B1F4D; --muted: #52617F; --line: #DCE3F0; --line-strong: #cfd6de; --surface: #EEF2F9;
-  --panel: #ffffff; --panel-2: #f2f4f7; --accent: #0B1F4D; --accent-ink: #ffffff; --accent-soft: #EEF2F9; --accent-glow: #0B1F4D40;
-  --on-accent-muted: #C9D4EA; --danger: #d92d20; --danger-soft: #fef3f2; --danger-line: #fecdca; --danger-ink: #b42318;
+  --ink: #14213d; --muted: #5b6475; --line: #e5e5e5; --line-strong: #cfd6de; --surface: #f1f1f1;
+  --panel: #ffffff; --panel-2: #f2f4f7; --accent: #14213d; --accent-ink: #ffffff; --accent-soft: #eceef3; --accent-glow: #14213d40;
+  --on-accent-muted: #d6d8de; --danger: #d92d20; --danger-soft: #fef3f2; --danger-line: #fecdca; --danger-ink: #b42318;
   --success-soft: #ecfdf3; --success-line: #abefc6; --success-ink: #067647; --warn: #dc6803; --pin-ring: #ffffff; --pin-shop: #17212b; --pin-shop-ink: #ffffff;
   --blue: var(--accent); --blue-soft: var(--accent-soft); --lime: var(--accent); --lime-ink: var(--accent-ink); 
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #EEF2F9; --muted: #AEBBD8; --line: #20386B; --line-strong: #2C4682; --surface: #06122E;
-  --panel: #0B1F4D; --panel-2: #12295C; --accent: #8FA3CF; --accent-ink: #06122E; --accent-soft: #13295A; --accent-glow: #8FA3CF40;
-  --on-accent-muted: #C9D4EA; --danger: #ff6b5e; --danger-soft: #2d1514; --danger-line: #5a2422; --danger-ink: #ffb4ab;
-  --success-soft: #0f2e25; --success-line: #1f5c47; --success-ink: #6ee7b7; --warn: #ffb020; --pin-ring: #06122E; --pin-shop: #ffffff; --pin-shop-ink: #06122E; 
+  --ink: #f5f5f5; --muted: #b9bdc7; --line: #2a3a5e; --line-strong: #38496f; --surface: #000000;
+  --panel: #14213d; --panel-2: #1b2a4a; --accent: #fca311; --accent-ink: #14213d; --accent-soft: #1d2c4d; --accent-glow: #fca31140;
+  --on-accent-muted: #d6d8de; --danger: #ff6b5e; --danger-soft: #2d1514; --danger-line: #5a2422; --danger-ink: #ffb4ab;
+  --success-soft: #0f2e25; --success-line: #1f5c47; --success-ink: #6ee7b7; --warn: #ffb020; --pin-ring: #000000; --pin-shop: #ffffff; --pin-shop-ink: #000000; 
 }
 body { color: var(--ink); background: var(--surface); font-family: Inter, "Segoe UI", system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 .nav-icon { width: 20px; height: 20px; }
@@ -183,7 +183,7 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 /* Rider profile header */
 .rider-id { display: grid; gap: 16px; margin-top: 18px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; }
 .rider-id__top { display: flex; align-items: center; gap: 14px; }
-.rider-id__avatar { display: grid; flex: none; place-items: center; width: 64px; height: 64px; color: #fff; font-size: 22px; font-weight: 900; background: linear-gradient(135deg, #0B1F4D, #6d3df5); border-radius: 20px; }
+.rider-id__avatar { display: grid; flex: none; place-items: center; width: 64px; height: 64px; color: #fff; font-size: 22px; font-weight: 900; background: linear-gradient(135deg, #14213d, #6d3df5); border-radius: 20px; }
 .rider-id__who { display: grid; gap: 3px; min-width: 0; }
 .rider-id__who > strong { font-size: 21px; font-weight: 900; letter-spacing: -.02em; }
 .rider-id__who small { color: var(--muted) !important; font-size: 13px; }
