@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "lk.quickdoc.rider"
+    namespace = "lk.tabibi.rider"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "lk.quickdoc.rider"
+        applicationId "lk.tabibi.rider"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())

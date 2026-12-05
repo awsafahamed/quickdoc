@@ -189,7 +189,7 @@ export class RidersController {
     storedHash: string,
     issuer: 'shop' | 'customer',
   ): Promise<void> {
-    const locked = `Too many incorrect codes. Ask the ${issuer} to issue a new ${issuer === 'shop' ? 'pickup code' : 'delivery PIN'} in QuickDoc.`;
+    const locked = `Too many incorrect codes. Ask the ${issuer} to issue a new ${issuer === 'shop' ? 'pickup code' : 'delivery PIN'} in Tabibi.`;
     if (order.pinAttempts >= MAX_HANDOVER_ATTEMPTS) throw new ForbiddenException(locked);
     if (!code) throw new BadRequestException('A valid handover code is required');
     if (handoverCodeMatches(code, storedHash)) return;
@@ -210,7 +210,7 @@ export class RidersController {
   @Post('register')
   @UseGuards(AuthGuard('jwt'))
   async register(@Req() request: AuthenticatedRequest, @Body() dto: RiderProfileDto) {
-    // Any signed-in QuickDoc account (for example one created with Google) can apply to ride:
+    // Any signed-in Tabibi account (for example one created with Google) can apply to ride:
     // the application starts PENDING and an admin approves it. Refresh the session afterwards
     // so the new RIDER role is in the access token.
     if (!request.user.roles.includes('RIDER')) {
@@ -727,7 +727,7 @@ export class RidersController {
           ARRIVED_PICKUP: `A rider arrived at the shop for order ${assignment.Order.reference}.`,
           PICKED_UP: `Order ${assignment.Order.reference} has been picked up.`,
           ARRIVED_DROPOFF: `Order ${assignment.Order.reference} is out for delivery.`,
-          DELIVERED: `Order ${assignment.Order.reference} was delivered. Confirm receipt in your QuickDoc account.`,
+          DELIVERED: `Order ${assignment.Order.reference} was delivered. Confirm receipt in your Tabibi account.`,
           FAILED: `Delivery for order ${assignment.Order.reference} could not be completed${dto.reason?.trim() ? `: ${dto.reason.trim()}` : '.'}`,
         };
         const message = progressMessages[dto.status];

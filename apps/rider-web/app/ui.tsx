@@ -110,7 +110,7 @@ export function useBackToClose(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const marker = `sheet-${Math.random().toString(36).slice(2)}`;
-    window.history.pushState({ ...(window.history.state ?? {}), quickdocSheet: marker }, '');
+    window.history.pushState({ ...(window.history.state ?? {}), tabibiSheet: marker }, '');
     let poppedByBack = false;
     const onPop = () => { poppedByBack = true; closeRef.current(); };
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current(); };
@@ -120,7 +120,7 @@ export function useBackToClose(open: boolean, close: () => void) {
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('keydown', onKey);
       // Closed by a tap: drop the history entry we added so back still works normally.
-      if (!poppedByBack && window.history.state?.quickdocSheet === marker) window.history.back();
+      if (!poppedByBack && window.history.state?.tabibiSheet === marker) window.history.back();
     };
   }, [open]);
 }

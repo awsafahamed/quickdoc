@@ -24,9 +24,9 @@ function write(storage: Storage, key: string, value: string | null) {
 }
 
 export function installSessionRefresh(keys: Keys, onSignedOut?: () => void) {
-  const target = window as typeof window & { __quickdocFetchPatched?: boolean };
-  if (target.__quickdocFetchPatched) return;
-  target.__quickdocFetchPatched = true;
+  const target = window as typeof window & { __tabibiFetchPatched?: boolean };
+  if (target.__tabibiFetchPatched) return;
+  target.__tabibiFetchPatched = true;
   const originalFetch = window.fetch.bind(window);
   let inflight: Promise<string | null> | null = null;
 

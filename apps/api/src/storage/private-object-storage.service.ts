@@ -52,7 +52,7 @@ export async function countPdfPages(document: Uint8Array): Promise<number> {
 }
 const CUSTOMER_PDF_KEY = /^private\/customers\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:pdf|docx|pptx|odt|odp)$/i;
 /**
- * Each storage setting accepts the QuickDoc name or the standard AWS name, so either
+ * Each storage setting accepts the Tabibi name or the standard AWS name, so either
  * S3_BUCKET or AWS_S3_BUCKET (and so on) works in the host's environment settings.
  */
 export const STORAGE_SETTING_NAMES = {

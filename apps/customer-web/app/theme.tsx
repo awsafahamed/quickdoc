@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
-const KEY = 'quickdoc-theme';
+const KEY = 'tabibi-theme';
 const COLORS = { light: '#EEF2F9', dark: '#06122E' };
 
 export function resolvedTheme(): 'light' | 'dark' {
@@ -27,7 +27,7 @@ function apply(choice: ThemeChoice) {
   if (root.dataset.theme !== theme) {
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
-    window.dispatchEvent(new CustomEvent('quickdoc-theme', { detail: theme }));
+    window.dispatchEvent(new CustomEvent('tabibi-theme', { detail: theme }));
   }
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', COLORS[theme]));
   // Native status bar (Capacitor). Style DARK = light text, for a dark background.
@@ -67,8 +67,8 @@ export function useResolvedTheme(): 'light' | 'dark' {
   useEffect(() => {
     setTheme(resolvedTheme());
     const onTheme = () => setTheme(resolvedTheme());
-    window.addEventListener('quickdoc-theme', onTheme);
-    return () => window.removeEventListener('quickdoc-theme', onTheme);
+    window.addEventListener('tabibi-theme', onTheme);
+    return () => window.removeEventListener('tabibi-theme', onTheme);
   }, []);
   return theme;
 }

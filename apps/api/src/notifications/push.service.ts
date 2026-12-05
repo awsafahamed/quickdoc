@@ -8,7 +8,7 @@ type ServiceAccount = { projectId: string; clientEmail: string; privateKey: stri
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 /** Android notification channel the apps create (high importance: sound and a heads-up banner). */
-export const ALERT_CHANNEL_ID = 'quickdoc-alerts';
+export const ALERT_CHANNEL_ID = 'tabibi-alerts';
 
 const b64url = (value: Buffer | string) => Buffer.from(value).toString('base64url');
 

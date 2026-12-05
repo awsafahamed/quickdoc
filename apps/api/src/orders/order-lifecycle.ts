@@ -46,7 +46,7 @@ const customerStatusMessages: Partial<Record<OrderStatus, (reference: string, re
   PRINTING: (reference) => ({ title: 'Printing started', body: `Order ${reference} is being printed.` }),
   READY_FOR_PICKUP: (reference) => ({ title: 'Ready for delivery', body: `Order ${reference} is printed and waiting for a rider.` }),
   CANCELLED: (reference, reason) => ({ title: 'Order cancelled', body: `Order ${reference} was cancelled${reason ? `: ${reason}` : '.'} You have not been charged.` }),
-  COMPLETED: (reference) => ({ title: 'Order completed', body: `Order ${reference} is complete. Thank you for using QuickDoc.` }),
+  COMPLETED: (reference) => ({ title: 'Order completed', body: `Order ${reference} is complete. Thank you for using Tabibi.` }),
 };
 
 export async function notifyCustomerOfStatus(

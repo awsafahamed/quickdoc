@@ -1,10 +1,10 @@
 {
-  "name": "quickdoc-mobile-customer",
+  "name": "tabibi-mobile-customer",
   "private": true,
   "version": "1.0.0",
-  "description": "QuickDoc native app for iOS and Android (Capacitor).",
-  "quickdoc": {
-    "displayName": "QuickDoc",
+  "description": "Tabibi native app for iOS and Android (Capacitor).",
+  "tabibi": {
+    "displayName": "Tabibi",
     "startUrl": "https://customer-web-murex-seven.vercel.app/app",
     "brand": "#0B1F4D"
   },

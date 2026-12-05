@@ -217,8 +217,8 @@ function useRemote<T>(path: string, initial: T) {
     const refresh = () => { if (document.visibilityState === 'visible') { silent.current = true; setVersion((value) => value + 1); } };
     const timer = window.setInterval(refresh, 15_000);
     // The live stream (below) fires this the moment a customer orders, messages or pays.
-    window.addEventListener('quickdoc-live', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('quickdoc-live', refresh); };
+    window.addEventListener('tabibi-live', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('tabibi-live', refresh); };
   }, [live]);
   useEffect(() => {
     let active = true;
@@ -537,7 +537,7 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
   }, [view]);
   const openView = (next: View) => { setView(next); setMobileOpen(false); };
   // First visit: a guided tour of the workspace (replay any time from the top bar).
-  const tourKey = `quickdoc-shop-tour:${shop.id}`;
+  const tourKey = `tabibi-shop-tour:${shop.id}`;
   const [tourOpen, setTourOpen] = useState(false);
   useEffect(() => { if (!tourSeen(tourKey)) setTourOpen(true); }, [tourKey]);
   const tourSteps: TourStep[] = [
@@ -1102,7 +1102,7 @@ function ReportsPage() {
     const rows = [['Reference', 'Placed at', 'Customer', 'Status', 'Order total', 'Currency'], ...filtered.map((order) => [order.reference, order.createdAt, order.customer.name, order.status, String(order.total), order.currency])];
     const csv = rows.map((row) => row.map((field) => `"${field.replaceAll('"', '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a'); link.href = url; link.download = `quickdoc-shop-orders-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement('a'); link.href = url; link.download = `tabibi-shop-orders-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url);
   };
   const byStatus = useMemo(() => {
     const counts = new Map<string, number>();

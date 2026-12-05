@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>QuickDoc</string>
+        <string>Tabibi</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,11 +67,11 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>QuickDoc uses your location to fill in your delivery address and find print shops near you.</string>
+	<string>Tabibi uses your location to fill in your delivery address and find print shops near you.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>QuickDoc uses the camera when you choose to photograph a document to print.</string>
+	<string>Tabibi uses the camera when you choose to photograph a document to print.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>QuickDoc opens your photos when you choose an image to print.</string>
+	<string>Tabibi opens your photos when you choose an image to print.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleURLTypes</key>
@@ -79,7 +79,7 @@
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>lk.quickdoc.customer</string>
+				<string>lk.tabibi.customer</string>
 			</array>
 		</dict>
 	</array>

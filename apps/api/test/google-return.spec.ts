@@ -23,7 +23,7 @@ describe('Google sign-in return targets', () => {
   });
 
   it('returns to the mobile apps through their deep links', () => {
-    expect(auth.getGoogleLoginRedirect('abc', { app: 'rider', native: true })).toBe('lk.quickdoc.rider://auth?google_code=abc');
-    expect(auth.getGoogleLoginErrorRedirect({ app: 'customer', native: true })).toBe('lk.quickdoc.customer://auth?google_error=sign_in_failed');
+    expect(auth.getGoogleLoginRedirect('abc', { app: 'rider', native: true })).toBe('lk.tabibi.rider://auth?google_code=abc');
+    expect(auth.getGoogleLoginErrorRedirect({ app: 'customer', native: true })).toBe('lk.tabibi.customer://auth?google_error=sign_in_failed');
   });
 });

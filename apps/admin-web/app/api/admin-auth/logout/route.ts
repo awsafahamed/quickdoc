@@ -6,7 +6,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request origin.' }, { status: 403 });
   }
 
-  const refreshToken = request.cookies.get('quickdoc_admin_refresh')?.value;
+  const refreshToken = request.cookies.get('tabibi_admin_refresh')?.value;
   let response: NextResponse;
   if (refreshToken) {
     try {

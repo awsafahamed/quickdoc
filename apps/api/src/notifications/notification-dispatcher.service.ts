@@ -88,7 +88,7 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
       const mine = devices.filter((device) => device.userId === userId);
       if (!mine.length) return;
       const messages = list.length > SUMMARY_AFTER
-        ? [{ title: 'QuickDoc', body: `You have ${list.length} new updates.`, audience: null as string | null }]
+        ? [{ title: 'Tabibi', body: `You have ${list.length} new updates.`, audience: null as string | null }]
         : list.map((row) => ({ title: row.title, body: row.body, audience: row.audience }));
       for (const message of messages) {
         const tokens = mine.filter((device) => !message.audience || device.app === message.audience.toLowerCase()).map((device) => device.token);

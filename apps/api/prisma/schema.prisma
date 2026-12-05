@@ -802,7 +802,7 @@ model OrderMessage {
   @@index([orderId, createdAt])
 }
 
-/// How a shop pays QuickDoc: a commission on each order, or a monthly fee (with an optional lower commission).
+/// How a shop pays Tabibi: a commission on each order, or a monthly fee (with an optional lower commission).
 model SubscriptionPlan {
   id             String   @id @db.Uuid
   name           String   @unique @db.VarChar(80)

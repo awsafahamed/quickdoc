@@ -520,8 +520,8 @@ export class AdminManageController {
       await tx.deliveryStatusHistory.deleteMany({ where: { assignmentId: assignment.id } });
       await tx.deliveryAssignment.delete({ where: { id: assignment.id } });
       await tx.deliveryOffer.updateMany({ where: { orderId: id, riderId: assignment.riderId }, data: { status: 'RELEASED', updatedAt: new Date() } });
-      await tx.orderStatusHistory.create({ data: { id: randomUUID(), orderId: id, status: 'READY_FOR_PICKUP', actorId: request.user.id, reason: `Rider removed by QuickDoc: ${dto.reason}` } });
-      await notifyUsers(tx, [assignment.riderId], 'Delivery reassigned', `QuickDoc reassigned order ${order.reference}: ${dto.reason}`);
+      await tx.orderStatusHistory.create({ data: { id: randomUUID(), orderId: id, status: 'READY_FOR_PICKUP', actorId: request.user.id, reason: `Rider removed by Tabibi: ${dto.reason}` } });
+      await notifyUsers(tx, [assignment.riderId], 'Delivery reassigned', `Tabibi reassigned order ${order.reference}: ${dto.reason}`);
       const count = await offerToNearbyRiders(tx, order, order.Shop);
       await this.audit(tx, request, 'ORDER_RIDER_REMOVED', id);
       return count;
@@ -535,8 +535,8 @@ export class AdminManageController {
     return {
       data: await this.prisma.$transaction(async (tx) => {
         const payment = await tx.payment.update({ where: { id }, data: { status: dto.status, updatedAt: new Date() }, include: { Order: { select: { id: true, reference: true, customerId: true } } } });
-        await tx.orderStatusHistory.create({ data: { id: randomUUID(), orderId: payment.Order.id, status: (await tx.order.findUniqueOrThrow({ where: { id: payment.Order.id }, select: { status: true } })).status, actorId: request.user.id, reason: `Payment marked ${dto.status.toLowerCase()} by QuickDoc: ${dto.reason}` } });
-        if (dto.status === 'REFUNDED') await notifyUsers(tx, [payment.Order.customerId], 'Refund recorded', `QuickDoc recorded a refund for order ${payment.Order.reference}.`);
+        await tx.orderStatusHistory.create({ data: { id: randomUUID(), orderId: payment.Order.id, status: (await tx.order.findUniqueOrThrow({ where: { id: payment.Order.id }, select: { status: true } })).status, actorId: request.user.id, reason: `Payment marked ${dto.status.toLowerCase()} by Tabibi: ${dto.reason}` } });
+        if (dto.status === 'REFUNDED') await notifyUsers(tx, [payment.Order.customerId], 'Refund recorded', `Tabibi recorded a refund for order ${payment.Order.reference}.`);
         await this.audit(tx, request, `PAYMENT_${dto.status}`, id);
         return { ...payment, amount: Number(payment.amount) };
       }),
@@ -582,7 +582,7 @@ export class AdminManageController {
           include: { agent: { select: { userId: true } } },
         });
         await tx.custodyEvent.create({ data: { jobId: id, eventType: `ADMIN_${dto.status}`, actorId: request.user.id, note: dto.reason } });
-        await notifyUsers(tx, [job.customerId, job.agent.userId], 'Booking updated', `QuickDoc changed booking ${job.reference} to ${dto.status.toLowerCase().replaceAll('_', ' ')}: ${dto.reason}`);
+        await notifyUsers(tx, [job.customerId, job.agent.userId], 'Booking updated', `Tabibi changed booking ${job.reference} to ${dto.status.toLowerCase().replaceAll('_', ' ')}: ${dto.reason}`);
         await this.audit(tx, request, `ATTESTATION_STATUS_${dto.status}`, id);
         return { id: job.id, reference: job.reference, status: job.status };
       }),
@@ -705,7 +705,7 @@ export class AdminManageController {
       data: await this.prisma.$transaction(async (tx) => {
         const shop = await tx.shop.update({ where: { id }, data: { planId }, include: { plan: true } });
         await this.audit(tx, request, 'SHOP_PLAN_CHANGED', id);
-        await notifyUsers(tx, [shop.ownerId], 'Your QuickDoc plan changed', shop.plan
+        await notifyUsers(tx, [shop.ownerId], 'Your Tabibi plan changed', shop.plan
           ? `${shop.name} is now on the ${shop.plan.name} plan: ${shop.plan.kind === 'SUBSCRIPTION' ? `LKR ${Number(shop.plan.monthlyFee).toFixed(2)} a month and ` : ''}${(Number(shop.plan.commissionRate) * 100).toFixed(1)}% commission on new orders.`
           : `${shop.name} is now on the standard commission for new orders.`);
         return { id: shop.id, planId: shop.planId, plan: shop.plan ? this.plan(shop.plan) : null };

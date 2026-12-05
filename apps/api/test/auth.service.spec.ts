@@ -75,7 +75,7 @@ describe('Password recovery', () => {
 
   beforeEach(() => {
     process.env.RESEND_API_KEY = 'test-key';
-    process.env.EMAIL_FROM = 'QuickDoc <reset@example.com>';
+    process.env.EMAIL_FROM = 'Tabibi <reset@example.com>';
     process.env.CUSTOMER_WEB_ORIGIN = 'https://customer.example.com';
     fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
   });

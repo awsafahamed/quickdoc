@@ -22,7 +22,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="lk.quickdoc.rider" android:host="auth" />
+                <data android:scheme="lk.tabibi.rider" android:host="auth" />
             </intent-filter>
         </activity>
 

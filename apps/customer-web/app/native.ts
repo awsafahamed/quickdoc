@@ -113,7 +113,7 @@ export function watchPosition(onPosition: (position: Position) => void, onError:
 /**
  * Google refuses sign-in inside embedded web views, so in the mobile app the Google page opens in
  * the system browser (Custom Tab / SFSafariViewController) and returns through the app's deep link
- * (lk.quickdoc.<app>://auth?google_code=…). On the web it is a normal redirect.
+ * (lk.tabibi.<app>://auth?google_code=…). On the web it is a normal redirect.
  * `returnPath` is the page that already knows how to finish sign-in from ?google_code=.
  */
 let deepLinkListening = false;
@@ -148,7 +148,7 @@ export function startGoogleSignIn(apiBase: string, app: 'customer' | 'rider', re
  * The push plugin is only part of builds made with Firebase configured; without it this returns
  * 'unavailable' and the app keeps updating live while it is open.
  */
-const PUSH_TOKEN_KEY = 'quickdoc-push-token';
+const PUSH_TOKEN_KEY = 'tabibi-push-token';
 let pushListening = false;
 
 export async function registerForPush(apiBase: string, app: 'customer' | 'rider', getAccessToken: () => string | null): Promise<'registered' | 'denied' | 'unavailable'> {
@@ -171,7 +171,7 @@ export async function registerForPush(apiBase: string, app: 'customer' | 'rider'
         void send('/devices', { token: event.value, platform, app });
       });
       // A push that arrives while the app is open just triggers an immediate refresh.
-      cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'pushNotificationReceived' }, () => window.dispatchEvent(new Event('quickdoc-live')));
+      cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'pushNotificationReceived' }, () => window.dispatchEvent(new Event('tabibi-live')));
       cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'registrationError' }, () => undefined);
     }
     let permission = await cap.nativePromise<{ receive: string }>('PushNotifications', 'checkPermissions');
@@ -181,7 +181,7 @@ export async function registerForPush(apiBase: string, app: 'customer' | 'rider'
     if (permission.receive !== 'granted') return 'denied';
     if (platform === 'android') {
       // High importance = sound and a pop-up banner. Matches the channel the server sends to.
-      await cap.nativePromise('PushNotifications', 'createChannel', { id: 'quickdoc-alerts', name: 'Orders and deliveries', description: 'New delivery requests, order updates and messages', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => undefined);
+      await cap.nativePromise('PushNotifications', 'createChannel', { id: 'tabibi-alerts', name: 'Orders and deliveries', description: 'New delivery requests, order updates and messages', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => undefined);
     }
     await cap.nativePromise('PushNotifications', 'register');
     return 'registered';

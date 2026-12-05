@@ -22,7 +22,7 @@ export function startLive({ apiBase, getToken, onSignal }: LiveOptions): () => v
 
   const signal = () => {
     try { onSignal(); } catch { /* a failing refresh must not break the stream */ }
-    window.dispatchEvent(new Event('quickdoc-live'));
+    window.dispatchEvent(new Event('tabibi-live'));
   };
 
   const schedule = () => {

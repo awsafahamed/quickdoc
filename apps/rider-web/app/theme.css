@@ -3,7 +3,7 @@
    hard 1px borders, big numerals, one signal colour (lime) for "go". */
 :root {
   color-scheme: light;
-  /* Same brand as the customer app: QuickDoc blue on calm neutrals. */
+  /* Same brand as the customer app: Tabibi blue on calm neutrals. */
   --ink: #0B1F4D; --muted: #52617F; --line: #DCE3F0; --line-strong: #cfd6de; --surface: #EEF2F9;
   --panel: #ffffff; --panel-2: #f2f4f7; --accent: #0B1F4D; --accent-ink: #ffffff; --accent-soft: #EEF2F9; --accent-glow: #0B1F4D40;
   --on-accent-muted: #C9D4EA; --danger: #d92d20; --danger-soft: #fef3f2; --danger-line: #fecdca; --danger-ink: #b42318;
