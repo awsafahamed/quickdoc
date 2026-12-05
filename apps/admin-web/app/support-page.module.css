@@ -80,7 +80,7 @@
 }
 
 .pagination button:focus-visible {
-  outline: 3px solid #155eef55;
+  outline: 3px solid #0B1F4D55;
   outline-offset: 2px;
 }
 
@@ -110,12 +110,12 @@
 .controls select:focus-visible,
 .replyForm textarea:focus-visible,
 .noteToggle input:focus-visible {
-  outline: 3px solid #155eef55;
+  outline: 3px solid #0B1F4D55;
   outline-offset: 2px;
 }
 
 .listItemActive {
-  background: #edf4ff;
+  background: #EEF2F9;
 }
 
 .listTop {
@@ -217,7 +217,7 @@
 }
 
 .ticketHeader a {
-  color: #155eef;
+  color: #0B1F4D;
   text-underline-offset: 2px;
 }
 
@@ -378,7 +378,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: #155eef;
+  accent-color: #0B1F4D;
 }
 
 .replyActions button:disabled {

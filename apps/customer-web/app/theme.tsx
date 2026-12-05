@@ -10,7 +10,7 @@ import { Moon, Sun } from 'lucide-react';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 const KEY = 'quickdoc-theme';
-const COLORS = { light: '#f6f8fa', dark: '#0b1220' };
+const COLORS = { light: '#EEF2F9', dark: '#06122E' };
 
 export function resolvedTheme(): 'light' | 'dark' {
   return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';

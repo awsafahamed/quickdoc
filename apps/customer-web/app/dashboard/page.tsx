@@ -523,7 +523,7 @@ export default function CustomerDashboardPage() {
   return (
     <div className="portal">
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
-        <div className="brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
+        <div className="brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div>
         <div className="sidebar__label">Workspace</div>
         <nav className="nav-list" aria-label="Main navigation">
           {navigation.map((item) => <button className={`nav-item ${view === item.id ? 'nav-item--active' : ''}`} key={item.id} type="button" onClick={() => goTo(item.id)}><Icon name={item.icon} /><span>{item.label}</span>{item.id === 'orders' && customerOrders.some(isActive) && <span className="nav-count" aria-label={`${customerOrders.filter(isActive).length} active orders`}>{customerOrders.filter(isActive).length}</span>}</button>)}
@@ -585,7 +585,7 @@ export default function CustomerDashboardPage() {
         <header className="topbar">
           <button className="mobile-menu" type="button" aria-label="Open navigation" onClick={() => setMobileNavOpen((open) => !open)}><span /><span /><span /></button>
           <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" /><strong>{currentLabel}</strong></div>
-          <div className="app-title"><img src="/logo/quickdoc-logo.svg" alt="" aria-hidden="true" /><strong>{view === 'dashboard' ? 'QuickDoc' : currentLabel}</strong></div>
+          <div className="app-title"><img src="/logo/tabibi-mark.svg" alt="" aria-hidden="true" /><strong>{view === 'dashboard' ? 'tabibi' : currentLabel}</strong></div>
           <div className="topbar__actions"><ThemeToggle /><div className="notification-wrap"><button className="notification-button" type="button" aria-label={`${notifications.filter((item) => item.unread).length} unread notifications`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => item.unread) && <span />}</button>{notificationsOpen && <div className="notification-panel" role="dialog" aria-label="Notifications"><div className="notification-heading"><strong>Notifications</strong><button type="button" disabled={!notifications.some((item) => item.unread)} onClick={() => void markAllNotificationsRead().catch((caught: unknown) => setOrderError(caught instanceof Error ? caught.message : 'Notifications could not be marked as read.'))}>Mark all read</button></div>{notifications.length ? notifications.map((item) => <button className={`notification-item ${item.unread ? 'notification-item--unread' : ''}`} key={item.id} type="button" onClick={() => { if (item.unread) void markNotificationRead(item.id).catch((caught: unknown) => setOrderError(caught instanceof Error ? caught.message : 'Notification could not be marked as read.')); }}><span className="notification-item__mark" /><span><strong>{item.title}</strong><p>{item.text}</p><small>{item.time}</small></span></button>) : <p className="notification-empty">No notifications yet.</p>}</div>}</div><button className="topbar__avatar" type="button" aria-label="My profile" onClick={() => goTo('profile')}>{initials}</button></div>
         </header>
 

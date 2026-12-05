@@ -6,12 +6,12 @@
   "quickdoc": {
     "displayName": "QuickDoc Rider",
     "startUrl": "https://rider-web-blue.vercel.app/",
-    "brand": "#16A34A"
+    "brand": "#0B1F4D"
   },
   "scripts": {
     "web": "node ../scripts/prepare-web.mjs",
     "brand": "node ../scripts/brand.mjs rider",
-    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#16A34A' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0B1220'",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#0B1F4D' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#06122E'",
     "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs rider",
     "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",

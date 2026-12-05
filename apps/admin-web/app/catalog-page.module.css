@@ -59,12 +59,12 @@
 .serviceForm input:focus-visible,
 .serviceForm textarea:focus-visible,
 .pricingRow input:focus-visible {
-  outline: 3px solid #155eef55;
+  outline: 3px solid #0B1F4D55;
   outline-offset: 2px;
 }
 
 .serviceChoiceActive {
-  background: #edf4ff;
+  background: #EEF2F9;
 }
 
 .serviceChoice > span:first-child {
@@ -185,7 +185,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: #155eef;
+  accent-color: #0B1F4D;
 }
 
 .actions {

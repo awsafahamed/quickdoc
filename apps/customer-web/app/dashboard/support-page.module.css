@@ -38,7 +38,7 @@
 
 .primaryButton {
   color: #fff;
-  background: #155eef;
+  background: #0B1F4D;
 }
 
 .primaryButton:hover:not(:disabled) {
@@ -66,7 +66,7 @@
 .secondaryButton:focus-visible,
 .listHeading button:focus-visible,
 .ticketItem:focus-visible {
-  outline: 3px solid #155eef55;
+  outline: 3px solid #0B1F4D55;
   outline-offset: 2px;
 }
 
@@ -111,7 +111,7 @@
 
 .listHeading button {
   padding: 4px;
-  color: #155eef;
+  color: #0B1F4D;
   background: transparent;
   border: 0;
   font-size: 11px;
@@ -322,9 +322,9 @@
 .form select:focus-visible,
 .form textarea:focus-visible,
 .replyForm textarea:focus-visible {
-  outline: 3px solid #155eef33;
+  outline: 3px solid #0B1F4D33;
   outline-offset: 1px;
-  border-color: #155eef;
+  border-color: #0B1F4D;
 }
 
 .replyForm {
