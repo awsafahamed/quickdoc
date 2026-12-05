@@ -104,7 +104,7 @@ export class ShopPortalController {
   private async operatingShopFor(userId: string) {
     const shop = await this.shopForOwner(userId);
     if (shop.status !== 'APPROVED') {
-      throw new ForbiddenException('This shop must be approved by QuickDoc before it can handle orders');
+      throw new ForbiddenException('This shop must be approved by Tabibi before it can handle orders');
     }
     return shop;
   }
@@ -125,7 +125,7 @@ export class ShopPortalController {
 
   /**
    * Lets a print shop also offer attestation. The shop's details become its agent profile
-   * (reviewed by QuickDoc like any agent); the owner then manages services and jobs from the
+   * (reviewed by Tabibi like any agent); the owner then manages services and jobs from the
    * shop portal through the agent endpoints.
    */
   @Get('attestation')

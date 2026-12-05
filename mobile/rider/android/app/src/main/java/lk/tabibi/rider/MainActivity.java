@@ -1,4 +1,4 @@
-package lk.quickdoc.customer;
+package lk.tabibi.rider;
 
 import android.graphics.Color;
 import android.os.Build;

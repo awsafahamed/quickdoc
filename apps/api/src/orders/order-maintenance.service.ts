@@ -151,7 +151,7 @@ export class OrderMaintenanceService implements OnApplicationBootstrap, OnApplic
 
   /**
    * Monthly fee for shops on a subscription plan: one SUBSCRIPTION_FEE settlement (owed by the
-   * shop to QuickDoc) per shop per calendar month, recorded once by its idempotency key.
+   * shop to Tabibi) per shop per calendar month, recorded once by its idempotency key.
    */
   async billSubscriptions(now = new Date()): Promise<number> {
     const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;

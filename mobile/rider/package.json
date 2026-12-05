@@ -1,10 +1,10 @@
 {
-  "name": "quickdoc-mobile-rider",
+  "name": "tabibi-mobile-rider",
   "private": true,
   "version": "1.0.0",
-  "description": "QuickDoc Rider native app for iOS and Android (Capacitor).",
-  "quickdoc": {
-    "displayName": "QuickDoc Rider",
+  "description": "Tabibi Rider native app for iOS and Android (Capacitor).",
+  "tabibi": {
+    "displayName": "Tabibi Rider",
     "startUrl": "https://rider-web-blue.vercel.app/",
     "brand": "#0B1F4D"
   },

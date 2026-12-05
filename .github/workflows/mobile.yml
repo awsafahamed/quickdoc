@@ -1,6 +1,6 @@
 name: Mobile apps
 
-# Builds the QuickDoc customer and rider apps for Android and iOS.
+# Builds the Tabibi customer and rider apps for Android and iOS.
 # - Every run: an installable Android test APK for each app (workflow artifacts).
 # - With signing secrets: Play Store bundles (.aab), signed release APKs and a TestFlight upload.
 # - On main (or when run by hand): a GitHub release with the APKs, so testers can download them on a phone.
@@ -59,11 +59,15 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+          # The Firebase file must list this app's package name (lk.tabibi.<app>), otherwise the
+          # Android build fails; an old file from before a package change is skipped with a notice.
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "Firebase is not configured: building without phone push."
+          elif ! echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d | grep -q "\"package_name\": *\"lk.tabibi.${{ matrix.app }}\""; then
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 has no Android app lk.tabibi.${{ matrix.app }}. Add that app in Firebase, download google-services.json again and update the secret. Building without phone push."
+          else
             npm install --no-package-lock --save-exact @capacitor/push-notifications@8.1.3
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Firebase is not configured: building without phone push."
           fi
       - run: npm run sync
       - name: Add Firebase configuration
@@ -95,7 +99,7 @@ jobs:
       - name: Collect outputs
         run: |
           mkdir -p ../../dist
-          name="QuickDoc-${{ matrix.app }}-${VERSION_NAME}"
+          name="Tabibi-${{ matrix.app }}-${VERSION_NAME}"
           cp android/app/build/outputs/apk/debug/app-debug.apk "../../dist/${name}-test.apk"
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk "../../dist/${name}.apk"; fi
           if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then cp android/app/build/outputs/bundle/release/app-release.aab "../../dist/${name}-playstore.aab"; fi
@@ -184,9 +188,9 @@ jobs:
           ls -la dist
           gh release create "mobile-v${VERSION_NAME}" dist/* \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "QuickDoc mobile apps ${VERSION_NAME}" \
-            --notes "Android test builds of the QuickDoc customer and rider apps (build ${VERSION_CODE}).
+            --title "Tabibi mobile apps ${VERSION_NAME}" \
+            --notes "Android test builds of the Tabibi customer and rider apps (build ${VERSION_CODE}).
 
-          **Install on Android:** open this page on your phone, download \`QuickDoc-customer-…-test.apk\` or \`QuickDoc-rider-…-test.apk\`, and allow installing from your browser when asked.
+          **Install on Android:** open this page on your phone, download \`Tabibi-customer-…-test.apk\` or \`Tabibi-rider-…-test.apk\`, and allow installing from your browser when asked.
 
           The \`-test.apk\` files are for testing only. Signed Play Store bundles (\`-playstore.aab\`) appear here once the Android signing secrets are added (see mobile/README.md)."

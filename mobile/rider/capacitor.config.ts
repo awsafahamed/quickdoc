@@ -1,14 +1,14 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// The app shows the live QuickDoc rider web app inside a native shell, so every web
-// release reaches app users immediately. Point it elsewhere with QUICKDOC_START_URL.
-const startUrl = process.env.QUICKDOC_START_URL || 'https://rider-web-blue.vercel.app/';
+// The app shows the live Tabibi rider web app inside a native shell, so every web
+// release reaches app users immediately. Point it elsewhere with TABIBI_START_URL.
+const startUrl = process.env.TABIBI_START_URL || 'https://rider-web-blue.vercel.app/';
 
 const config: CapacitorConfig = {
-  appId: 'lk.quickdoc.rider',
-  appName: 'QuickDoc Rider',
+  appId: 'lk.tabibi.rider',
+  appName: 'Tabibi Rider',
   webDir: 'www',
-  appendUserAgent: 'QuickDocApp/1.0 (rider)',
+  appendUserAgent: 'TabibiApp/1.0 (rider)',
   backgroundColor: '#ffffff',
   server: {
     url: startUrl,

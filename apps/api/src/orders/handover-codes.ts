@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, ti
 /** Wrong handover-code entries allowed before a fresh code must be issued. */
 export const MAX_HANDOVER_ATTEMPTS = 5;
 
+// Key-derivation labels keep the original product name: changing them would make existing encrypted data unreadable.
 const KEY_INFO = 'quickdoc:handover-codes:v1';
 
 function encryptionKey(): Buffer {

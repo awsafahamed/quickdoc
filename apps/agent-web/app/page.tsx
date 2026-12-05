@@ -104,7 +104,7 @@ export default function AgentPortal() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   // First visit after the agency profile exists: start the guided tour.
-  useEffect(() => { if (profile?.id && !tourSeen(`quickdoc-agent-tour:${profile.id}`)) setTourOpen(true); }, [profile?.id]);
+  useEffect(() => { if (profile?.id && !tourSeen(`tabibi-agent-tour:${profile.id}`)) setTourOpen(true); }, [profile?.id]);
   const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
@@ -119,7 +119,7 @@ export default function AgentPortal() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem('quickdoc-agent-session');
+    const stored = window.localStorage.getItem('tabibi-agent-session');
     if (!stored) {
       setBooting(false);
       return;
@@ -269,7 +269,7 @@ export default function AgentPortal() {
   }
 
   async function signOut() {
-    const stored = window.localStorage.getItem('quickdoc-agent-session');
+    const stored = window.localStorage.getItem('tabibi-agent-session');
     let logoutWarning = '';
     try {
       if (stored) {
@@ -315,7 +315,7 @@ export default function AgentPortal() {
     { label: 'Profile', title: 'Keep your agency details current', body: 'Your address and map location set pickup and return distances for customers. Update them here if you move.', target: '.agent-profile', onEnter: () => go('profile') },
     { label: 'Done', title: 'You’re ready', body: 'Start with Services & pricing so customers can find you. Replay this tour any time from the top bar.', target: '[data-tour="services"]', onEnter: () => go('services') },
   ];
-  const tourKey = `quickdoc-agent-tour:${profile.id}`;
+  const tourKey = `tabibi-agent-tour:${profile.id}`;
   return (
     <div className="agent-shell">
       <OnboardingTour steps={tourSteps} storageKey={tourKey} open={tourOpen} onClose={() => setTourOpen(false)} />

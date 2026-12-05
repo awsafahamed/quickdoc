@@ -128,7 +128,7 @@ describe('NotificationDispatcherService', () => {
     push.send.mockResolvedValue(['dead-phone-token-ccccccccc']);
     await dispatcher.deliver([row({ id: '1' }), row({ id: '2' }), row({ id: '3' }), row({ id: '4' })]);
     expect(push.send).toHaveBeenCalledTimes(1);
-    expect(push.send).toHaveBeenCalledWith(['dead-phone-token-ccccccccc'], { title: 'QuickDoc', body: 'You have 4 new updates.' });
+    expect(push.send).toHaveBeenCalledWith(['dead-phone-token-ccccccccc'], { title: 'Tabibi', body: 'You have 4 new updates.' });
     expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: { in: ['dead-phone-token-ccccccccc'] } } });
   });
 
@@ -171,7 +171,7 @@ describe('PushService (Firebase Cloud Messaging)', () => {
     const sendCall = fetchMock.mock.calls.find((call) => call[0].includes('messages:send'))!;
     const sent = JSON.parse(sendCall[1]?.body ?? '{}').message;
     expect(sent.android.priority).toBe('HIGH');
-    expect(sent.android.notification.channel_id).toBe('quickdoc-alerts');
+    expect(sent.android.notification.channel_id).toBe('tabibi-alerts');
     expect(sent.notification).toEqual({ title: 'Nearby delivery available', body: 'Order PR-1' });
   });
 

@@ -5,8 +5,8 @@ const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ??
   'http://localhost:3001/api/v1'
 ).replace(/\/+$/, '');
-const ACCESS_COOKIE = 'quickdoc_admin_access';
-const REFRESH_COOKIE = 'quickdoc_admin_refresh';
+const ACCESS_COOKIE = 'tabibi_admin_access';
+const REFRESH_COOKIE = 'tabibi_admin_refresh';
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60;
 
 type TokenPair = { accessToken: string; refreshToken: string; expiresIn?: number };

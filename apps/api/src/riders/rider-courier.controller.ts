@@ -120,7 +120,7 @@ export class RiderCourierController {
   }
 
   private async checkCode(id: string, codeHash: string, attempts: number, code?: string) {
-    if (attempts >= MAX_HANDOVER_ATTEMPTS) throw new ForbiddenException('Too many wrong codes. Ask QuickDoc support to unlock this handover.');
+    if (attempts >= MAX_HANDOVER_ATTEMPTS) throw new ForbiddenException('Too many wrong codes. Ask Tabibi support to unlock this handover.');
     if (!code) throw new BadRequestException('Enter the code the customer shows you');
     if (!handoverCodeMatches(code, codeHash)) {
       await this.prisma.courierTask.update({ where: { id }, data: { codeAttempts: { increment: 1 } } });

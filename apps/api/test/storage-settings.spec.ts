@@ -52,7 +52,7 @@ describe('S3 storage settings', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('prefers the QuickDoc S3_* names when both are set and signs previews without checksum parameters', async () => {
+  it('prefers the Tabibi S3_* names when both are set and signs previews without checksum parameters', async () => {
     const key = `private/customers/${randomUUID()}/${randomUUID()}.pdf`;
     const url = new URL(await storageWith({ ...awsNames, S3_BUCKET: 'other-bucket' }).createPreviewUrl(key, 'file.pdf'));
     expect(url.hostname).toBe('other-bucket.s3.ap-south-1.amazonaws.com');

@@ -1,4 +1,4 @@
-// Applies QuickDoc's native settings to the generated Android and iOS projects.
+// Applies Tabibi's native settings to the generated Android and iOS projects.
 // Safe to run repeatedly (after `cap add`, `cap sync`, or upgrading Capacitor).
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -23,8 +23,8 @@ await edit('android/app/src/main/AndroidManifest.xml', (xml) => {
   for (const permission of permissions) {
     if (!xml.includes(`"${permission}"`)) xml = xml.replace('<uses-permission android:name="android.permission.INTERNET" />', `<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="${permission}" />`);
   }
-  // Deep link back from the system browser after Google sign-in: lk.quickdoc.<app>://auth?google_code=…
-  const scheme = `lk.quickdoc.${app}`;
+  // Deep link back from the system browser after Google sign-in: lk.tabibi.<app>://auth?google_code=…
+  const scheme = `lk.tabibi.${app}`;
   if (!xml.includes(`android:scheme="${scheme}"`)) {
     xml = xml.replace(/(<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>)/, `$1
             <intent-filter>
@@ -65,13 +65,13 @@ await edit('android/app/build.gradle', (gradle) => {
 // ── iOS ──────────────────────────────────────────────────────────────────
 const strings = {
   NSLocationWhenInUseUsageDescription: rider
-    ? 'QuickDoc Rider uses your location to offer nearby deliveries and to show customers where their delivery is.'
-    : 'QuickDoc uses your location to fill in your delivery address and find print shops near you.',
-  NSCameraUsageDescription: 'QuickDoc uses the camera when you choose to photograph a document to print.',
-  NSPhotoLibraryUsageDescription: 'QuickDoc opens your photos when you choose an image to print.',
+    ? 'Tabibi Rider uses your location to offer nearby deliveries and to show customers where their delivery is.'
+    : 'Tabibi uses your location to fill in your delivery address and find print shops near you.',
+  NSCameraUsageDescription: 'Tabibi uses the camera when you choose to photograph a document to print.',
+  NSPhotoLibraryUsageDescription: 'Tabibi opens your photos when you choose an image to print.',
   ...(rider ? {
-    NSLocationAlwaysAndWhenInUseUsageDescription: 'While a delivery is in progress, QuickDoc Rider keeps sharing your location with the customer even when the app is in the background.',
-    NSLocationAlwaysUsageDescription: 'While a delivery is in progress, QuickDoc Rider keeps sharing your location with the customer even when the app is in the background.',
+    NSLocationAlwaysAndWhenInUseUsageDescription: 'While a delivery is in progress, Tabibi Rider keeps sharing your location with the customer even when the app is in the background.',
+    NSLocationAlwaysUsageDescription: 'While a delivery is in progress, Tabibi Rider keeps sharing your location with the customer even when the app is in the background.',
   } : {}),
 };
 await edit('ios/App/App/Info.plist', (plist) => {
@@ -80,7 +80,7 @@ await edit('ios/App/App/Info.plist', (plist) => {
     if (!plist.includes(`<key>${key}</key>`)) entries += `\t<key>${key}</key>\n\t<string>${value}</string>\n`;
   }
   if (!plist.includes('<key>ITSAppUsesNonExemptEncryption</key>')) entries += '\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n';
-  if (!plist.includes('<key>CFBundleURLTypes</key>')) entries += `\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lk.quickdoc.${app}</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n`;
+  if (!plist.includes('<key>CFBundleURLTypes</key>')) entries += `\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lk.tabibi.${app}</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n`;
   if (rider && !plist.includes('<key>UIBackgroundModes</key>')) entries += '\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>location</string>\n\t</array>\n';
   return entries ? plist.replace(/<\/dict>\s*<\/plist>\s*$/, `${entries}</dict>\n</plist>\n`) : plist;
 });

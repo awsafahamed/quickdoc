@@ -31,7 +31,7 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   /**
-   * One QuickDoc account can be a customer, rider, shop owner and agent at once. Registering
+   * One Tabibi account can be a customer, rider, shop owner and agent at once. Registering
    * in another portal with an existing email adds that role, but only when the person proves
    * they own the account with its current password; otherwise nothing is changed.
    */
@@ -44,9 +44,9 @@ export class AuthService {
     const existing = await this.prisma.user.findUnique({ where: { email }, include: { UserRole: true } });
     if (!existing) return null;
     const valid = await bcrypt.compare(password, existing.passwordHash);
-    if (existing.suspended) throw new UnauthorizedException('This account is suspended. Contact QuickDoc support.');
+    if (existing.suspended) throw new UnauthorizedException('This account is suspended. Contact Tabibi support.');
     if (!valid) {
-      throw new ConflictException('This email already has a QuickDoc account. To use it here too, enter your existing QuickDoc password (or reset it from the sign-in page).');
+      throw new ConflictException('This email already has a Tabibi account. To use it here too, enter your existing Tabibi password (or reset it from the sign-in page).');
     }
     const hasRole = existing.UserRole.some((item) => item.role === role);
     await this.prisma.$transaction(async (transaction) => {
@@ -213,8 +213,8 @@ export class AuthService {
         body: JSON.stringify({
           from: sender,
           to: [user.email],
-          subject: 'Reset your QuickDoc password',
-          html: `<p>We received a request to reset your QuickDoc password.</p><p><a href="${resetUrl.toString()}">Choose a new password</a></p><p>This link expires in 30 minutes. If you did not request a reset, you can ignore this email.</p>`,
+          subject: 'Reset your Tabibi password',
+          html: `<p>We received a request to reset your Tabibi password.</p><p><a href="${resetUrl.toString()}">Choose a new password</a></p><p>This link expires in 30 minutes. If you did not request a reset, you can ignore this email.</p>`,
         }),
       });
       if (!response.ok) throw new Error('Password reset email provider rejected the request');
@@ -298,7 +298,7 @@ export class AuthService {
       throw new BadRequestException('Finish or cancel your open orders, deliveries and bookings before deleting your account.');
     }
     if (user.shop.length || user.agentProfile) {
-      throw new BadRequestException('This account runs a shop or agency. Contact QuickDoc support to close the business first.');
+      throw new BadRequestException('This account runs a shop or agency. Contact Tabibi support to close the business first.');
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -366,9 +366,9 @@ export class AuthService {
     }
 
     const valid = await bcrypt.compare(dto.password, existing.passwordHash);
-    if (existing.suspended) throw new UnauthorizedException('That account is suspended. Contact QuickDoc support.');
+    if (existing.suspended) throw new UnauthorizedException('That account is suspended. Contact Tabibi support.');
     if (!valid) {
-      throw new ConflictException('This email already has a QuickDoc account. Enter that account’s password to move your guest orders into it.');
+      throw new ConflictException('This email already has a Tabibi account. Enter that account’s password to move your guest orders into it.');
     }
     const target = existing.id;
     await this.prisma.$transaction(async (transaction) => {
@@ -544,7 +544,7 @@ export class AuthService {
   /** Where Google sign-in returns: the app's login page, or its deep link when started from the mobile app. */
   private googleReturnUrl(target: GoogleOAuthTarget, key: string, value: string) {
     const redirect = target.native
-      ? new URL(`lk.quickdoc.${target.app}://auth`)
+      ? new URL(`lk.tabibi.${target.app}://auth`)
       : new URL(target.app === 'rider' ? '/' : '/login', target.app === 'rider' ? this.getRiderWebOrigin() : this.getCustomerWebOrigin());
     redirect.searchParams.set(key, value);
     return redirect.toString();

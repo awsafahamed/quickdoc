@@ -1,14 +1,14 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// The app shows the live QuickDoc customer web app inside a native shell, so every web
-// release reaches app users immediately. Point it elsewhere with QUICKDOC_START_URL.
-const startUrl = process.env.QUICKDOC_START_URL || 'https://customer-web-murex-seven.vercel.app/app';
+// The app shows the live Tabibi customer web app inside a native shell, so every web
+// release reaches app users immediately. Point it elsewhere with TABIBI_START_URL.
+const startUrl = process.env.TABIBI_START_URL || 'https://customer-web-murex-seven.vercel.app/app';
 
 const config: CapacitorConfig = {
-  appId: 'lk.quickdoc.customer',
-  appName: 'QuickDoc',
+  appId: 'lk.tabibi.customer',
+  appName: 'Tabibi',
   webDir: 'www',
-  appendUserAgent: 'QuickDocApp/1.0 (customer)',
+  appendUserAgent: 'TabibiApp/1.0 (customer)',
   backgroundColor: '#ffffff',
   server: {
     url: startUrl,

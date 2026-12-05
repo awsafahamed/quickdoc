@@ -1072,8 +1072,8 @@ function DocumentJobs({ mode, onAccepted }: { mode: 'open' | 'mine'; onAccepted?
     void load();
     const timer = window.setInterval(() => void load(), 15000);
     const onLive = () => void load();
-    window.addEventListener('quickdoc-live', onLive);
-    return () => { window.clearInterval(timer); window.removeEventListener('quickdoc-live', onLive); };
+    window.addEventListener('tabibi-live', onLive);
+    return () => { window.clearInterval(timer); window.removeEventListener('tabibi-live', onLive); };
   }, [load]);
   const act = async (job: CourierJob, action: 'accept' | 'collect' | 'deliver' | 'release', success: string) => {
     setBusyId(job.id); setError(''); setNotice('');

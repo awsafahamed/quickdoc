@@ -1,11 +1,11 @@
 // Writes the small local web bundle each app ships with:
-// - index.html: forwards to the live QuickDoc web app (used only if the start URL is not loaded directly)
-// - offline.html: shown by Capacitor when the device is offline or QuickDoc cannot be reached
+// - index.html: forwards to the live Tabibi web app (used only if the start URL is not loaded directly)
+// - offline.html: shown by Capacitor when the device is offline or Tabibi cannot be reached
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
-const { startUrl, displayName, brand } = pkg.quickdoc;
-const url = process.env.QUICKDOC_START_URL || startUrl;
+const { startUrl, displayName, brand } = pkg.tabibi;
+const url = process.env.TABIBI_START_URL || startUrl;
 await mkdir('www', { recursive: true });
 const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${displayName}</title>
 <style>:root{color-scheme:light dark}*{box-sizing:border-box}body{display:grid;min-height:100vh;margin:0;padding:24px;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#17212b;background:#fff;text-align:center}

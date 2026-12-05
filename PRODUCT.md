@@ -12,7 +12,7 @@ General customers who need documents printed and delivered or document originals
 
 ## Product Purpose
 
-QuickDoc is a customer-facing marketplace for print-and-deliver and document services.
+Tabibi is a customer-facing marketplace for print-and-deliver and document services.
 
 ## Positioning
 
@@ -27,8 +27,8 @@ A multi-vendor marketplace that brings print-and-deliver and document-attestatio
 
 ## Brand Commitments
 
-- Product name: QuickDoc.
-- The existing QuickDoc logo in `apps/customer-web/public/logo/quickdoc-logo.svg` is the available brand asset.
+- Product name: Tabibi.
+- The existing Tabibi logo in `apps/customer-web/public/logo/tabibi-logo.svg` is the available brand asset.
 
 ## Evidence on Hand
 

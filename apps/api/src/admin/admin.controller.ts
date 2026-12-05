@@ -897,8 +897,8 @@ export class AdminController {
           [recipient],
           settlement.kind === 'CASH_REMITTANCE' ? 'Cash handover recorded' : 'Payout sent',
           settlement.kind === 'CASH_REMITTANCE'
-            ? `QuickDoc recorded your cash handover of LKR ${Number(settlement.amount).toFixed(2)} (ref ${body.reference}).`
-            : `QuickDoc sent a payout of LKR ${Number(settlement.amount).toFixed(2)} (ref ${body.reference}).`,
+            ? `Tabibi recorded your cash handover of LKR ${Number(settlement.amount).toFixed(2)} (ref ${body.reference}).`
+            : `Tabibi sent a payout of LKR ${Number(settlement.amount).toFixed(2)} (ref ${body.reference}).`,
         );
         return transaction.settlement.findUniqueOrThrow({ where: { id } });
       }),
