@@ -9,7 +9,7 @@
 html, body { min-height: 100%; background: var(--surface); }
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
 
-:root { color-scheme: light; --ink: #14213d; --muted: #5b6475; --line: #e5e5e5; --surface: #f1f1f1; --white: #fff; --blue: #14213d; --blue-soft: #eceef3; --mint: #e6f7f1; --green: #159570; --amber: #d97706; }
+:root { color-scheme: light; --ink: #14213d; --muted: #5b6475; --line: #e5e5e5; --surface: #f1f1f1; --white: #fff; --blue: #14213d; --blue-soft: #eceef3; --mint: #eceef3; --green: #159570; --amber: #d97706; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--surface); font-family: 'DM Sans', Arial, sans-serif; font-size: 15px; }
 button, input, select { font: inherit; }
@@ -824,9 +824,9 @@ textarea, input, select, button { font-family: inherit; }
 /* Ambient light the glass refracts: one fixed layer, painted once (no background-attachment repaint). */
 .portal { position: relative; isolation: isolate; }
 .portal::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
-  radial-gradient(60vw 40vh at 0% 0%, #dfe9ff 0, transparent 70%),
-  radial-gradient(50vw 40vh at 100% 20%, #efe6ff 0, transparent 70%),
-  radial-gradient(60vw 50vh at 50% 100%, #dff6ee 0, transparent 70%); }
+  radial-gradient(60vw 40vh at 0% 0%, #e3e7f1 0, transparent 70%),
+  radial-gradient(50vw 40vh at 100% 20%, #fff1d6 0, transparent 70%),
+  radial-gradient(60vw 50vh at 50% 100%, #ebedf4 0, transparent 70%); }
 .glass { background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-bg-strong); } }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
@@ -970,9 +970,9 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 }
 :root[data-theme="dark"] body { background: var(--surface); color: var(--ink); }
 :root[data-theme="dark"] .portal::before { background:
-  radial-gradient(60vw 40vh at 0% 0%, #12234a 0, transparent 70%),
-  radial-gradient(50vw 40vh at 100% 20%, #24184a 0, transparent 70%),
-  radial-gradient(60vw 50vh at 50% 100%, #0c2a24 0, transparent 70%); }
+  radial-gradient(60vw 40vh at 0% 0%, #1a2b52 0, transparent 70%),
+  radial-gradient(50vw 40vh at 100% 20%, #3a2a0a 0, transparent 70%),
+  radial-gradient(60vw 50vh at 50% 100%, #101a33 0, transparent 70%); }
 :root[data-theme="dark"] input, :root[data-theme="dark"] textarea, :root[data-theme="dark"] select { color: var(--ink); background-color: var(--card); border-color: var(--line); }
 :root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #6f7d92; }
 :root[data-theme="dark"] .auth-brand img, :root[data-theme="dark"] .marketing-brand img, :root[data-theme="dark"] .brand img { content: url(/logo/tabibi-logo-reversed.svg); }
@@ -1039,3 +1039,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Amber accents on navy: counts and unread dots */
 .nav-count, .notification-button > span { color: #14213d; background: #fca311; }
+
+/* Polish: subtle gradients */
+.button--primary, .primary-button, button.primary { background-image: linear-gradient(180deg, #1d2f57 0%, #14213d 100%); }
+:root[data-theme="dark"] .button--primary, :root[data-theme="dark"] .primary-button, :root[data-theme="dark"] button.primary { background-image: linear-gradient(180deg, #ffb52e 0%, #fca311 100%); }
+.avatar { color: #fff; background: linear-gradient(135deg, #1d2f57, #14213d); }
+:root[data-theme="dark"] .avatar { color: #14213d; background: linear-gradient(135deg, #ffb52e, #fca311); }

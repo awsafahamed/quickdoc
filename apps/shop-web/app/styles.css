@@ -394,7 +394,7 @@ a { color: inherit; }
 .error-screen h1 { font-size: 22px; }
 .error-screen p { color: var(--muted); line-height: 1.6; }
 .auth-page { display: grid; min-height: 100vh; grid-template-columns: minmax(340px, .88fr) minmax(440px, 1fr); background: var(--surface); }
-.auth-brand { display: flex; min-height: 100vh; flex-direction: column; justify-content: space-between; padding: 32px clamp(28px, 6vw, 82px); color: #fff; background: #14213d; }
+.auth-brand { display: flex; min-height: 100vh; flex-direction: column; justify-content: space-between; padding: 32px clamp(28px, 6vw, 82px); color: #fff; background: #14213d linear-gradient(155deg, #1d2f57 0%, #14213d 55%, #0a1226 100%); }
 .brand--auth { color: #fff; }
 .brand--auth .brand-mark { color: #14213d; background: #fff; }
 .auth-brand-copy { max-width: 490px; padding: 30px 0 50px; }
