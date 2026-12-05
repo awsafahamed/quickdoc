@@ -85,10 +85,8 @@ jobs:
             echo "path=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_OUTPUT"
           fi
       - name: Build test APK
-        # A release build (not debuggable, so it installs and starts much faster than a debug build).
-        # Without signing secrets it is signed with the debug key, which is fine for testing.
         working-directory: mobile/${{ matrix.app }}/android
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon assembleDebug
       - name: Build signed release APK and Play Store bundle
         if: steps.signing.outputs.path != ''
         working-directory: mobile/${{ matrix.app }}/android
@@ -102,8 +100,8 @@ jobs:
         run: |
           mkdir -p ../../dist
           name="Tabibi-${{ matrix.app }}-${VERSION_NAME}"
-          cp android/app/build/outputs/apk/release/app-release.apk "../../dist/${name}-test.apk"
-          if [ -n "${{ steps.signing.outputs.path }}" ] && [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk "../../dist/${name}.apk"; fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk "../../dist/${name}-test.apk"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk "../../dist/${name}.apk"; fi
           if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then cp android/app/build/outputs/bundle/release/app-release.aab "../../dist/${name}-playstore.aab"; fi
           ls -la ../../dist
       - uses: actions/upload-artifact@v4
