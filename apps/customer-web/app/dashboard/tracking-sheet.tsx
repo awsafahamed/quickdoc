@@ -95,7 +95,7 @@ export function TrackingSheet({ orderId, deliveryPin, onClose }: { orderId: stri
           <ol className="tracking-steps">{steps.map((step) => <li key={step.label} className={step.done ? 'done' : ''}><i />{step.label}</li>)}</ol>
           {tracking?.rider && <div className="tracking-rider">
             <span className="tracking-rider__avatar">{tracking.rider.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
-            <span><strong>{tracking.rider.name}</strong><small>{[tracking.rider.vehicleType ? vehicles[tracking.rider.vehicleType] ?? tracking.rider.vehicleType : null, tracking.rider.registration].filter(Boolean).join(' · ') || 'QuickDoc rider'}</small></span>
+            <span><strong>{tracking.rider.name}</strong><small>{[tracking.rider.vehicleType ? vehicles[tracking.rider.vehicleType] ?? tracking.rider.vehicleType : null, tracking.rider.registration].filter(Boolean).join(' · ') || 'Tabibi rider'}</small></span>
             {tracking.rider.phone && <a className="tracking-call" href={`tel:${tracking.rider.phone}`}>Call</a>}
           </div>}
           {deliveryPin && tracking?.trackable && <div className="tracking-pin"><span>Delivery PIN</span><strong>{deliveryPin}</strong><small>Share only when your documents are in your hands.</small></div>}

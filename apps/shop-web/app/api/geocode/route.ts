@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 const WINDOW_MS = 60_000;
 const MAX_PER_WINDOW = 20;
 const hits = new Map<string, { count: number; resetAt: number }>();
-const USER_AGENT = 'QuickDoc/1.0 (address lookup)';
+const USER_AGENT = 'Tabibi/1.0 (address lookup)';
 
 function rateLimited(ip: string) {
   const now = Date.now();
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
   const origin = request.headers.get('origin');
   const fetchSite = request.headers.get('sec-fetch-site');
   if ((origin && origin !== request.nextUrl.origin) || (fetchSite && !['same-origin', 'none'].includes(fetchSite))) {
-    return NextResponse.json({ message: 'Address lookup is only available from QuickDoc.' }, { status: 403 });
+    return NextResponse.json({ message: 'Address lookup is only available from Tabibi.' }, { status: 403 });
   }
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (rateLimited(ip)) {

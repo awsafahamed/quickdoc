@@ -28,7 +28,7 @@ export default function MarketingHeader() {
 
   return (
     <header className="marketing-nav" id="home" onKeyDown={handleKeyDown}>
-      <a className="marketing-brand" href="/" aria-label="QuickDoc home">
+      <a className="marketing-brand" href="/" aria-label="Tabibi home">
         <img src="/logo/tabibi-logo.svg" alt="tabibi" />
       </a>
       <nav className="marketing-nav__links" aria-label="Main navigation">

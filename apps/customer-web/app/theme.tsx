@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Light / dark / system theme shared by the QuickDoc apps. The choice is saved per device; the
+ * Light / dark / system theme shared by the Tabibi apps. The choice is saved per device; the
  * inline script in <head> applies it before first paint (no flash). In the mobile apps the native
  * status bar follows the theme too.
  */

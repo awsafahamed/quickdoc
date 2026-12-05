@@ -93,7 +93,7 @@ function apiBase(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
 }
 
-/** File types QuickDoc can print. Images become a one-page PDF each; Office files are printed as they are. */
+/** File types Tabibi can print. Images become a one-page PDF each; Office files are printed as they are. */
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'tif', 'tiff', 'avif'];
 const OFFICE_EXTENSIONS = ['docx', 'pptx', 'odt', 'odp'];
 const ACCEPTED_EXTENSIONS = ['pdf', ...IMAGE_EXTENSIONS, ...OFFICE_EXTENSIONS];
@@ -121,7 +121,7 @@ async function uploadFileTo(uploadUrl: string, file: File): Promise<void> {
   try {
     response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
   } catch {
-    throw new Error('We couldn’t reach QuickDoc to upload your document. Check your internet connection and try again.');
+    throw new Error('We couldn’t reach Tabibi to upload your document. Check your internet connection and try again.');
   }
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { message?: string | string[] } | null;
@@ -465,14 +465,14 @@ export default function PrintRequestFlow({
     setFile(selectedFile);
     setSavedDocument(null);
     setQuote(null);
-    // Upload straight away so pricing uses the page count QuickDoc reads from the document itself.
+    // Upload straight away so pricing uses the page count Tabibi reads from the document itself.
     setBusy(true);
     try {
       await uploadDocument(selectedFile);
     } catch (cause) {
       setFile(null);
       setError(cause instanceof TypeError
-        ? 'We couldn’t reach QuickDoc to upload your document. Check your internet connection and try again in a moment.'
+        ? 'We couldn’t reach Tabibi to upload your document. Check your internet connection and try again in a moment.'
         : cause instanceof Error ? cause.message : 'The document could not be uploaded. Try again.');
     } finally {
       setBusy(false);
@@ -857,7 +857,7 @@ export default function PrintRequestFlow({
               <div className="uploaded-file"><span className="uploaded-file__icon"><Icon name="file" /></span><span><strong>{file.name}</strong><small>{Math.ceil(file.size / 1024)} KB · {fileKindLabel(file.name)}</small></span><button type="button" aria-label="Remove document" disabled={busy || quoteState === 'loading'} onClick={() => { setFile(null); setSavedDocument(null); setQuote(null); setError(''); }}>×</button></div>
               {previewUrl && fileKind(file.name) === 'pdf' && <div className="pdf-preview"><div className="pdf-preview__bar"><strong>Document preview</strong><a href={previewUrl} target="_blank" rel="noreferrer">Open full preview</a></div><iframe title={`Preview of ${file.name}`} src={previewUrl} /></div>}
               {previewUrl && fileKind(file.name) === 'image' && <div className="pdf-preview pdf-preview--image"><div className="pdf-preview__bar"><strong>Image preview</strong><span>Printed on A4, fitted to the page</span></div><img src={previewUrl} alt={`Preview of ${file.name}`} /></div>}
-              {fileKind(file.name) === 'office' && <p className="office-note">Word and PowerPoint files are printed by the shop as they are. {savedDocument?.pageCount ? `QuickDoc counted ${savedDocument.pageCount} ${/\.(pptx|odp)$/i.test(file.name) ? 'slide' : 'page'}${savedDocument.pageCount === 1 ? '' : 's'} from the file.` : 'The page count is read from the file after upload.'} For an exact layout, upload a PDF instead.</p>}
+              {fileKind(file.name) === 'office' && <p className="office-note">Word and PowerPoint files are printed by the shop as they are. {savedDocument?.pageCount ? `Tabibi counted ${savedDocument.pageCount} ${/\.(pptx|odp)$/i.test(file.name) ? 'slide' : 'page'}${savedDocument.pageCount === 1 ? '' : 's'} from the file.` : 'The page count is read from the file after upload.'} For an exact layout, upload a PDF instead.</p>}
             </div>
           ) : <UploadBox onSelect={(selectedFile) => { void selectFile(selectedFile); }} />}
           {error && <p className="flow-error" role="alert">{error}</p>}

@@ -752,7 +752,7 @@ function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: Sa
   const preview = async (document: SavedDocument) => {
     const previewWindow = window.open('about:blank', '_blank');
     if (!previewWindow) {
-      setActionError('Allow pop-ups for QuickDoc to open this document.');
+      setActionError('Allow pop-ups for Tabibi to open this document.');
       return;
     }
     setBusyDocument(document.id);
@@ -790,7 +790,7 @@ function DocumentLibrary({ documents, onChanged, onStartPrint }: { documents: Sa
     }
   };
 
-  return <SimplePage title="My documents" description="Private documents you have uploaded to QuickDoc.">{actionError && <p className="flow-error" role="alert">{actionError}</p>}{documents.length ? <div className="panel">{documents.map((document) => <div className="order-row" key={document.id}><div className="order-row__mark"><Icon name="file" /></div><div className="order-row__details"><strong>{document.name}</strong><span>{document.pageCount ? `${document.pageCount} page${document.pageCount === 1 ? '' : 's'} · ` : ''}{Math.ceil(document.sizeBytes / 1024)} KB</span></div><div className="document-actions"><button className="text-button" type="button" disabled={busyDocument === document.id} onClick={() => void preview(document)}>{busyDocument === document.id ? 'Opening…' : /\.(docx|pptx|odt|odp)$/i.test(document.name) ? 'Download' : 'Preview'}</button><button className="text-button text-button--muted" type="button" disabled={busyDocument === document.id} onClick={() => void remove(document)}>Remove</button></div></div>)}</div> : <div className="empty-panel"><span className="empty-panel__icon"><Icon name="file" /></span><h3>No saved documents yet</h3><p>Upload a document in a print request to preview and securely store it here.</p><button className="button button--primary" type="button" onClick={onStartPrint}><Icon name="plus" /> Start with a print request</button></div>}</SimplePage>;
+  return <SimplePage title="My documents" description="Private documents you have uploaded to Tabibi.">{actionError && <p className="flow-error" role="alert">{actionError}</p>}{documents.length ? <div className="panel">{documents.map((document) => <div className="order-row" key={document.id}><div className="order-row__mark"><Icon name="file" /></div><div className="order-row__details"><strong>{document.name}</strong><span>{document.pageCount ? `${document.pageCount} page${document.pageCount === 1 ? '' : 's'} · ` : ''}{Math.ceil(document.sizeBytes / 1024)} KB</span></div><div className="document-actions"><button className="text-button" type="button" disabled={busyDocument === document.id} onClick={() => void preview(document)}>{busyDocument === document.id ? 'Opening…' : /\.(docx|pptx|odt|odp)$/i.test(document.name) ? 'Download' : 'Preview'}</button><button className="text-button text-button--muted" type="button" disabled={busyDocument === document.id} onClick={() => void remove(document)}>Remove</button></div></div>)}</div> : <div className="empty-panel"><span className="empty-panel__icon"><Icon name="file" /></span><h3>No saved documents yet</h3><p>Upload a document in a print request to preview and securely store it here.</p><button className="button button--primary" type="button" onClick={onStartPrint}><Icon name="plus" /> Start with a print request</button></div>}</SimplePage>;
 }
 
 function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: string; onClose: () => void; onSaved: (saved: { email: string; name: string; merged: boolean }) => void }) {
@@ -833,7 +833,7 @@ function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: stri
     <form className="save-account-sheet" onSubmit={(event) => void submit(event)}>
       <span className="bottom-sheet__handle" aria-hidden="true" />
       <h2>Save your account</h2>
-      <p>Keep your orders and see them on any device. Already have a QuickDoc account? Use its email and password and we’ll move these orders into it.</p>
+      <p>Keep your orders and see them on any device. Already have a Tabibi account? Use its email and password and we’ll move these orders into it.</p>
       <label className="field-label">Name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="field-label">Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gmail.com" /></label>
       <label className="field-label">Password<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>

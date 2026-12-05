@@ -46,7 +46,7 @@ export default function HomePage() {
           <h1>Print the way your document needs.</h1>
           <p className="marketing-hero__copy">
             Upload a PDF, choose your print options and arrange delivery from an eligible print shop.
-            Explore document return services in the same QuickDoc account.
+            Explore document return services in the same Tabibi account.
           </p>
           <div className="marketing-hero__actions">
             <a className="marketing-button" href="/register">Create your account <ArrowIcon /></a>
@@ -91,7 +91,7 @@ export default function HomePage() {
         <section className="about-section marketing-section" id="about" aria-labelledby="about-title">
           <div className="about-section__copy">
             <h2 id="about-title">Document services, in one clear place.</h2>
-            <p>QuickDoc brings print-and-deliver and document-service requests together in one customer workspace.</p>
+            <p>Tabibi brings print-and-deliver and document-service requests together in one customer workspace.</p>
             <p>Choose a service, share the details, and keep track of your requests from your account.</p>
           </div>
           <div className="about-section__details">
@@ -165,7 +165,7 @@ export default function HomePage() {
             <h2 id="testimonials-title">Customer stories</h2>
             <p>We do not have verified customer testimonials to share yet. This space is reserved for genuine experiences.</p>
           </div>
-          <a className="marketing-text-link" href="#services">Explore QuickDoc services <ArrowIcon /></a>
+          <a className="marketing-text-link" href="#services">Explore Tabibi services <ArrowIcon /></a>
         </section>
 
         <section className="faq-section marketing-section" id="faq" aria-labelledby="faq-title">
@@ -180,11 +180,11 @@ export default function HomePage() {
             </details>
             <details>
               <summary>Are Attest &amp; Return services available everywhere?<ChevronIcon /></summary>
-              <p>Availability depends on the services configured for your area. QuickDoc does not determine legal eligibility for document attestation.</p>
+              <p>Availability depends on the services configured for your area. Tabibi does not determine legal eligibility for document attestation.</p>
             </details>
             <details>
               <summary>Where can I manage my requests?<ChevronIcon /></summary>
-              <p>Your QuickDoc account brings orders, saved documents, delivery addresses and account details together.</p>
+              <p>Your Tabibi account brings orders, saved documents, delivery addresses and account details together.</p>
             </details>
           </div>
         </section>
@@ -192,14 +192,14 @@ export default function HomePage() {
         <section className="account-section" id="account" aria-labelledby="account-title">
           <div>
             <h2 id="account-title">Your requests, in one place.</h2>
-            <p>Keep track of orders, saved documents, delivery addresses and account details in your QuickDoc workspace.</p>
+            <p>Keep track of orders, saved documents, delivery addresses and account details in your Tabibi workspace.</p>
           </div>
           <a className="marketing-button marketing-button--light" href="/register">Get started <ArrowIcon /></a>
         </section>
       </main>
 
       <footer className="marketing-footer">
-        <a className="marketing-brand" href="/" aria-label="QuickDoc home">
+        <a className="marketing-brand" href="/" aria-label="Tabibi home">
           <img src="/logo/tabibi-logo.svg" alt="tabibi" />
         </a>
         <p>Print and document services, made easier to manage.</p>

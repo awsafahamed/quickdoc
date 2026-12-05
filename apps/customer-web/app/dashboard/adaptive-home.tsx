@@ -109,7 +109,7 @@ export function AdaptiveHome({ goTo, customerName, orders, apiState, documentsCo
       <ServiceTile icon={<FileText />} title="My documents" body={documentsCount ? `${documentsCount} saved` : 'Reprint in one tap'} onClick={() => goTo('documents')} accent="amber" />
     </section>
 
-    <section className="trust-strip glass" aria-label="Why QuickDoc">
+    <section className="trust-strip glass" aria-label="Why Tabibi">
       <span><CheckCircle2 aria-hidden="true" />Pay cash on delivery</span>
       <span><MapPin aria-hidden="true" />Live rider tracking</span>
       <span><ShieldCheck aria-hidden="true" />Private files</span>

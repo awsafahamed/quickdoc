@@ -18,7 +18,7 @@ export async function authResponseError(
 
 export function authFailureMessage(reason: unknown, fallback: string): string {
   if (reason instanceof TypeError) {
-    return 'Could not reach QuickDoc. Check your connection and try again.';
+    return 'Could not reach Tabibi. Check your connection and try again.';
   }
   return reason instanceof Error ? reason.message : fallback;
 }

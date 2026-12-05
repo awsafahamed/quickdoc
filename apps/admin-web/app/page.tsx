@@ -396,7 +396,7 @@ function SettlementRow({ settlement, onPaid }: { settlement: FinanceData['settle
   const partner = settlement.Shop?.name ?? settlement.RiderProfile?.User.name ?? settlement.AgentProfile?.businessName ?? 'Unassigned partner';
   return <tr>
     <td><strong className="table-primary">{settlement.Order?.reference ?? settlement.AttestationJob?.reference ?? '—'}</strong><span className="table-secondary">{settlement.note ?? ''}</span></td>
-    <td>{partner}<span className="table-secondary">{subscription ? 'Shop owes QuickDoc (monthly plan fee)' : remittance ? 'Rider owes QuickDoc (cash collected)' : 'QuickDoc owes partner'}</span></td>
+    <td>{partner}<span className="table-secondary">{subscription ? 'Shop owes Tabibi (monthly plan fee)' : remittance ? 'Rider owes Tabibi (cash collected)' : 'Tabibi owes partner'}</span></td>
     <td><StatusBadge status={settlement.status} />{settlement.reference && <span className="table-secondary">Ref {settlement.reference}</span>}</td>
     <td>{formatMoney(settlement.amount, 'LKR')}</td>
     <td>{formatDate(settlement.createdAt)}</td>

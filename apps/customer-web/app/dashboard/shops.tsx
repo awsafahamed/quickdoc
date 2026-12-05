@@ -148,7 +148,7 @@ function ShopPage({ shopId, here, addresses, onBack, onPrintAtShop, onOrderPlace
         <a className="shop-action" href={`https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}`} target="_blank" rel="noreferrer"><span className="shop-action__icon"><Navigation aria-hidden="true" /></span>Directions</a>
         {shop.products.length > 0 && <a className="shop-action" href="#shop-items"><span className="shop-action__icon"><ShoppingBag aria-hidden="true" /></span>Items</a>}
         <button className="shop-action" type="button" onClick={() => {
-          const text = `${shop.name} on QuickDoc — ${shop.address}`;
+          const text = `${shop.name} on Tabibi — ${shop.address}`;
           if (navigator.share) void navigator.share({ title: shop.name, text }).catch(() => undefined);
           else void navigator.clipboard?.writeText(text);
         }}><span className="shop-action__icon"><Share2 aria-hidden="true" /></span>Share</button>
@@ -158,7 +158,7 @@ function ShopPage({ shopId, here, addresses, onBack, onPrintAtShop, onOrderPlace
     <div className="shop-map"><LiveMap ariaLabel={`${shop.name} location`} fitKey={shop.id} markers={[{ id: 'shop', kind: 'shop', label: shop.name, latitude: shop.latitude, longitude: shop.longitude }, ...(here ? [{ id: 'me', kind: 'destination' as const, label: 'You', ...here }] : [])]} /></div>
 
     {shop.products.length > 0 && <section className="shop-section" id="shop-items">
-      <div className="shop-section__head"><h2>Items for sale</h2><span>Buy on their own or with your prints. Delivered by a QuickDoc rider.</span></div>
+      <div className="shop-section__head"><h2>Items for sale</h2><span>Buy on their own or with your prints. Delivered by a Tabibi rider.</span></div>
       {categories.length > 2 && <div className="chip-filter">{categories.map((name) => <button key={name} type="button" className={category === name ? 'active' : ''} onClick={() => setCategory(name)}>{name}</button>)}</div>}
       <div className="product-grid">{shop.products.filter((product) => category === 'All' || product.category === category).map((product) => <article key={product.id} className={`product-card ${product.inStock ? '' : 'product-card--out'}`}>
         <span className="product-card__cat">{product.category}</span>
@@ -174,7 +174,7 @@ function ShopPage({ shopId, here, addresses, onBack, onPrintAtShop, onOrderPlace
       {shop.printPrices.length ? <div className="price-table" role="table" aria-label="Printing prices">
         <div role="row" className="price-table__head"><span role="columnheader">Paper</span><span role="columnheader">Single-sided</span><span role="columnheader">Double-sided</span></div>
         {['A4', 'A3', 'A5'].flatMap((size) => [false, true].map((colour) => ({ size, colour }))).filter(({ size, colour }) => priceOf(size, colour, false) !== undefined || priceOf(size, colour, true) !== undefined).map(({ size, colour }) => <div role="row" key={`${size}${colour}`}><span role="cell">{size} {colour ? 'colour' : 'black & white'}</span><span role="cell">{priceOf(size, colour, false) !== undefined ? money(priceOf(size, colour, false)!) : '—'}</span><span role="cell">{priceOf(size, colour, true) !== undefined ? money(priceOf(size, colour, true)!) : '—'}</span></div>)}
-      </div> : <p className="form-copy">Standard QuickDoc rates apply. You’ll see the exact price before you order.</p>}
+      </div> : <p className="form-copy">Standard Tabibi rates apply. You’ll see the exact price before you order.</p>}
       {shop.services.length > 0 && <ul className="service-list">{shop.services.map((service) => <li key={service.code}><strong>{service.name}</strong><span>{money(service.price)}</span>{service.description && <small>{service.description}</small>}</li>)}</ul>}
     </section>
 

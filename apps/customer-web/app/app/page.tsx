@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 /**
- * Start screen of the QuickDoc iOS/Android app. Signed-in customers (or guests with an active
+ * Start screen of the Tabibi iOS/Android app. Signed-in customers (or guests with an active
  * session) go straight to their dashboard; everyone else chooses how to start.
  */
 export default function AppStartPage() {

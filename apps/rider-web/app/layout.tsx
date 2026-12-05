@@ -8,7 +8,7 @@ import { themeBootScript } from './theme-script';
 
 export const metadata: Metadata = {
   icons: { icon: '/logo/tabibi-mark.svg' },
-  title: 'QuickDoc Rider',
+  title: 'Tabibi Rider',
   description: 'Print and attestation delivery operations',
 };
 

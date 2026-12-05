@@ -3,7 +3,7 @@ import { Select } from './ui';
 
 import { useEffect, useState, useId } from 'react';
 
-/** Country calling codes, most common for QuickDoc customers first (Sri Lankans at home and abroad). */
+/** Country calling codes, most common for Tabibi customers first (Sri Lankans at home and abroad). */
 const COUNTRIES: { code: string; dial: string; flag: string; name: string }[] = [
   { code: 'LK', dial: '94', flag: '🇱🇰', name: 'Sri Lanka' },
   { code: 'AE', dial: '971', flag: '🇦🇪', name: 'United Arab Emirates' },

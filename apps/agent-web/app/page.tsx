@@ -193,7 +193,7 @@ export default function AgentPortal() {
         body: { email: values.email, password: values.password },
       });
       if (!signedIn.user.roles.includes('AGENT')) {
-        throw new Error('This email isn’t registered as an agent yet. Choose Create account and use the same email and password to add agent access to your QuickDoc account.');
+        throw new Error('This email isn’t registered as an agent yet. Choose Create account and use the same email and password to add agent access to your Tabibi account.');
       }
       saveSession(signedIn);
       setSession(signedIn);
@@ -310,7 +310,7 @@ export default function AgentPortal() {
     { label: 'Overview', title: 'Your work at a glance', body: 'Bookings waiting for pickup, jobs in progress and what you have earned. Turn “Accept new work” on when you are ready for bookings.', target: '[data-tour="dashboard"]', onEnter: () => go('dashboard') },
     { label: 'Jobs', title: 'Receive original documents', body: 'Each booking appears here with the pickup address and contact. When the rider brings the originals, record that you received them.', target: '[data-tour="jobs"]', onEnter: () => go('jobs') },
     { label: 'Processing', title: 'Record every custody step', body: 'Mark jobs as processing, attested and ready for return. The customer is told at each step, so they always know where their documents are.', target: '[data-tour="processing"]', onEnter: () => go('processing') },
-    { label: 'Services', title: 'Choose services and prices', body: 'Pick which attestation services you offer, your fee and how many days each takes. You can also propose a new service for QuickDoc to approve.', target: '[data-tour="services"]', onEnter: () => go('services') },
+    { label: 'Services', title: 'Choose services and prices', body: 'Pick which attestation services you offer, your fee and how many days each takes. You can also propose a new service for Tabibi to approve.', target: '[data-tour="services"]', onEnter: () => go('services') },
     { label: 'Settlements', title: 'Get paid', body: 'Your fee for each completed booking is listed here with its payout status.', target: '[data-tour="earnings"]', onEnter: () => go('earnings') },
     { label: 'Profile', title: 'Keep your agency details current', body: 'Your address and map location set pickup and return distances for customers. Update them here if you move.', target: '.agent-profile', onEnter: () => go('profile') },
     { label: 'Done', title: 'You’re ready', body: 'Start with Services & pricing so customers can find you. Replay this tour any time from the top bar.', target: '[data-tour="services"]', onEnter: () => go('services') },
@@ -416,7 +416,7 @@ function AuthScreen({ busy, error, onSignIn, onRegister, onClearError }: {
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="primary-action auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}<Icon name="arrow" /></button>
           </form>
-          <p className="auth-switch">{mode === 'signin' ? 'New to QuickDoc?' : 'Already have an account?'} <button type="button" onClick={() => { setMode(mode === 'signin' ? 'register' : 'signin'); onClearError(); }}>{mode === 'signin' ? 'Create an agent account' : 'Sign in'}</button></p>
+          <p className="auth-switch">{mode === 'signin' ? 'New to Tabibi?' : 'Already have an account?'} <button type="button" onClick={() => { setMode(mode === 'signin' ? 'register' : 'signin'); onClearError(); }}>{mode === 'signin' ? 'Create an agent account' : 'Sign in'}</button></p>
         </div>
       </section>
     </main>
