@@ -5,13 +5,13 @@ import sharp from 'sharp';
 
 const variant = process.argv[2] === 'rider' ? 'rider' : 'customer';
 const name = variant === 'rider' ? 'Tabibi Rider' : 'Tabibi';
-const NAVY = '#0B1F4D', MIDNIGHT = '#06122E', FOLD = '#8FA3CF';
+const NAVY = '#14213d', MIDNIGHT = '#000000', FOLD = '#d48806', AMBER = '#fca311';
 
 // The tabibi mark: a "t" drawn as a person whose arm holds a pinned document (113 x 143 grid).
 const mark = (body = '#fff', cut = NAVY) => `<circle cx="34" cy="15" r="15" fill="${body}"/>`
   + `<path d="M34 50V112a20 20 0 0 0 20 20H74" fill="none" stroke="${body}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>`
   + `<path d="M11 68H70" fill="none" stroke="${body}" stroke-width="22" stroke-linecap="round"/>`
-  + `<path d="M69 47a6 6 0 0 1 6-6H96L108 53V90a6 6 0 0 1-6 6H75a6 6 0 0 1-6-6Z" fill="${body}"/>`
+  + `<path d="M69 47a6 6 0 0 1 6-6H96L108 53V90a6 6 0 0 1-6 6H75a6 6 0 0 1-6-6Z" fill="${AMBER}"/>`
   + `<path d="M96 41V50a3 3 0 0 0 3 3H108Z" fill="${FOLD}"/>`
   + `<path d="M88.5 56a8.5 8.5 0 0 0-8.5 8.5c0 6 8.5 15.5 8.5 15.5s8.5-9.5 8.5-15.5A8.5 8.5 0 0 0 88.5 56Zm0 11.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z" fill="${cut}" fill-rule="evenodd"/>`;
 const svg = (size, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`);
