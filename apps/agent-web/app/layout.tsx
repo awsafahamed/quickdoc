@@ -3,7 +3,7 @@ import './styles.css';
 
 export const metadata: Metadata = {
   icons: { icon: '/logo/tabibi-mark.svg' },
-  title: 'QuickDoc Attestation',
+  title: 'Tabibi Attestation',
   description: 'Attestation processing and custody workspace',
 };
 

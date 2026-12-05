@@ -272,7 +272,7 @@ export default function RiderPortal() {
   activeIdRef.current = activeAssignment?.id ?? null;
 
   // One GPS watcher: keeps the rider's availability fresh while online and streams live
-  // location for the active delivery so the customer, shop and QuickDoc can follow it.
+  // location for the active delivery so the customer, shop and Tabibi can follow it.
   useEffect(() => {
     if (!profile || (!online && !activeAssignment)) { setSharing('off'); return; }
     // In the app this keeps working with the screen off while a delivery is active.
@@ -512,7 +512,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
         const result = await response.json() as { data: { accessToken: string; refreshToken: string; user: { email: string; roles: string[] } } };
         await finishSignIn(result.data);
       } catch (caught) {
-        setError(caught instanceof TypeError ? 'Could not reach QuickDoc. Check your connection and try again.' : caught instanceof Error ? caught.message : 'Google sign-in could not be completed.');
+        setError(caught instanceof TypeError ? 'Could not reach Tabibi. Check your connection and try again.' : caught instanceof Error ? caught.message : 'Google sign-in could not be completed.');
       } finally { setSubmitting(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -527,7 +527,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       if (!response.ok) throw new Error(await riderResponseError(response, 'The reset email could not be sent. Try again in a moment.'));
       setResetSent(true);
     } catch (caught) {
-      setError(caught instanceof TypeError ? 'Could not reach QuickDoc. Check your connection and try again.' : caught instanceof Error ? caught.message : 'The reset email could not be sent.');
+      setError(caught instanceof TypeError ? 'Could not reach Tabibi. Check your connection and try again.' : caught instanceof Error ? caught.message : 'The reset email could not be sent.');
     } finally { setSubmitting(false); }
   };
 
@@ -549,7 +549,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
         await saveRiderProfile(pendingSession);
       } catch (caught) {
         setError(caught instanceof TypeError
-          ? 'Could not reach QuickDoc. Check your connection and try again.'
+          ? 'Could not reach Tabibi. Check your connection and try again.'
           : caught instanceof Error ? caught.message : 'The rider application could not be saved.');
       } finally {
         setSubmitting(false);
@@ -598,7 +598,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           data: { accessToken: string; refreshToken: string; user: { email: string; roles: string[] } };
         };
         if (!result.data.user.roles.includes('RIDER')) {
-          throw new Error('This email isn’t registered as a rider yet. Choose Create account and use the same email and password to add rider access to your QuickDoc account.');
+          throw new Error('This email isn’t registered as a rider yet. Choose Create account and use the same email and password to add rider access to your Tabibi account.');
         }
         await finishSignIn(result.data);
         return;
@@ -625,7 +625,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       }
     } catch (caught) {
       setError(caught instanceof TypeError
-        ? 'Could not reach QuickDoc. Check your connection and try again.'
+        ? 'Could not reach Tabibi. Check your connection and try again.'
         : caught instanceof Error ? caught.message : 'The rider account could not be verified.');
     } finally {
       setSubmitting(false);
@@ -646,9 +646,9 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
         {mode === 'complete' && <p className="registration-note">Your account is signed in. Add the rider details below to continue.</p>}
         {mode === 'forgot' ? <form onSubmit={(event) => void requestReset(event)}>
           {resetSent
-            ? <p className="rider-success" role="status">If <strong>{email.trim()}</strong> has a QuickDoc account, a link to choose a new password is on its way. It expires in 30 minutes.</p>
+            ? <p className="rider-success" role="status">If <strong>{email.trim()}</strong> has a Tabibi account, a link to choose a new password is on its way. It expires in 30 minutes.</p>
             : <><p className="registration-note rider-note-left">Enter the email you sign in with and we’ll send a link to choose a new password.</p>
-              <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label></>}
+              <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@example.com" /></label></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
           {!resetSent && <button type="submit" disabled={submitting}>{submitting ? 'Sending…' : 'Send reset link'}</button>}
           <button className="rider-auth-back" type="button" onClick={() => { setMode('login'); setResetSent(false); setError(''); }}>← Back to sign in</button>
@@ -656,7 +656,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <><button type="button" className="rider-google" disabled={submitting} onClick={() => startGoogleSignIn(API_URL, 'rider', '/')}><GoogleMark />Continue with Google</button><div className="rider-or" aria-hidden="true"><span>or with email</span></div></>}
           {mode === 'register' && <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{regStep > 1 ? '✓' : 1}</i>Account</span><span className={regStep === 2 ? 'current' : ''}><i>2</i>Phone & vehicle</span></div>}
           {mode === 'register' && regStep === 1 && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}
-          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@quickdoc.lk" /></label>}
+          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@example.com" /></label>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
           {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={VEHICLE_OPTIONS} /></div></>}
@@ -1042,7 +1042,7 @@ function EarningsPage() {
     return () => { active = false; };
   }, [reloadKey]);
   return <section className="rider-content"><div className="shop-heading"><div><p>Earnings</p><h1>Settlements</h1></div><button className="rider-refresh" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>{error && <p className="registration-error" role="alert">{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
-    <div className="earnings-grid"><article><span>Total earned</span><strong>{loading ? '—' : `LKR ${Number(earnings.earned).toFixed(2)}`}</strong></article><article><span>Pending settlement</span><strong>{loading ? '—' : `LKR ${Number(earnings.pending).toFixed(2)}`}</strong></article><article><span>Cash to hand over</span><strong>{loading ? '—' : `LKR ${Number(earnings.cashToRemit ?? 0).toFixed(2)}`}</strong><small>Cash collected from customers that you still owe QuickDoc.</small></article></div>
+    <div className="earnings-grid"><article><span>Total earned</span><strong>{loading ? '—' : `LKR ${Number(earnings.earned).toFixed(2)}`}</strong></article><article><span>Pending settlement</span><strong>{loading ? '—' : `LKR ${Number(earnings.pending).toFixed(2)}`}</strong></article><article><span>Cash to hand over</span><strong>{loading ? '—' : `LKR ${Number(earnings.cashToRemit ?? 0).toFixed(2)}`}</strong><small>Cash collected from customers that you still owe Tabibi.</small></article></div>
     <h2 className="rider-section-title">Settlement history</h2>{loading && !earnings.settlements?.length ? <div className="empty-workspace" role="status">Loading settlements…</div> : earnings.settlements?.length ? <div className="delivery-list">{earnings.settlements.map((item) => <article className="delivery-request" key={item.id}><div><strong>{item.reference ?? `Settlement ${item.id.slice(0, 8)}`}</strong><p>{item.status.replaceAll('_', ' ')} · {new Date(item.createdAt).toLocaleDateString()}</p></div><span>LKR {Number(item.amount).toFixed(2)}</span></article>)}</div> : !error && <div className="empty-workspace"><h2>No settlements recorded</h2><p>Completed rider settlements will appear here.</p></div>}</section>;
 }
 

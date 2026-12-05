@@ -172,7 +172,7 @@ async function api<T>(path: string, options: RequestInit & { json?: unknown } = 
     });
   } catch (reason) {
     if (reason instanceof TypeError) {
-      throw new Error('Could not reach QuickDoc. Check your connection and try again.');
+      throw new Error('Could not reach Tabibi. Check your connection and try again.');
     }
     throw reason;
   }
@@ -193,7 +193,7 @@ async function uploadPdf(uploadUrl: string, file: File): Promise<void> {
   try {
     response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file });
   } catch {
-    throw new Error('We couldn’t reach QuickDoc to upload your PDF. Check your internet connection and try again.');
+    throw new Error('We couldn’t reach Tabibi to upload your PDF. Check your internet connection and try again.');
   }
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { message?: string | string[] } | null;
@@ -458,7 +458,7 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
       } else {
         const loggedIn = await api<Envelope<{ accessToken: string; refreshToken: string; user: { roles: string[] } }>>('/auth/login', { method: 'POST', json: { email: email.trim(), password } });
         if (!loggedIn.data.user.roles.includes('SHOP_OWNER')) {
-          setError('This email isn’t registered as a shop yet. Choose Create shop account and use the same email and password to add a shop to your QuickDoc account.');
+          setError('This email isn’t registered as a shop yet. Choose Create shop account and use the same email and password to add a shop to your Tabibi account.');
           return;
         }
         window.sessionStorage.setItem('shop-access-token', loggedIn.data.accessToken);
@@ -484,7 +484,7 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
   };
 
   return <main className="auth-page">
-    <section className="auth-brand"><a className="brand brand--auth" href="/" aria-label="tabibi home"><img src="/logo/tabibi-logo-reversed.svg" alt="tabibi" /></a><div className="auth-brand-copy"><span className="brand-kicker">SHOP OWNER WORKSPACE</span><h1>Your print business,<br />in good order.</h1><p>One calm place to manage jobs, production, customers and payouts.</p></div><div className="auth-brand-foot"><img className="brand-foot-mark" src="/logo/tabibi-mark-reversed.svg" alt="" aria-hidden="true" /><span>QuickDoc partner network</span></div></section>
+    <section className="auth-brand"><a className="brand brand--auth" href="/" aria-label="tabibi home"><img src="/logo/tabibi-logo-reversed.svg" alt="tabibi" /></a><div className="auth-brand-copy"><span className="brand-kicker">SHOP OWNER WORKSPACE</span><h1>Your print business,<br />in good order.</h1><p>One calm place to manage jobs, production, customers and payouts.</p></div><div className="auth-brand-foot"><img className="brand-foot-mark" src="/logo/tabibi-mark-reversed.svg" alt="" aria-hidden="true" /><span>Tabibi partner network</span></div></section>
     <section className="auth-panel"><div className="auth-panel-inner">
       {(mode === 'login' || mode === 'register') && <div className="auth-switch" role="tablist" aria-label="Account action"><button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'selected' : ''} onClick={() => changeMode('login')}>Sign in</button><button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'selected' : ''} onClick={() => changeMode('register')}>Create shop account</button></div>}
       <h2>{mode === 'login' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : mode === 'setup' ? 'Finish shop setup' : 'Set up your shop'}</h2><p className="auth-subtitle">{mode === 'login' ? 'Sign in to pick up where you left off.' : mode === 'forgot' ? 'We will email a secure reset link if this account exists.' : mode === 'setup' ? 'Your account is signed in. Add the shop details needed to use the workspace.' : 'Start with your business details. New shops are reviewed before they can accept orders.'}</p>
@@ -541,14 +541,14 @@ function PortalWorkspace({ initialShop, onSignOut }: { initialShop: ShopProfile;
   const [tourOpen, setTourOpen] = useState(false);
   useEffect(() => { if (!tourSeen(tourKey)) setTourOpen(true); }, [tourKey]);
   const tourSteps: TourStep[] = [
-    { label: 'Welcome', title: `Welcome to QuickDoc, ${shop.name}`, body: shop.status === 'APPROVED' ? 'This short tour shows where everything is. It takes about a minute; you can skip it and replay it any time from “Take the tour”.' : 'Your shop is being reviewed by QuickDoc. While you wait, set up your prices and services so you are ready for your first order. This tour shows you where.', target: '.sidebar-shop', onEnter: () => openView('overview') },
+    { label: 'Welcome', title: `Welcome to Tabibi, ${shop.name}`, body: shop.status === 'APPROVED' ? 'This short tour shows where everything is. It takes about a minute; you can skip it and replay it any time from “Take the tour”.' : 'Your shop is being reviewed by Tabibi. While you wait, set up your prices and services so you are ready for your first order. This tour shows you where.', target: '.sidebar-shop', onEnter: () => openView('overview') },
     { label: 'Overview', title: 'Your day at a glance', body: 'New orders, jobs in production and today’s earnings. Use the switch here to open or close your shop to new orders.', target: '[data-tour="overview"]', onEnter: () => openView('overview') },
     { label: 'Orders', title: 'Accept and print orders', body: 'New orders arrive here. Accept or decline, open the customer’s file, start printing, then mark it ready so a rider is sent automatically.', target: '[data-tour="orders"]', onEnter: () => openView('orders') },
     { label: 'Handover', title: 'Hand over to the rider', body: 'When the rider arrives, check their pickup code here before giving them the documents.', target: '[data-tour="delivery"]', onEnter: () => openView('delivery') },
     { label: 'Prices', title: 'Set your services and prices', body: 'Choose the paper sizes, colour and finishing you offer and your price per printed side. Customers only see shops that offer what they need.', target: '[data-tour="services"]', onEnter: () => openView('services') },
     { label: 'Items', title: 'Sell stationery and small items', body: 'List folders, pens, A4 paper, books and more. Customers buy them on their own or add them to a print order, and a rider delivers everything together.', target: '[data-tour="products"]', onEnter: () => openView('products') },
     { label: 'Catalogue', title: 'Sell ready-made documents', body: 'Upload forms, past papers and other PDFs customers can order printed without having their own file.', target: '[data-tour="catalog"]', onEnter: () => openView('catalog') },
-    { label: 'Earnings', title: 'Track earnings and payouts', body: 'See what each completed order earned you and when QuickDoc pays you out.', target: '[data-tour="earnings"]', onEnter: () => openView('earnings') },
+    { label: 'Earnings', title: 'Track earnings and payouts', body: 'See what each completed order earned you and when Tabibi pays you out.', target: '[data-tour="earnings"]', onEnter: () => openView('earnings') },
     { label: 'Profile', title: 'Keep your shop details current', body: 'Your address, phone and map location help customers and riders find you. Update them here if anything changes.', target: '[data-tour="profile"]', onEnter: () => openView('profile') },
     { label: 'Done', title: 'You’re ready', body: 'Start by checking your prices in Services & pricing. Need help? Open Help & support, or replay this tour from the top bar.', target: '[data-tour="services"]', onEnter: () => openView('services') },
   ];
@@ -1245,7 +1245,7 @@ function ProfilePage({ shop, onSave }: { shop: ShopProfile; onSave: (shop: ShopP
 
 function SettingsPage({ theme, onThemeChange, onSignOut }: { theme: 'light' | 'dark'; onThemeChange: (theme: 'light' | 'dark') => void; onSignOut: () => void }) {
   return <section className="content"><PageHeader title="Settings" description="Personalize how the shop workspace looks on this device." />
-    <section className="panel role-card"><div><strong>Deliver orders yourself as a rider</strong><p>Use this same email and password to create a rider account. Your shop stays as it is; you get a second role and can switch between the shop and rider portals. Rider applications are reviewed by QuickDoc.</p></div><a className="button button--primary" href={process.env.NEXT_PUBLIC_RIDER_URL ?? 'https://rider-web-blue.vercel.app/'} target="_blank" rel="noreferrer">Open the rider portal</a></section><section className="panel settings-panel"><div className="settings-row"><div className="settings-icon"><Icon name={theme === 'light' ? 'moon' : 'sun'} /></div><div><strong>Appearance</strong><small>Choose a comfortable theme for your workspace.</small></div><select value={theme} onChange={(event) => onThemeChange(event.target.value as 'light' | 'dark')} aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option></select></div><div className="settings-row"><div className="settings-icon"><Icon name="logout" /></div><div><strong>Sign out</strong><small>End this session on the current device.</small></div><button className="button button--secondary" type="button" onClick={onSignOut}>Sign out</button></div></section><p className="settings-note">Access control and settlement permissions are enforced by the QuickDoc API. Shop owners can view settlement records but cannot edit payout status.</p></section>;
+    <section className="panel role-card"><div><strong>Deliver orders yourself as a rider</strong><p>Use this same email and password to create a rider account. Your shop stays as it is; you get a second role and can switch between the shop and rider portals. Rider applications are reviewed by Tabibi.</p></div><a className="button button--primary" href={process.env.NEXT_PUBLIC_RIDER_URL ?? 'https://rider-web-blue.vercel.app/'} target="_blank" rel="noreferrer">Open the rider portal</a></section><section className="panel settings-panel"><div className="settings-row"><div className="settings-icon"><Icon name={theme === 'light' ? 'moon' : 'sun'} /></div><div><strong>Appearance</strong><small>Choose a comfortable theme for your workspace.</small></div><select value={theme} onChange={(event) => onThemeChange(event.target.value as 'light' | 'dark')} aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option></select></div><div className="settings-row"><div className="settings-icon"><Icon name="logout" /></div><div><strong>Sign out</strong><small>End this session on the current device.</small></div><button className="button button--secondary" type="button" onClick={onSignOut}>Sign out</button></div></section><p className="settings-note">Access control and settlement permissions are enforced by the Tabibi API. Shop owners can view settlement records but cannot edit payout status.</p></section>;
 }
 
 function NotificationsPage({ onUnreadChange }: { onUnreadChange: (count: number) => void }) {
@@ -1307,7 +1307,7 @@ function SupportPage() {
     } catch (reason) { setActionError(reason instanceof Error ? reason.message : 'Reply could not be sent.'); }
     finally { setBusy(false); }
   };
-  return <section className="content"><PageHeader title="Help & support" description="Create a request or continue a conversation with the QuickDoc support team." />{error && <LoadError message={error} retry={reload} />}{actionError && <LoadError message={actionError} />}{message && <p className="success-message" role="status">{message}</p>}
+  return <section className="content"><PageHeader title="Help & support" description="Create a request or continue a conversation with the Tabibi support team." />{error && <LoadError message={error} retry={reload} />}{actionError && <LoadError message={actionError} />}{message && <p className="success-message" role="status">{message}</p>}
     <div className="support-layout"><form className="panel support-form" onSubmit={(event) => void createTicket(event)}><div className="panel-heading"><div><h2>Contact support</h2><p>Tell us what you need help with.</p></div></div><label>Subject<input required minLength={3} maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="How can we help?" /></label><label>Details<textarea required minLength={1} maxLength={5000} rows={6} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Describe the issue or question…" /></label><button className="button button--primary" disabled={busy}>{busy ? 'Sending…' : 'Send support request'}</button></form>
       <section className="panel support-tickets"><div className="panel-heading"><div><h2>Your requests</h2><p>Replies and status are kept in your account.</p></div></div>{loading ? <LoadingRows /> : tickets.length ? <div className="ticket-list">{tickets.map((ticket) => <button className={`ticket-row ${selected?.id === ticket.id ? 'ticket-row--selected' : ''}`} key={ticket.id} type="button" onClick={() => void openTicket(ticket)}><span className="ticket-row-copy"><strong>{ticket.subject}</strong><small>{ticket.reference} · Updated {dateLabel(ticket.updatedAt)}</small></span><StatusBadge status={ticket.status} /></button>)}</div> : <EmptyState title="No support requests" body="Your conversations will appear here after you contact the team." />}</section></div>
     {selected && <section className="panel support-conversation"><div className="panel-heading"><div><h2>{selected.subject}</h2><p>{selected.reference} · <StatusBadge status={selected.status} /></p></div><button className="icon-button" type="button" aria-label="Close conversation" onClick={() => setSelected(null)}><Icon name="close" /></button></div><div className="conversation-messages">{selected.messages?.map((item) => <article className={`conversation-message ${item.senderId === selected.messages?.[0]?.senderId ? 'conversation-message--owner' : ''}`} key={item.id}><p>{item.body}</p><small>{item.sender?.name ?? 'Support'} · {dateLabel(item.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</small></article>)}</div><form className="reply-form" onSubmit={(event) => void sendReply(event)}><label className="sr-only" htmlFor="support-reply">Reply to support</label><textarea id="support-reply" required minLength={1} maxLength={5000} rows={3} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a reply…" /><button className="button button--primary" disabled={busy || !reply.trim()}>{busy ? 'Sending…' : 'Send reply'}</button></form></section>}
@@ -1403,9 +1403,9 @@ function PlanCard() {
   if (loading || !data) return null;
   const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
   const owed = data.fees.filter((fee) => fee.status === 'PENDING').reduce((sum, fee) => sum + fee.amount, 0);
-  return <section className="panel plan-panel"><div className="panel-heading"><div><h2>Your QuickDoc plan</h2><p>{data.plan ? data.plan.description ?? '' : 'Standard plan: no monthly fee.'}</p></div></div>
+  return <section className="panel plan-panel"><div className="panel-heading"><div><h2>Your Tabibi plan</h2><p>{data.plan ? data.plan.description ?? '' : 'Standard plan: no monthly fee.'}</p></div></div>
     <div className="plan-summary"><div><span>Plan</span><strong>{data.plan?.name ?? 'Standard'}</strong></div><div><span>Commission on printing and items</span><strong>{pct(data.plan?.commissionRate ?? data.defaultCommissionRate)}</strong></div><div><span>Monthly fee</span><strong>{data.plan?.kind === 'SUBSCRIPTION' ? money(data.plan.monthlyFee) : 'None'}</strong></div>{owed > 0 && <div><span>Plan fees due</span><strong>{money(owed)}</strong></div>}</div>
-    {data.available.length > 0 && <p className="plan-note">Other plans: {data.available.filter((plan) => plan.name !== data.plan?.name).map((plan) => `${plan.name} (${plan.kind === 'SUBSCRIPTION' ? `${money(plan.monthlyFee)}/month + ` : ''}${pct(plan.commissionRate)})`).join(' · ') || 'none'}. To switch, contact QuickDoc support.</p>}
+    {data.available.length > 0 && <p className="plan-note">Other plans: {data.available.filter((plan) => plan.name !== data.plan?.name).map((plan) => `${plan.name} (${plan.kind === 'SUBSCRIPTION' ? `${money(plan.monthlyFee)}/month + ` : ''}${pct(plan.commissionRate)})`).join(' · ') || 'none'}. To switch, contact Tabibi support.</p>}
   </section>;
 }
 
@@ -1431,7 +1431,7 @@ function ShopAttestationPage() {
   const [failure, setFailure] = useState('');
   const enable = async () => {
     setBusy(true); setFailure('');
-    try { await api('/shop/me/attestation/enable', { method: 'POST' }); setMessage('Application sent. QuickDoc reviews it before customers can book you; set up your services meanwhile.'); reload(); }
+    try { await api('/shop/me/attestation/enable', { method: 'POST' }); setMessage('Application sent. Tabibi reviews it before customers can book you; set up your services meanwhile.'); reload(); }
     catch (reason) { setFailure(reason instanceof Error ? reason.message : 'Attestation could not be enabled.'); }
     finally { setBusy(false); }
   };
@@ -1441,7 +1441,7 @@ function ShopAttestationPage() {
     {failure && <LoadError message={failure} />}{message && <p className="success-message" role="status">{message}</p>}
     {!info?.enabled ? <section className="panel attest-intro">
       <div className="attest-intro__steps">
-        <div><b>1</b><strong>Apply</strong><span>Your shop name, address and location are used. QuickDoc approves it.</span></div>
+        <div><b>1</b><strong>Apply</strong><span>Your shop name, address and location are used. Tabibi approves it.</span></div>
         <div><b>2</b><strong>Choose services</strong><span>Degree, birth certificate and more, with your fee and turnaround.</span></div>
         <div><b>3</b><strong>Handle jobs</strong><span>Riders bring originals; you record each step; we pay your fee.</span></div>
       </div>
@@ -1489,7 +1489,7 @@ function AttestationWorkspace({ profile, onChanged }: { profile: AgentProfileInf
   };
   const active = jobs.filter((job) => !['COMPLETED', 'CANCELLED'].includes(job.status));
   return <>
-    <section className="panel attest-status"><div><span className="detail-label">Attestation status</span><StatusBadge status={profile.status === 'APPROVED' ? (profile.isOpen ? 'Accepting bookings' : 'Approved · paused') : profile.status === 'PENDING' ? 'Waiting for QuickDoc approval' : profile.status} /></div>
+    <section className="panel attest-status"><div><span className="detail-label">Attestation status</span><StatusBadge status={profile.status === 'APPROVED' ? (profile.isOpen ? 'Accepting bookings' : 'Approved · paused') : profile.status === 'PENDING' ? 'Waiting for Tabibi approval' : profile.status} /></div>
       {profile.status === 'APPROVED' && <label className="check-row"><input type="checkbox" checked={profile.isOpen} disabled={busy === 'open'} onChange={(event) => void toggleOpen(event.target.checked)} /> Accept new attestation bookings</label>}
     </section>
     {failure && <LoadError message={failure} />}{note && <p className="success-message" role="status">{note}</p>}
@@ -1501,7 +1501,7 @@ function AttestationWorkspace({ profile, onChanged }: { profile: AgentProfileInf
         <div className="attest-job__riders">{(job.courierTasks ?? []).map((task) => <span key={task.id}>{task.kind === 'ATTESTATION_PICKUP' ? 'Pickup' : 'Return'}: {task.rider ? `${task.rider.User.name}${task.rider.phone ? ` · ${task.rider.phone}` : ''}` : 'finding a rider'} ({task.status.toLowerCase().replace('_', ' ')})</span>)}</div>
         {nextCustody[job.status] && <button className="button button--primary button--small" type="button" disabled={busy === job.id} onClick={() => void advance(job)}>{nextCustody[job.status].label}</button>}
         {job.status === 'RETURN_READY' && <small>A rider returns the documents; the booking completes when the customer confirms with their code.</small>}
-      </article>)}</div> : <EmptyState title="No active attestation jobs" body={profile.status === 'APPROVED' ? 'New bookings appear here when customers choose your shop.' : 'Bookings start once QuickDoc approves your shop for attestation.'} />}
+      </article>)}</div> : <EmptyState title="No active attestation jobs" body={profile.status === 'APPROVED' ? 'New bookings appear here when customers choose your shop.' : 'Bookings start once Tabibi approves your shop for attestation.'} />}
     </section>
   </>;
 }

@@ -145,7 +145,7 @@ async function send(
     return await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   } catch (reason) {
     if (reason instanceof TypeError) {
-      throw new Error('Could not reach QuickDoc. Check your connection and try again.');
+      throw new Error('Could not reach Tabibi. Check your connection and try again.');
     }
     throw reason;
   }

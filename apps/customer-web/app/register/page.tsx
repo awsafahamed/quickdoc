@@ -58,7 +58,7 @@ export default function CustomerRegisterPage() {
       <div className="auth-brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div><ThemeToggle className="theme-toggle--corner" />
       <section className="auth-panel auth-panel--register">
         <p className="section-label">Create customer account</p>
-        <h1>Join QuickDoc.</h1>
+        <h1>Join Tabibi.</h1>
         <p className="auth-copy">Manage printing, attestation, documents and deliveries from one account.</p>
         <div className="wizard-progress" aria-label={`Step ${step} of 2`}><span className="done"><i>{step > 1 ? '✓' : 1}</i>About you</span><span className={step === 2 ? 'current' : ''}><i>2</i>Password</span></div>
         <form onSubmit={submit} noValidate>

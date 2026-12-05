@@ -190,7 +190,7 @@ export function PeoplePage({ currentUserId, onSessionExpired }: Expire & { curre
   const { rows, pagination, loading, error } = usePaged<Person>('/admin/people', { page: String(page), pageSize: '50', search: search.trim(), role, status }, onSessionExpired, reloadKey);
   const refresh = () => setReloadKey((key) => key + 1);
   return <section className="admin-content">
-    <Heading title="People" description="Every account on QuickDoc: customers, guests, shop owners, riders, agents and administrators. Create, edit, change roles, reset passwords, suspend or delete." action={<button className="primary-action" type="button" onClick={() => setCreating(true)}>+ Add person</button>} />
+    <Heading title="People" description="Every account on Tabibi: customers, guests, shop owners, riders, agents and administrators. Create, edit, change roles, reset passwords, suspend or delete." action={<button className="primary-action" type="button" onClick={() => setCreating(true)}>+ Add person</button>} />
     <div className="filter-tabs" role="tablist" aria-label="Filter by role">{['', ...ROLES, 'GUEST'].map((value) => <button key={value || 'all'} type="button" role="tab" aria-selected={role === value} className={role === value ? 'active' : ''} onClick={() => { setRole(value); setPage(1); }}>{value ? roleLabel[value] : 'Everyone'}</button>)}</div>
     <div className="resource-toolbar">
       <label className="search-field"><span className="sr-only">Search people</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search name, email or phone…" /></label>
@@ -443,7 +443,7 @@ export function OrderDrawer({ id, onClose, onChanged, onSessionExpired }: Expire
       </Section>
       {data.Payment && <Section title="Payment">
         <div className="inline-form"><select aria-label="Payment status" value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value)}>{['PENDING', 'PAID', 'FAILED', 'REFUNDED'].map((item) => <option key={item} value={item}>{human(item)}</option>)}</select><input aria-label="Payment reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason / receipt reference" /><button className="secondary-action" type="button" disabled={action.busy || paymentStatus === data.Payment.status || reason.trim().length < 3} onClick={() => void action.run(`/admin/payments/${data.Payment!.id}`, { method: 'PATCH', body: JSON.stringify({ status: paymentStatus, reason }) }, 'Payment updated.').then(after)}>Update payment</button></div>
-        <p className="operational-note">{human(data.Payment.method)} · {lkr(data.Payment.amount, data.currency)}. Marking refunded records it; send the money back outside QuickDoc.</p>
+        <p className="operational-note">{human(data.Payment.method)} · {lkr(data.Payment.amount, data.currency)}. Marking refunded records it; send the money back outside Tabibi.</p>
       </Section>}
       {data.Review && <Section title="Review"><p className="detail-line">Shop {data.Review.shopRating}/5{data.Review.riderRating ? ` · rider ${data.Review.riderRating}/5` : ''} — {data.Review.comment ?? 'no comment'}</p></Section>}
       <Section title="Timeline"><ol className="timeline-list">{data.OrderStatusHistory.map((event) => <li key={event.id}><strong>{human(event.status)}</strong><span>{when(event.createdAt)}</span>{event.reason && <small>{event.reason}</small>}</li>)}</ol></Section>
@@ -604,7 +604,7 @@ export function PlansPage({ onSessionExpired, onOpenRules }: Expire & { onOpenRu
   const [editing, setEditing] = useState<Plan | 'new' | null>(null);
   const action = useAction(onSessionExpired);
   return <section className="admin-content">
-    <Heading title="Plans & fees" description="How QuickDoc earns: shops pay a commission per order or a monthly subscription (with a lower commission), customers pay a service fee, and riders keep a share of each delivery fee." action={<button className="primary-action" type="button" onClick={() => setEditing('new')}>+ New plan</button>} />
+    <Heading title="Plans & fees" description="How Tabibi earns: shops pay a commission per order or a monthly subscription (with a lower commission), customers pay a service fee, and riders keep a share of each delivery fee." action={<button className="primary-action" type="button" onClick={() => setEditing('new')}>+ New plan</button>} />
     {error && <p className="error-notice" role="alert"><span>{error}</span></p>}
     <Notices error={action.error} notice={action.notice} />
     {loading && !data && <div className="loading-block"><span className="loading-indicator" />Loading plans…</div>}

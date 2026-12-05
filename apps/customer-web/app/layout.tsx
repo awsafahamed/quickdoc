@@ -7,8 +7,8 @@ import { themeBootScript } from './theme-script';
 
 export const metadata: Metadata = {
   icons: { icon: '/logo/tabibi-mark.svg' },
-  title: 'QuickDoc | Print and Document Services',
-  description: 'Choose print options, arrange delivery from eligible print shops, and explore document return services with QuickDoc.',
+  title: 'Tabibi | Print and Document Services',
+  description: 'Choose print options, arrange delivery from eligible print shops, and explore document return services with Tabibi.',
 };
 
 export const viewport: Viewport = {

@@ -1,5 +1,5 @@
 /**
- * Bridge to the QuickDoc iOS/Android apps (Capacitor). In a normal browser every function
+ * Bridge to the Tabibi iOS/Android apps (Capacitor). In a normal browser every function
  * falls back to the web APIs, so the same code serves the website and the apps.
  * The native bridge is injected by the app shell; no Capacitor packages are bundled here.
  */
@@ -33,7 +33,7 @@ function hasPlugin(name: string): boolean {
   return Boolean(cap?.nativePromise && (cap.PluginHeaders ?? []).some((plugin) => plugin.name === name));
 }
 
-const DENIED = 'Location access is off for QuickDoc. Turn it on in your phone’s Settings → QuickDoc → Location.';
+const DENIED = 'Location access is off for Tabibi. Turn it on in your phone’s Settings → Tabibi → Location.';
 
 /** One location fix, using the phone's GPS in the app and the browser API on the web. */
 export async function currentPosition(options: { highAccuracy?: boolean; timeoutMs?: number } = {}): Promise<Position> {
@@ -78,7 +78,7 @@ export function watchPosition(onPosition: (position: Position) => void, onError:
     let stopped = false;
     id = cap.nativeCallback<{ latitude: number; longitude: number; accuracy?: number; bearing?: number | null; speed?: number | null }>('BackgroundGeolocation', 'addWatcher', {
       backgroundTitle: options.notificationTitle ?? 'Sharing your location',
-      backgroundMessage: options.notificationText ?? 'QuickDoc is sharing your location for an active delivery.',
+      backgroundMessage: options.notificationText ?? 'Tabibi is sharing your location for an active delivery.',
       requestPermissions: true,
       stale: false,
       distanceFilter: 10,

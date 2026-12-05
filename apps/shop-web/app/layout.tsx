@@ -4,7 +4,7 @@ import { SessionRefresh } from './session-refresh';
 
 export const metadata: Metadata = {
   icons: { icon: '/logo/tabibi-mark.svg' },
-  title: 'QuickDoc Shop Portal',
+  title: 'Tabibi Shop Portal',
   description: 'Printing shop operations workspace',
 };
 

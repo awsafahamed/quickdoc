@@ -30,7 +30,7 @@ export default function RiderResetPasswordPage() {
       }
       setComplete(true);
     } catch (reason) {
-      setError(reason instanceof TypeError ? 'Could not reach QuickDoc. Check your connection and try again.' : reason instanceof Error ? reason.message : 'Password could not be changed.');
+      setError(reason instanceof TypeError ? 'Could not reach Tabibi. Check your connection and try again.' : reason instanceof Error ? reason.message : 'Password could not be changed.');
     } finally { setBusy(false); }
   };
 
