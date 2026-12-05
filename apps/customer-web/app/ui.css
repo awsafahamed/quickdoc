@@ -1,7 +1,7 @@
 /* App-styled dialogs, toasts and pickers (replace native confirm/alert/select/date UI). */
 :root {
   --ui-surface: #ffffff; --ui-surface-2: #f4f6f9; --ui-ink: #17212b; --ui-muted: #6b7785; --ui-line: #e6e9ed;
-  --ui-accent: #155eef; --ui-accent-ink: #ffffff; --ui-accent-soft: #edf4ff; --ui-danger: #d92d20; --ui-success: #079455;
+  --ui-accent: #0B1F4D; --ui-accent-ink: #ffffff; --ui-accent-soft: #EEF2F9; --ui-danger: #d92d20; --ui-success: #079455;
   --ui-radius: 22px; --ui-shadow: 0 24px 60px rgba(16, 24, 40, .22);
 }
 .ui-layer { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center; }

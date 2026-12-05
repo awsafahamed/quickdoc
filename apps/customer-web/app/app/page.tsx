@@ -20,12 +20,12 @@ export default function AppStartPage() {
     else setReady(true);
   }, [router]);
 
-  if (!ready) return <main className="app-start app-start--loading" aria-busy="true"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></main>;
+  if (!ready) return <main className="app-start app-start--loading" aria-busy="true"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></main>;
 
   return (
     <main className="app-start">
       <div className="app-start__hero">
-        <img src="/logo/quickdoc-logo.svg" alt="QuickDoc" />
+        <img src="/logo/tabibi-logo.svg" alt="tabibi" />
         <h1>Print, attest and deliver, from your phone.</h1>
         <p>Upload any document, choose a nearby print shop and track the rider live to your door. Book attestation pickups in a few taps.</p>
         <ul className="app-start__points">

@@ -6,12 +6,12 @@
   "quickdoc": {
     "displayName": "QuickDoc",
     "startUrl": "https://customer-web-murex-seven.vercel.app/app",
-    "brand": "#2563EB"
+    "brand": "#0B1F4D"
   },
   "scripts": {
     "web": "node ../scripts/prepare-web.mjs",
     "brand": "node ../scripts/brand.mjs customer",
-    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#2563EB' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0B1220'",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#0B1F4D' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#06122E'",
     "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs customer",
     "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",

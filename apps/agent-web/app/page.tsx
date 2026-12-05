@@ -321,7 +321,7 @@ export default function AgentPortal() {
       <OnboardingTour steps={tourSteps} storageKey={tourKey} open={tourOpen} onClose={() => setTourOpen(false)} />
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" type="button" onClick={() => setMobileOpen(false)} />}
       <aside className={`agent-sidebar ${mobileOpen ? 'agent-sidebar--open' : ''}`}>
-        <div className="brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div>
+        <div className="brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div>
         <div className="sidebar__label">Agent workspace</div>
         <nav aria-label="Agent workspace">
           {navigation.map((item) => (
@@ -380,7 +380,7 @@ export default function AgentPortal() {
 }
 
 function LoadingScreen() {
-  return <main className="loading-screen" aria-live="polite"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /><span className="loading-indicator" />Loading your workspace</main>;
+  return <main className="loading-screen" aria-live="polite"><img src="/logo/tabibi-logo.svg" alt="tabibi" /><span className="loading-indicator" />Loading your workspace</main>;
 }
 
 function AuthScreen({ busy, error, onSignIn, onRegister, onClearError }: {
@@ -402,7 +402,7 @@ function AuthScreen({ busy, error, onSignIn, onRegister, onClearError }: {
   return (
     <main className="agent-auth">
       <section className="agent-auth__intro">
-        <img src="/logo/quickdoc-logo.svg" alt="QuickDoc" />
+        <img src="/logo/tabibi-logo.svg" alt="tabibi" />
         <div><p className="auth-kicker">For attestation partners</p><h1>Keep every document moving with care.</h1><p>Manage your assigned work, record custody milestones and keep your service details up to date.</p></div>
         <span className="auth-footnote">Private workspace for registered agents</span>
       </section>
@@ -497,7 +497,7 @@ function AgentProfileSetup({ busy, error, onSave, onSignOut }: {
   };
   return (
     <main className="setup-shell">
-      <header className="setup-header"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /><button className="sign-out" type="button" onClick={onSignOut}>Sign out</button></header>
+      <header className="setup-header"><img src="/logo/tabibi-logo.svg" alt="tabibi" /><button className="sign-out" type="button" onClick={onSignOut}>Sign out</button></header>
       <section className="setup-panel">
         <span className="auth-overline">Agent application · Step {step} of 2</span><h1>{step === 1 ? 'Tell us about your agency' : 'Where is your agency?'}</h1>
         <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{step > 1 ? '✓' : 1}</i>Business</span><span className={step === 2 ? 'current' : ''}><i>2</i>Location</span></div>

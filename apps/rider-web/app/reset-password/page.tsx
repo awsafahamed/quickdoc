@@ -35,7 +35,7 @@ export default function RiderResetPasswordPage() {
   };
 
   return <main className="rider-registration rider-reset"><ThemeToggle className="theme-toggle--corner" />
-    <section className="rider-registration-copy"><span className="registration-mark"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></span><p>RIDER PORTAL</p><h1>{complete ? 'You’re all set.' : 'Choose a new password.'}</h1><p>Reset links are single-use and expire after 30 minutes.</p></section>
+    <section className="rider-registration-copy"><span className="registration-mark"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></span><p>RIDER PORTAL</p><h1>{complete ? 'You’re all set.' : 'Choose a new password.'}</h1><p>Reset links are single-use and expire after 30 minutes.</p></section>
     <section className="rider-registration-panel">
       <p className="step-label">Account recovery</p>
       <h2>{complete ? 'Password updated' : 'New password'}</h2>

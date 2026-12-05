@@ -4,25 +4,26 @@
 :root {
   color-scheme: light;
   /* Same brand as the customer app: QuickDoc blue on calm neutrals. */
-  --ink: #17212b; --muted: #637080; --line: #e3e8ee; --line-strong: #cfd6de; --surface: #f4f6f9;
-  --panel: #ffffff; --panel-2: #f2f4f7; --accent: #155eef; --accent-ink: #ffffff; --accent-soft: #e8f0ff; --accent-glow: #155eef40;
-  --on-accent-muted: #dbe6ff; --danger: #d92d20; --danger-soft: #fef3f2; --danger-line: #fecdca; --danger-ink: #b42318;
+  --ink: #0B1F4D; --muted: #52617F; --line: #DCE3F0; --line-strong: #cfd6de; --surface: #EEF2F9;
+  --panel: #ffffff; --panel-2: #f2f4f7; --accent: #0B1F4D; --accent-ink: #ffffff; --accent-soft: #EEF2F9; --accent-glow: #0B1F4D40;
+  --on-accent-muted: #C9D4EA; --danger: #d92d20; --danger-soft: #fef3f2; --danger-line: #fecdca; --danger-ink: #b42318;
   --success-soft: #ecfdf3; --success-line: #abefc6; --success-ink: #067647; --warn: #dc6803; --pin-ring: #ffffff; --pin-shop: #17212b; --pin-shop-ink: #ffffff;
-  --blue: var(--accent); --blue-soft: var(--accent-soft); --lime: var(--accent); --lime-ink: var(--accent-ink); --logo-filter: none;
+  --blue: var(--accent); --blue-soft: var(--accent-soft); --lime: var(--accent); --lime-ink: var(--accent-ink); 
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e8edf5; --muted: #93a1b5; --line: #26324a; --line-strong: #34425e; --surface: #0b1220;
-  --panel: #121a2a; --panel-2: #182235; --accent: #4d8dff; --accent-ink: #ffffff; --accent-soft: #15264a; --accent-glow: #4d8dff40;
-  --on-accent-muted: #dbe6ff; --danger: #ff6b5e; --danger-soft: #2d1514; --danger-line: #5a2422; --danger-ink: #ffb4ab;
-  --success-soft: #0f2e25; --success-line: #1f5c47; --success-ink: #6ee7b7; --warn: #ffb020; --pin-ring: #0b1220; --pin-shop: #ffffff; --pin-shop-ink: #0b1220; --logo-filter: brightness(0) invert(1);
+  --ink: #EEF2F9; --muted: #AEBBD8; --line: #20386B; --line-strong: #2C4682; --surface: #06122E;
+  --panel: #0B1F4D; --panel-2: #12295C; --accent: #8FA3CF; --accent-ink: #06122E; --accent-soft: #13295A; --accent-glow: #8FA3CF40;
+  --on-accent-muted: #C9D4EA; --danger: #ff6b5e; --danger-soft: #2d1514; --danger-line: #5a2422; --danger-ink: #ffb4ab;
+  --success-soft: #0f2e25; --success-line: #1f5c47; --success-ink: #6ee7b7; --warn: #ffb020; --pin-ring: #06122E; --pin-shop: #ffffff; --pin-shop-ink: #06122E; 
 }
 body { color: var(--ink); background: var(--surface); font-family: Inter, "Segoe UI", system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 .nav-icon { width: 20px; height: 20px; }
 
 /* Chrome */
 .rider-sidebar, .topbar, .bottom-nav { background: var(--surface) !important; border-color: var(--line) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.brand img, .app-title img { filter: var(--logo-filter, none); }
+:root[data-theme="dark"] .brand img, :root[data-theme="dark"] .registration-mark img { content: url(/logo/tabibi-logo-reversed.svg); }
+:root[data-theme="dark"] .app-title img { content: url(/logo/tabibi-mark-reversed.svg); }
 .rider-sidebar nav button { color: var(--muted); }
 .rider-sidebar nav button:hover { background: var(--panel); }
 .rider-sidebar nav button.active { color: var(--lime-ink); background: var(--lime); }
@@ -163,7 +164,7 @@ button.rtile:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px
 .rider-registration-copy p:first-of-type { color: var(--lime) !important; }
 .rider-registration-copy > p:last-child { color: var(--muted) !important; }
 .registration-mark { width: auto !important; height: auto !important; padding: 0 !important; background: none !important; }
-.registration-mark img { display: block; height: 30px; width: auto; filter: var(--logo-filter, none); }
+.registration-mark img { display: block; height: 30px; width: auto; }
 .rider-auth-tabs { background: var(--panel-2) !important; border: 1px solid var(--line); }
 .rider-auth-tabs button { color: var(--muted) !important; }
 .rider-auth-tabs button.active { color: var(--lime-ink) !important; background: var(--lime) !important; }
@@ -182,7 +183,7 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 /* Rider profile header */
 .rider-id { display: grid; gap: 16px; margin-top: 18px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; }
 .rider-id__top { display: flex; align-items: center; gap: 14px; }
-.rider-id__avatar { display: grid; flex: none; place-items: center; width: 64px; height: 64px; color: #fff; font-size: 22px; font-weight: 900; background: linear-gradient(135deg, #155eef, #6d3df5); border-radius: 20px; }
+.rider-id__avatar { display: grid; flex: none; place-items: center; width: 64px; height: 64px; color: #fff; font-size: 22px; font-weight: 900; background: linear-gradient(135deg, #0B1F4D, #6d3df5); border-radius: 20px; }
 .rider-id__who { display: grid; gap: 3px; min-width: 0; }
 .rider-id__who > strong { font-size: 21px; font-weight: 900; letter-spacing: -.02em; }
 .rider-id__who small { color: var(--muted) !important; font-size: 13px; }

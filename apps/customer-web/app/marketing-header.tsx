@@ -29,7 +29,7 @@ export default function MarketingHeader() {
   return (
     <header className="marketing-nav" id="home" onKeyDown={handleKeyDown}>
       <a className="marketing-brand" href="/" aria-label="QuickDoc home">
-        <img src="/logo/quickdoc-logo.svg" alt="QuickDoc" />
+        <img src="/logo/tabibi-logo.svg" alt="tabibi" />
       </a>
       <nav className="marketing-nav__links" aria-label="Main navigation">
         {sectionLinks.map((link) => <a href={link.href} key={link.href}>{link.label}</a>)}

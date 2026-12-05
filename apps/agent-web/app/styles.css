@@ -1,15 +1,15 @@
 :root {
   color-scheme: light;
-  --ink: #17212b;
+  --ink: #0B1F4D;
   --muted: #5e6b78;
   --subtle: #65717d;
-  --line: #e5e9ee;
-  --surface: #f6f8fa;
+  --line: #DCE3F0;
+  --surface: #EEF2F9;
   --white: #fff;
-  --blue: #155eef;
-  --blue-deep: #124dc4;
-  --blue-soft: #edf4ff;
-  --forest: #18372f;
+  --blue: #0B1F4D;
+  --blue-deep: #06122E;
+  --blue-soft: #EEF2F9;
+  --forest: #0B1F4D;
   --green: #237b58;
   --green-soft: #e9f5ee;
   --amber: #92610a;
@@ -289,7 +289,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .job-list { display: grid; gap: 8px; }
 .job-card { display: grid; grid-template-columns: 35px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 9px; text-align: left; }
 .job-card:hover { border-color: #c4d2e7; }
-.job-card.selected { border-color: #9fbdf5; box-shadow: 0 2px 8px #18372f0b; }
+.job-card.selected { border-color: #9fbdf5; box-shadow: 0 2px 8px #0B1F4D0b; }
 .job-icon { display: grid; width: 34px; height: 34px; grid-row: span 2; place-items: center; color: var(--blue); background: var(--blue-soft); border-radius: 8px; }
 .job-icon .nav-icon { width: 16px; height: 16px; }
 .job-card-copy { display: grid; min-width: 0; gap: 4px; }
@@ -530,8 +530,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .wizard-progress { display: flex; gap: 6px; margin: 14px 0 4px; }
 .wizard-progress span { display: flex; flex: 1; align-items: center; gap: 6px; padding-top: 8px; color: #657280; border-top: 3px solid #e3e8ee; font-size: 12px; font-weight: 600; }
-.wizard-progress span i { display: grid; width: 20px; height: 20px; place-items: center; color: #fff; background: #155eef; border-radius: 50%; font-size: 11px; font-style: normal; }
-.wizard-progress span.done, .wizard-progress span.current { color: #17212b; border-top-color: #155eef; }
+.wizard-progress span i { display: grid; width: 20px; height: 20px; place-items: center; color: #fff; background: #0B1F4D; border-radius: 50%; font-size: 11px; font-style: normal; }
+.wizard-progress span.done, .wizard-progress span.current { color: #17212b; border-top-color: #0B1F4D; }
 .wizard-progress span:not(.done):not(.current) i { color: #657280; background: #eef1f4; }
 .wizard-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: end; }
 .wizard-actions .secondary-action { min-height: 42px; }
@@ -543,26 +543,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .form-note { margin: 0; color: #657280; font-size: 12px; line-height: 1.5; }
 .tour-layer { position: fixed; z-index: 1000; inset: 0; }
 .tour-dim { position: absolute; inset: 0; background: rgba(15, 23, 42, .55); }
-.tour-spotlight { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .55), 0 0 0 3px #155eef; transition: all .25s ease; pointer-events: none; }
+.tour-spotlight { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .55), 0 0 0 3px #0B1F4D; transition: all .25s ease; pointer-events: none; }
 .tour-card { position: fixed; top: 50%; left: 50%; width: min(380px, calc(100vw - 32px)); padding: 18px 18px 16px; color: #17212b; background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 23, 42, .3); transform: translate(-50%, -50%); font-family: inherit; }
 .tour-card--anchored { transform: none; }
 .tour-card__top { display: flex; align-items: center; justify-content: space-between; }
-.tour-card__count { color: #155eef; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.tour-card__count { color: #0B1F4D; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .tour-skip { padding: 4px 8px; color: #667085; background: transparent; border: 0; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .tour-skip:hover { color: #17212b; background: #f2f4f7; }
 .tour-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 4px; padding: 0; list-style: none; }
 .tour-steps button { padding: 4px 8px; color: #667085; background: #f2f4f7; border: 0; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .tour-steps li.done button { color: #027a48; background: #ecfdf3; }
-.tour-steps li.current button { color: #fff; background: #155eef; }
+.tour-steps li.current button { color: #fff; background: #0B1F4D; }
 .tour-card h2 { margin: 12px 0 6px; font-size: 18px; letter-spacing: -.01em; }
 .tour-card p { margin: 0; color: #475467; font-size: 14px; line-height: 1.55; }
 .tour-progress { height: 4px; margin: 16px 0 14px; overflow: hidden; background: #eef1f4; border-radius: 4px; }
-.tour-progress span { display: block; height: 100%; background: #155eef; transition: width .25s ease; }
+.tour-progress span { display: block; height: 100%; background: #0B1F4D; transition: width .25s ease; }
 .tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tour-back, .tour-next { padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .tour-back { color: #344054; background: #fff; border: 1px solid #d0d5dd; }
-.tour-next { color: #fff; background: #155eef; border: 0; }
-.tour-launch { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; color: #155eef; background: #edf4ff; border: 0; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.tour-next { color: #fff; background: #0B1F4D; border: 0; }
+.tour-launch { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; color: #0B1F4D; background: #EEF2F9; border: 0; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
 @media (max-width: 760px) { .tour-card { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; transform: none; } }
 .tour-launch__short { display: none; } @media (max-width: 760px) { .tour-launch { padding: 6px 9px; } .tour-launch__long { display: none; } .tour-launch__short { display: inline; } }
 .job-riders{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}.job-riders>div{display:grid;gap:3px;padding:12px;background:#f8fafc;border:1px solid #e3e8ee;border-radius:10px}.job-riders span{color:#657280;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.job-riders p{margin:0;font-size:13px}.job-riders small{color:#475467;font-size:12px}

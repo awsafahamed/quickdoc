@@ -200,7 +200,7 @@ export default function HomePage() {
 
       <footer className="marketing-footer">
         <a className="marketing-brand" href="/" aria-label="QuickDoc home">
-          <img src="/logo/quickdoc-logo.svg" alt="QuickDoc" />
+          <img src="/logo/tabibi-logo.svg" alt="tabibi" />
         </a>
         <p>Print and document services, made easier to manage.</p>
         <nav className="marketing-footer__links" aria-label="Footer navigation">

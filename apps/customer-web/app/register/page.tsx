@@ -55,7 +55,7 @@ export default function CustomerRegisterPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-brand"><img src="/logo/quickdoc-logo.svg" alt="QuickDoc" /></div><ThemeToggle className="theme-toggle--corner" />
+      <div className="auth-brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div><ThemeToggle className="theme-toggle--corner" />
       <section className="auth-panel auth-panel--register">
         <p className="section-label">Create customer account</p>
         <h1>Join QuickDoc.</h1>
