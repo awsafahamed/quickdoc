@@ -117,3 +117,7 @@ Other scripts:
 - [ ] Demo accounts for the store reviewers are working on production.
 - [ ] Store screenshots taken from the apps (phone frames), with short descriptions.
 - [ ] Optional: push notifications. Add `@capacitor/push-notifications` with Firebase (`google-services.json`) and an APNs key.
+
+## Test builds share one signing key
+
+Test APKs (`*-test.apk`) are signed with `mobile/test-signing.keystore` (a deliberately public key), so every new test build installs over the previous one. If you installed a test build made before this change, uninstall it once first. Play Store builds use your own upload key (see the signing secrets above), never this one.
