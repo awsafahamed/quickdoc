@@ -1119,3 +1119,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .service-tile strong, .service-tile small { padding-right: 38px; }
 .service-tile__go { width: 30px; height: 30px; right: 10px; bottom: 10px; }
 :root[data-theme="dark"] .service-tile--blue .service-tile__icon, :root[data-theme="dark"] .service-tile--teal .service-tile__icon { background: linear-gradient(135deg, #3b5ba6, #2a4382); }
+
+/* Legal pages */
+.legal-page { min-height: 100vh; padding: 28px 20px 60px; background: var(--surface); }
+.legal-page__brand { display: block; width: fit-content; margin: 0 auto 18px; }
+.legal-page__brand img { display: block; height: 40px; width: auto; }
+:root[data-theme="dark"] .legal-page__brand img { content: url(/logo/tabibi-logo-reversed.svg); }
+.legal-page__body { max-width: 760px; margin: 0 auto; padding: 32px clamp(20px, 5vw, 44px); color: var(--ink); line-height: 1.65; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 8px 22px rgba(20, 33, 61, .06); }
+.legal-page__body h1 { margin: 0 0 4px; font-size: clamp(28px, 6vw, 38px); letter-spacing: -.03em; }
+.legal-page__body h2 { margin: 26px 0 6px; font-size: 18px; }
+.legal-page__body p, .legal-page__body li { color: var(--ink); font-size: 15px; }
+.legal-page__body ul { padding-left: 20px; }
+.legal-page__updated { color: var(--muted) !important; font-size: 13px !important; }
+.legal-page__body a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.legal-page__nav { margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px !important; }
+.consent-row a, .auth-legal a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Not-found / error pages */
+.status-page { display: grid; min-height: 100vh; padding: 32px 24px; place-content: center; justify-items: center; gap: 8px; color: #14213d; text-align: center; background: linear-gradient(160deg, #f4f5f9 0%, #ffffff 60%, #fff4de 100%); }
+.status-page__logo { width: auto; height: 44px; margin-bottom: 18px; }
+.status-page__code { margin: 0; color: #fca311; font-size: 15px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.status-page h1 { margin: 0; font-size: clamp(26px, 6vw, 36px); letter-spacing: -.03em; }
+.status-page p { max-width: 38ch; margin: 0; color: #5b6475; line-height: 1.55; }
+.status-page__button { display: inline-flex; min-height: 46px; margin-top: 18px; padding: 0 22px; align-items: center; color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; background: linear-gradient(180deg, #1d2f57, #14213d); border: 0; border-radius: 999px; cursor: pointer; }
+:root[data-theme="dark"] .status-page, [data-theme="dark"] .status-page { color: #fff; background: linear-gradient(160deg, #0a1226, #000 70%); }
+:root[data-theme="dark"] .status-page p, [data-theme="dark"] .status-page p { color: #b9bdc7; }
+:root[data-theme="dark"] .status-page__logo, [data-theme="dark"] .status-page__logo { content: url(/logo/tabibi-logo-reversed.svg); }
+:root[data-theme="dark"] .status-page__button, [data-theme="dark"] .status-page__button { color: #14213d; background: linear-gradient(180deg, #ffb52e, #fca311); }

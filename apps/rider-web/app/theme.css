@@ -284,3 +284,23 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 .app-title__tag { padding: 3px 9px; color: #14213d; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; background: #fca311; border-radius: 999px; }
 :root[data-theme="dark"] .app-title .app-title__lockup { content: url(/logo/tabibi-logo-reversed.svg); }
 .rtile--power small, .rtile--power.is-on small { color: #cfd6e8 !important; }
+
+/* Not-found / error pages */
+.status-page { display: grid; min-height: 100vh; padding: 32px 24px; place-content: center; justify-items: center; gap: 8px; color: #14213d; text-align: center; background: linear-gradient(160deg, #f4f5f9 0%, #ffffff 60%, #fff4de 100%); }
+.status-page__logo { width: auto; height: 44px; margin-bottom: 18px; }
+.status-page__code { margin: 0; color: #fca311; font-size: 15px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.status-page h1 { margin: 0; font-size: clamp(26px, 6vw, 36px); letter-spacing: -.03em; }
+.status-page p { max-width: 38ch; margin: 0; color: #5b6475; line-height: 1.55; }
+.status-page__button { display: inline-flex; min-height: 46px; margin-top: 18px; padding: 0 22px; align-items: center; color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; background: linear-gradient(180deg, #1d2f57, #14213d); border: 0; border-radius: 999px; cursor: pointer; }
+:root[data-theme="dark"] .status-page, [data-theme="dark"] .status-page { color: #fff; background: linear-gradient(160deg, #0a1226, #000 70%); }
+:root[data-theme="dark"] .status-page p, [data-theme="dark"] .status-page p { color: #b9bdc7; }
+:root[data-theme="dark"] .status-page__logo, [data-theme="dark"] .status-page__logo { content: url(/logo/tabibi-logo-reversed.svg); }
+:root[data-theme="dark"] .status-page__button, [data-theme="dark"] .status-page__button { color: #14213d; background: linear-gradient(180deg, #ffb52e, #fca311); }
+.confirm-layer { position: fixed; inset: 0; z-index: 90; display: grid; padding: 20px; place-items: center; background: rgba(10, 18, 38, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.confirm-card { width: min(100%, 380px); padding: 24px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.confirm-card h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.02em; }
+.confirm-card p { margin: 0 0 20px; color: var(--muted); line-height: 1.5; }
+.confirm-card div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.confirm-card button { min-height: 48px; font: inherit; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; }
+.confirm-card__stay { color: #14213d; background: #fca311; }
+.confirm-card__leave { color: var(--ink); background: var(--panel-2); border: 1px solid var(--line) !important; }

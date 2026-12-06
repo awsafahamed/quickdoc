@@ -62,7 +62,7 @@ export default function GuestCheckoutPage() {
         <form onSubmit={submit}>
           <label className="field-label">Your name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Kasun Perera" /></label>
           <PhoneInput label="Mobile number" value={phone} onChange={setPhone} />
-          <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the Terms and Privacy Policy.</span></label>
+          <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="button button--primary auth-submit" type="submit" disabled={loading}>{loading ? 'Starting…' : 'Continue as guest'} <span>→</span></button>
         </form>

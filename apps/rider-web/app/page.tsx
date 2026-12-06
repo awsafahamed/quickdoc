@@ -159,6 +159,7 @@ export default function RiderPortal() {
   const [updatingAvailability, setUpdatingAvailability] = useState(false);
   const [assignments, setAssignments] = useState<RiderAssignment[]>([]);
   const [offers, setOffers] = useState<RiderOffer[]>([]);
+  const [confirmOffline, setConfirmOffline] = useState(false);
   const [notifications, setNotifications] = useState<RiderNotification[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const loadedOnce = useRef(false);
@@ -221,6 +222,7 @@ export default function RiderPortal() {
           const best = newOffers[0];
           toast({ title: newOffers.length === 1 ? `New request · LKR ${Number(best.earnings).toFixed(0)}` : `${newOffers.length} new delivery requests`, body: `Pickup at ${best.Order.Shop.name}`, action: { label: 'View', onClick: () => setView('requests') } });
           navigator.vibrate?.([180, 90, 180]);
+          playChime();
         } else if (newNotes.length) {
           toast({ title: newNotes[0].title, body: newNotes[0].body, action: { label: 'View', onClick: () => setNotificationsOpen(true) } });
           navigator.vibrate?.(120);
@@ -324,7 +326,8 @@ export default function RiderPortal() {
 
   const toggleAvailability = async () => {
     if (updatingAvailability) return;
-    if (online && activeAssignment && !window.confirm('You have a delivery in progress. Going offline will stop new requests, and customers may lose your live location. Go offline anyway?')) return;
+    if (online && activeAssignment && !confirmOffline) { setConfirmOffline(true); return; }
+    setConfirmOffline(false);
     setAvailabilityError('');
     setUpdatingAvailability(true);
     try {
@@ -409,6 +412,13 @@ export default function RiderPortal() {
         {view === 'earnings' && <EarningsPage />}
         {view === 'profile' && <ProfilePage profile={profile} onSaved={(updated) => setProfile((current) => current ? { ...updated, RiderAvailability: current.RiderAvailability } : updated)} onSignOut={() => void signOut()} onHistory={() => setView('history')} />}
       </main>
+      {confirmOffline && <div className="confirm-layer" role="presentation" onClick={() => setConfirmOffline(false)}>
+        <div className="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="offline-title" onClick={(event) => event.stopPropagation()}>
+          <h2 id="offline-title">Go offline?</h2>
+          <p>You have a delivery in progress. Going offline stops new requests and customers may lose your live location.</p>
+          <div><button type="button" className="confirm-card__stay" autoFocus onClick={() => setConfirmOffline(false)}>Stay online</button><button type="button" className="confirm-card__leave" onClick={() => void toggleAvailability()}>Go offline</button></div>
+        </div>
+      </div>}
       <nav className="bottom-nav" aria-label="Primary">
         {([
           { id: 'dashboard', label: 'Home', icon: 'home', badge: 0 },
@@ -672,6 +682,31 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       </section>
     </main>
   );
+}
+
+/** Short two-note chime for a new delivery request. Silent if the browser blocks audio before any tap. */
+function playChime() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [880, 1175].forEach((frequency, index) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      const start = ctx.currentTime + index * 0.16;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.25);
+    });
+    window.setTimeout(() => void ctx.close(), 800);
+  } catch {
+    // audio is optional
+  }
 }
 
 function Dashboard({ position, online, hereAddress, status, assignments, offers, loading, onToggleOnline, onNavigate }: {

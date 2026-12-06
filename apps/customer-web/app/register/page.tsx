@@ -72,7 +72,7 @@ export default function CustomerRegisterPage() {
           <p className="wizard-summary">{name.trim()} · {email.trim()} · {phone} <button type="button" className="text-button" onClick={() => { setStep(1); setError(''); }}>Edit</button></p>
           <label className="field-label">Password<PasswordInput  autoComplete="new-password" minLength={8} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
           <label className="field-label">Confirm password<PasswordInput  autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat password" /></label>
-          <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the Terms and Privacy Policy.</span></label>
+          <label className="consent-row"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
           </>}
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div className={step === 2 ? 'wizard-actions' : ''}>

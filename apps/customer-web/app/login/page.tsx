@@ -112,7 +112,7 @@ export default function LoginPage() {
           <button className="button button--primary auth-submit" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'} <span>→</span></button>
         </form>
         <button className="auth-back" type="button" onClick={() => router.push('/forgot-password')}>Forgot password?</button>
-        <p className="auth-legal">By continuing, you agree to our Terms and Privacy Policy.</p>
+        <p className="auth-legal">By continuing, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
         <button className="auth-back" type="button" onClick={() => router.push('/register')}>New customer? Create an account</button>
         <div className="auth-or"><span>or</span></div>
         <button className="button button--secondary auth-guest" type="button" onClick={() => router.push('/guest')}>Continue as guest</button>
