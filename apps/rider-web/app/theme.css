@@ -327,3 +327,94 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 .bio-signin { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; color: #14213d; font: inherit; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #ffb52e, #fca311); border: 0; border-radius: 12px; cursor: pointer; }
 .bio-signin svg { width: 22px; height: 22px; }
 
+.photo-picker { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 12px; color: var(--ink); background: var(--panel-2); border: 1px dashed var(--line-strong); border-radius: 16px; cursor: pointer; }
+.photo-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-picker__preview { display: grid; flex: none; width: 64px; height: 64px; overflow: hidden; place-items: center; color: var(--muted); background: var(--panel); border-radius: 50%; }
+.photo-picker__preview img { width: 100%; height: 100%; object-fit: cover; }
+.photo-picker__preview svg { width: 28px; height: 28px; }
+.photo-picker strong { display: block; font-size: 14px; }
+.photo-picker small { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.photo-picker:focus-within { outline: 3px solid #fca31166; outline-offset: 2px; }
+
+/* ───────── Rider account: minimal, grouped ───────── */
+.acct { display: grid; gap: 14px; max-width: 640px; }
+.acct-card { display: grid; gap: 18px; padding: 20px; color: #fff; background: radial-gradient(120% 140% at 100% 0%, #2a4382 0%, transparent 55%), linear-gradient(135deg, #1d2f57 0%, #14213d 60%, #0a1226 100%); border-radius: 24px; box-shadow: 0 14px 34px rgba(20, 33, 61, .25); }
+.acct-card__top { display: flex; align-items: center; gap: 16px; }
+.acct-avatar { position: relative; display: grid; flex: none; width: 76px; height: 76px; place-items: center; color: #14213d; font-size: 24px; font-weight: 900; background: #fca311; border: 3px solid rgba(255, 255, 255, .9); border-radius: 50%; cursor: pointer; }
+.acct-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.acct-avatar i { position: absolute; right: -2px; bottom: -2px; display: grid; width: 26px; height: 26px; place-items: center; color: #14213d; font-size: 18px; font-style: normal; font-weight: 800; line-height: 1; background: #fff; border-radius: 50%; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.acct-avatar input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.acct-avatar.is-busy { opacity: .6; }
+.acct-avatar:focus-within { outline: 3px solid #fca311; outline-offset: 3px; }
+.acct-card__who { display: grid; gap: 4px; min-width: 0; }
+.acct-card__who strong { overflow: hidden; font-size: 21px; font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+.acct-card__who small { color: #cfd6e8; font-size: 13px; }
+.acct-card .rider-id__status { color: #14213d; background: #fca311; }
+.acct-card .rider-id__status--pending { color: #14213d; background: #ffe3b0; }
+.acct-card__stats { display: grid; grid-template-columns: repeat(3, 1fr); padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.acct-card__stats > div { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.acct-card__stats > div + div { border-left: 1px solid rgba(255, 255, 255, .14); }
+.acct-card__stats strong { display: inline-flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 800; }
+.acct-card__stats strong svg { width: 16px; height: 16px; color: #fca311; fill: #fca311; }
+.acct-card__stats small { color: #cfd6e8; font-size: 11.5px; }
+.acct-hint { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; color: var(--ink); font-size: 13px; line-height: 1.4; background: var(--accent-soft); border-radius: 14px; }
+.acct-hint svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.acct-hint--warn { background: color-mix(in srgb, #fca311 18%, var(--panel)); }
+.acct-group { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
+.acct-group__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+.acct-group__head h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.acct-group__head button { padding: 6px 12px; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; background: var(--panel-2); border: 0; border-radius: 999px; cursor: pointer; }
+.acct-list { margin: 0; }
+.acct-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 0 16px; border-top: 1px solid var(--line); }
+.acct-list dt { color: var(--muted); font-size: 14px; }
+.acct-list dd { margin: 0; overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 700; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.acct-missing { color: #b45309; }
+:root[data-theme="dark"] .acct-missing { color: #fca311; }
+.acct-status { padding: 3px 10px; font-size: 12px; border-radius: 999px; }
+.acct-status--approved { color: var(--success-ink); background: var(--success-soft); }
+.acct-status--pending { color: #8a5300; background: #ffe3b0; }
+.acct-status--rejected, .acct-status--suspended { color: var(--danger-ink); background: var(--danger-soft); }
+.acct-form { display: grid; gap: 12px; padding: 8px 16px 16px; }
+.acct-form__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.acct-form__actions button { min-height: 46px; font: inherit; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; }
+.acct-form__actions button[type="submit"] { color: #fff; background: linear-gradient(180deg, #1d2f57, #14213d); }
+:root[data-theme="dark"] .acct-form__actions button[type="submit"] { color: #14213d; background: linear-gradient(180deg, #ffb52e, #fca311); }
+.acct-form__cancel { color: var(--ink); background: var(--panel-2); }
+.acct-group .rider-setting, .acct-group .bio-setting { margin: 0; padding: 14px 16px; background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.acct-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 16px; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
+.acct-row span:nth-child(2) { flex: 1; }
+.acct-row > svg { width: 18px; height: 18px; color: var(--muted); }
+.acct-row__icon { display: grid; width: 34px; height: 34px; place-items: center; color: #14213d; background: #e3e7f1; border-radius: 10px; }
+:root[data-theme="dark"] .acct-row__icon { color: #fff; background: #2a4382; }
+.acct-signout { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; color: var(--danger-ink); font: inherit; font-size: 15px; font-weight: 800; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; cursor: pointer; }
+.acct-signout svg { width: 18px; height: 18px; }
+.acct .rider-delete-account { margin-top: 0; text-align: center; }
+
+/* Rider ↔ customer chat */
+.chat-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 4px; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.chat-open svg { width: 18px; height: 18px; }
+.chat-layer { align-items: end; padding: 0; }
+.chat-card { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 82vh; color: var(--ink); background: var(--panel); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.2); overflow: hidden; }
+.chat-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(127,127,127,.18); }
+.chat-card header strong, .chat-card header small { display: block; }
+.chat-card header small { opacity: .65; font-size: 12px; }
+.chat-card header button { width: 34px; height: 34px; color: inherit; background: rgba(127,127,127,.12); border: 0; border-radius: 50%; cursor: pointer; }
+.chat-card__list { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 180px; padding: 14px 16px; overflow-y: auto; }
+.chat-msg { align-self: flex-start; max-width: 80%; padding: 8px 12px; background: rgba(127,127,127,.12); border-radius: 14px 14px 14px 4px; }
+.chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg small { display: block; margin-top: 2px; opacity: .6; font-size: 11px; }
+.chat-msg--mine { align-self: flex-end; color: #fff; background: linear-gradient(135deg, #13254d, #1f3a73); border-radius: 14px 14px 4px 14px; }
+.chat-card__empty { margin: auto; padding: 12px 16px; opacity: .7; font-size: 14px; text-align: center; }
+.chat-card__quick { display: flex; gap: 6px; padding: 8px 16px 0; overflow-x: auto; }
+.chat-card__quick button { flex: none; padding: 6px 12px; color: inherit; background: rgba(245, 166, 35, .14); border: 1px solid rgba(245, 166, 35, .35); border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
+.chat-card__form { display: flex; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+.chat-card__form input { flex: 1; min-height: 44px; padding: 0 14px; color: inherit; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 22px; font: inherit; }
+.chat-card__form button { min-width: 72px; color: #13254d; background: #f5a623; border: 0; border-radius: 22px; font: inherit; font-weight: 800; cursor: pointer; }
+.chat-card__form button:disabled { opacity: .5; }
+:root[data-theme="dark"] .chat-msg--mine { color: #14213d; background: #fca311; }
+.acct-form label, .acct-form .field-group { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.acct-form input { width: 100%; min-height: 46px; padding: 0 14px; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 12px; font: inherit; font-size: 16px; font-weight: 600; box-sizing: border-box; }
+.acct-form input:focus { border-color: var(--accent); outline: 3px solid var(--accent-glow); }
+/* The registration form's button style must not paint every segmented option as selected. */
+.rider-registration-panel form .ui-segmented button { margin-top: 0; padding: 6px 8px; border-radius: 10px; }
+.rider-registration-panel form .ui-segmented button:not(.is-selected) { color: var(--muted); background: none; box-shadow: none; }

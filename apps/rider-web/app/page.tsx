@@ -9,7 +9,7 @@ import { reverseGeocode } from './geocode';
 import { biometricEnabled, biometricSignIn, currentPosition, registerForPush, startGoogleSignIn, unregisterPush, watchPosition } from './native';
 import { startLive } from './live';
 import { confirmDialog, Segmented, toast } from './ui';
-import { Bell, Bike, Fingerprint, Check, ChevronRight, Clock, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
+import { Bell, Bike, Fingerprint, Check, ChevronRight, Clock, MessageCircle, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 import { useThemeChoice, type ThemeChoice } from './theme';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
@@ -18,6 +18,8 @@ type RiderProfile = {
   phone: string | null;
   vehicleType: string | null;
   registration: string | null;
+  licenseNumber?: string | null;
+  photoUrl?: string | null;
   RiderAvailability?: { online: boolean } | null;
 };
 type RiderAssignment = {
@@ -452,6 +454,10 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [vehicle, setVehicle] = useState('BIKE');
+  const [plate, setPlate] = useState('');
+  const [licence, setLicence] = useState('');
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [photoPreview, setPhotoPreview] = useState('');
   // New riders sign up in two steps: account details, then phone and vehicle.
   const [regStep, setRegStep] = useState<1 | 2>(1);
   const [error, setError] = useState(initialError);
@@ -467,7 +473,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.accessToken}`,
       },
-      body: JSON.stringify({ phone: phone.trim(), vehicleType: vehicle }),
+      body: JSON.stringify({ phone: phone.trim(), vehicleType: vehicle, ...(vehicle === 'BICYCLE' ? {} : { registration: plate.trim(), licenseNumber: licence.trim() }) }),
     });
     if (!response.ok) {
       throw new Error(await riderResponseError(response, 'The rider application could not be saved.'));
@@ -479,6 +485,10 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
     if (refreshed?.ok) tokens = ((await refreshed.json()) as { data: { accessToken: string; refreshToken: string } }).data;
     window.sessionStorage.setItem('rider-access-token', tokens.accessToken);
     window.localStorage.setItem('rider-refresh-token', tokens.refreshToken);
+    if (photo) {
+      const uploaded = await fetch(`${API_URL}/riders/me/photo`, { method: 'PUT', headers: { 'Content-Type': photo.type || 'image/jpeg', Authorization: `Bearer ${tokens.accessToken}` }, body: photo }).catch(() => null);
+      if (!uploaded?.ok) throw new Error('Your details were saved, but the profile picture could not be uploaded. Try again.');
+    }
     setPendingSession(null);
     onRegistered(result.data);
   };
@@ -566,6 +576,25 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
     } finally { setSubmitting(false); }
   };
 
+  /** Profile picture is always required; a vehicle number and driving licence are required except for a bicycle. */
+  const riderDetailsError = () => {
+    if (!photo) return 'Add a clear profile picture of your face.';
+    if (vehicle !== 'BICYCLE' && plate.trim().length < 2) return 'Enter your vehicle number.';
+    if (vehicle !== 'BICYCLE' && licence.trim().length < 5) return 'Enter your driving licence number.';
+    return '';
+  };
+
+  const choosePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setError('Choose a photo (JPEG or PNG).'); return; }
+    try {
+      const resized = await resizePhoto(file);
+      setPhoto(resized);
+      setPhotoPreview((previous) => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(resized); });
+      setError('');
+    } catch { setError('That photo could not be read. Try another one.'); }
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
@@ -579,6 +608,8 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
         setError('Enter a valid Sri Lanka mobile number.');
         return;
       }
+      const detailsError = riderDetailsError();
+      if (detailsError) { setError(detailsError); return; }
       setSubmitting(true);
       try {
         await saveRiderProfile(pendingSession);
@@ -613,6 +644,10 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
     if (mode === 'register' && !/^\+94[0-9]{9}$/.test(phone)) {
       setError('Enter a valid Sri Lanka mobile number.');
       return;
+    }
+    if (mode === 'register') {
+      const detailsError = riderDetailsError();
+      if (detailsError) { setError(detailsError); return; }
     }
 
     setSubmitting(true);
@@ -695,7 +730,18 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@example.com" /></label>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<PasswordInput  autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
-          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={VEHICLE_OPTIONS} /></div></>}
+          {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={VEHICLE_OPTIONS} /></div>
+            {vehicle === 'BICYCLE'
+              ? <p className="registration-note rider-note-left">No vehicle number or driving licence is needed for a bicycle.</p>
+              : <><label>Vehicle number<input required maxLength={20} autoCapitalize="characters" value={plate} onChange={(event) => setPlate(event.target.value.toUpperCase())} placeholder="e.g. WP BAB-1234" /></label>
+                <label>Driving licence number<input required maxLength={20} autoCapitalize="characters" value={licence} onChange={(event) => setLicence(event.target.value.toUpperCase())} placeholder="e.g. B1234567" /></label></>}
+            <div className="field-group">Profile picture
+              <label className="photo-picker">
+                <span className="photo-picker__preview">{photoPreview ? <img src={photoPreview} alt="Your profile picture" /> : <User aria-hidden="true" />}</span>
+                <span><strong>{photo ? 'Change photo' : 'Add a photo'}</strong><small>A clear photo of your face. Customers see it during deliveries.</small></span>
+                <input type="file" accept="image/*" capture="user" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
+              </label>
+            </div></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
           {mode === 'register' && regStep === 2 && <button className="rider-auth-back" type="button" disabled={submitting} onClick={() => { setRegStep(1); setError(''); }}>← Back to account details</button>}
           <button type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'register' ? (regStep === 1 ? 'Next →' : 'Create rider account') : mode === 'complete' ? 'Save rider application' : 'Sign in'}</button>
@@ -706,6 +752,21 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
       </section>
     </main>
   );
+}
+
+/** Square-crops and shrinks a photo to 512px JPEG so uploads stay small on mobile data. */
+async function resizePhoto(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url; });
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.min(512, side);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No canvas');
+    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Encode failed'))), 'image/jpeg', 0.85));
+  } finally { URL.revokeObjectURL(url); }
 }
 
 /** Short two-note chime for a new delivery request. Silent if the browser blocks audio before any tap. */
@@ -871,6 +932,55 @@ function RequestsPage({ offers, assignments, loading, position, onUpdated, onOpe
   </section>;
 }
 
+type ChatMessage = { id: string; body: string; mine: boolean; createdAt: string };
+
+/** In-app chat with the customer for one delivery, so neither side needs to share a phone number. */
+function RiderChatSheet({ orderId, reference, customerName, onClose }: { orderId: string; reference: string; customerName: string; onClose: () => void }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [open, setOpen] = useState(true);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const token = window.sessionStorage.getItem('rider-access-token') ?? '';
+      const response = await fetch(`${API_URL}/riders/orders/${orderId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error(await riderResponseError(response, 'Messages could not be loaded.'));
+      const result = await response.json() as { data: ChatMessage[]; meta?: { open?: boolean } };
+      setMessages(result.data); setOpen(result.meta?.open !== false); setError('');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Messages could not be loaded.'); }
+  }, [orderId]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 4000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages.length]);
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    const body = text.trim();
+    if (!body) return;
+    setSending(true);
+    try {
+      await riderRequest(`/riders/orders/${orderId}/messages`, { method: 'POST', bodyData: { body } });
+      setText(''); await load();
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The message could not be sent.'); }
+    finally { setSending(false); }
+  };
+  const quick = ['I’m on my way', 'I’ve arrived', 'Please come to the gate', 'Running 5 minutes late'];
+  return <div className="confirm-layer chat-layer" role="presentation" onClick={onClose}>
+    <div className="chat-card" role="dialog" aria-modal="true" aria-label={`Chat with ${customerName}`} onClick={(event) => event.stopPropagation()}>
+      <header><div><strong>{customerName}</strong><small>Order {reference}</small></div><button type="button" onClick={onClose} aria-label="Close chat">✕</button></header>
+      <div className="chat-card__list" ref={listRef}>
+        {messages.length ? messages.map((message) => <div key={message.id} className={`chat-msg ${message.mine ? 'chat-msg--mine' : ''}`}><p>{message.body}</p><small>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>)
+          : <p className="chat-card__empty">Send a quick update to the customer. Your phone number stays private.</p>}
+      </div>
+      {error && <p className="registration-error" role="alert">{error}</p>}
+      {open ? <>
+        <div className="chat-card__quick">{quick.map((item) => <button key={item} type="button" onClick={() => setText(item)}>{item}</button>)}</div>
+        <form className="chat-card__form" onSubmit={(event) => void send(event)}><input aria-label="Message" maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} placeholder="Write a message…" /><button type="submit" disabled={sending || !text.trim()}>Send</button></form>
+      </> : <p className="chat-card__empty">This delivery has finished, so the chat is closed.</p>}
+    </div>
+  </div>;
+}
+
 function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { assignments: RiderAssignment[]; position: Position | null; sharing: 'off' | 'live' | 'error'; onUpdated: () => void }) {
   const activeAssignments = assignments.filter((item) => ACTIVE_STATUSES.includes(item.Order.status));
   const [selectedId, setSelectedId] = useState('');
@@ -878,6 +988,7 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
   const [failureReason, setFailureReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const selected = activeAssignments.find((item) => item.id === selectedId) ?? activeAssignments[0];
   const release = async () => {
     if (!selected) return;
@@ -961,6 +1072,8 @@ function ActiveDeliveryPage({ assignments, position, sharing, onUpdated }: { ass
           selected.Order.customer?.CustomerProfile?.phone ? <a key="call" href={`tel:${selected.Order.customer.CustomerProfile.phone}`}>Call customer</a> : null,
           mapsLink(selected.Order.deliveryAddress) ? <a key="map" href={mapsLink(selected.Order.deliveryAddress)!} target="_blank" rel="noreferrer">Directions</a> : null,
         ].filter(Boolean).flatMap((link, index) => index ? [<span key={`sep-${index}`} aria-hidden="true">·</span>, link] : [link])}</p></div>
+        <button type="button" className="chat-open" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" />Message {selected.Order.customer?.name?.split(' ')[0] ?? 'customer'}</button>
+        {chatOpen && <RiderChatSheet orderId={selected.Order.id} reference={selected.Order.reference} customerName={selected.Order.customer?.name ?? 'Customer'} onClose={() => setChatOpen(false)} />}
         {selected.Order.Payment?.method === 'CASH_ON_DELIVERY' && <div className="cash-collect"><span>Collect in cash</span><strong>{selected.Order.currency ?? 'LKR'} {Number(selected.Order.Payment.amount).toFixed(2)}</strong><small>{selected.Order.Payment.status === 'PAID' ? 'Recorded as collected' : 'Collect before entering the delivery PIN.'}</small></div>}
         <h3>Delivery progress</h3><div className="delivery-history">{selected.DeliveryStatusHistory.map((event) => <div key={event.id}><i /><span><strong>{deliveryStepLabels[event.status] ?? event.status.replaceAll('_', ' ').toLowerCase()}</strong><small>{new Date(event.createdAt).toLocaleString()}{event.reason ? ` · ${event.reason}` : ''}</small></span></div>)}</div>
       </section>
@@ -1032,56 +1145,128 @@ function DeleteRiderAccount({ onDeleted }: { onDeleted: () => void }) {
 }
 
 function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: RiderProfile; onSaved: (profile: RiderProfile) => void; onSignOut: () => void; onHistory: () => void }) {
+  const [editing, setEditing] = useState(false);
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [vehicleType, setVehicleType] = useState(profile.vehicleType ?? 'BIKE');
   const [registration, setRegistration] = useState(profile.registration ?? '');
+  const [licence, setLicence] = useState(profile.licenseNumber ?? '');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const bicycle = vehicleType === 'BICYCLE';
+  const startEdit = () => {
+    setPhone(profile.phone ?? ''); setVehicleType(profile.vehicleType ?? 'BIKE'); setRegistration(profile.registration ?? ''); setLicence(profile.licenseNumber ?? '');
+    setError(''); setNotice(''); setEditing(true);
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setError('');
-    setNotice('');
+    if (!/^\+94[0-9]{9}$/.test(phone.trim())) { setError('Enter your mobile number as +94 followed by 9 digits.'); return; }
+    if (!bicycle && registration.trim().length < 2) { setError('Enter your vehicle number.'); return; }
+    if (!bicycle && licence.trim().length < 5) { setError('Enter your driving licence number.'); return; }
+    setBusy(true); setError(''); setNotice('');
     try {
       const updated = await riderRequest<RiderProfile>('/riders/me', {
         method: 'PATCH',
-        bodyData: { phone: phone.trim(), vehicleType, ...(registration.trim() ? { registration: registration.trim() } : {}) },
+        bodyData: { phone: phone.trim(), vehicleType, ...(bicycle ? {} : { registration: registration.trim(), licenseNumber: licence.trim() }) },
       });
       onSaved(updated);
-      setNotice('Rider profile updated.');
+      setEditing(false);
+      setNotice('Your details were updated.');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Rider profile could not be saved.');
+      setError(caught instanceof Error ? caught.message : 'Your details could not be saved.');
     } finally {
       setBusy(false);
     }
   };
-  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><RiderProfileCard profile={profile} /><AppearanceSetting /><BiometricSetting /><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={VEHICLE_OPTIONS} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
+  const changePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true); setError(''); setNotice('');
+    try {
+      const blob = await resizePhoto(file);
+      const token = window.sessionStorage.getItem('rider-access-token') ?? '';
+      const response = await fetch(`${API_URL}/riders/me/photo`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${token}` }, body: blob });
+      if (!response.ok) throw new Error(await riderResponseError(response, 'The photo could not be uploaded.'));
+      const result = await response.json() as { data: { photoUrl: string | null } };
+      onSaved({ ...profile, photoUrl: result.data.photoUrl });
+      setNotice('Profile picture updated.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The photo could not be uploaded.');
+    } finally {
+      setUploading(false);
+    }
+  };
+  const vehicleLabel = VEHICLE_LABELS[profile.vehicleType ?? ''] ?? 'Not set';
+  const motor = profile.vehicleType !== 'BICYCLE';
+  return <section className="rider-content acct">
+    <RiderProfileCard profile={profile} uploading={uploading} onPhoto={(file) => void changePhoto(file)} />
+    {!profile.photoUrl && <p className="acct-hint"><User aria-hidden="true" />Add a clear photo of your face. Customers see it so they know who is arriving.</p>}
+    {motor && !profile.licenseNumber && <p className="acct-hint acct-hint--warn"><ShieldCheck aria-hidden="true" />Add your driving licence number to keep receiving motor vehicle deliveries.</p>}
+    {error && <p className="registration-error" role="alert">{error}</p>}
+    {notice && <p className="rider-success" role="status">{notice}</p>}
+
+    <div className="acct-group">
+      <div className="acct-group__head"><h2>Vehicle &amp; contact</h2>{!editing && <button type="button" onClick={startEdit}>Edit</button>}</div>
+      {!editing ? <dl className="acct-list">
+        <div><dt>Mobile</dt><dd>{profile.phone ?? 'Not set'}</dd></div>
+        <div><dt>Vehicle</dt><dd>{vehicleLabel}</dd></div>
+        {motor && <div><dt>Vehicle number</dt><dd>{profile.registration || <span className="acct-missing">Add</span>}</dd></div>}
+        {motor && <div><dt>Driving licence</dt><dd>{profile.licenseNumber || <span className="acct-missing">Add</span>}</dd></div>}
+        <div><dt>Application</dt><dd><span className={`acct-status acct-status--${profile.status.toLowerCase()}`}>{profile.status === 'APPROVED' ? 'Approved' : profile.status === 'PENDING' ? 'Under review' : profile.status.replaceAll('_', ' ').toLowerCase()}</span></dd></div>
+      </dl> : <form className="acct-form" onSubmit={(event) => void submit(event)}>
+        <label>Mobile number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+94771234567" required /></label>
+        <div className="field-group">Vehicle<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={VEHICLE_OPTIONS} /></div>
+        {bicycle ? <p className="registration-note rider-note-left">No vehicle number or driving licence is needed for a bicycle.</p> : <>
+          <label>Vehicle number<input value={registration} onChange={(event) => setRegistration(event.target.value.toUpperCase())} maxLength={20} placeholder="e.g. WP BAB-1234" required /></label>
+          <label>Driving licence number<input value={licence} onChange={(event) => setLicence(event.target.value.toUpperCase())} maxLength={20} placeholder="e.g. B1234567" required /></label>
+        </>}
+        <div className="acct-form__actions"><button type="button" className="acct-form__cancel" onClick={() => { setEditing(false); setError(''); }}>Cancel</button><button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
+      </form>}
+    </div>
+
+    <div className="acct-group">
+      <div className="acct-group__head"><h2>Preferences</h2></div>
+      <AppearanceSetting />
+      <BiometricSetting />
+    </div>
+
+    <div className="acct-group">
+      <div className="acct-group__head"><h2>Activity</h2></div>
+      <button type="button" className="acct-row" onClick={onHistory}><span className="acct-row__icon"><Icon name="history" /></span><span>Delivery history</span><ChevronRight aria-hidden="true" /></button>
+    </div>
+
+    <button type="button" className="acct-signout" onClick={onSignOut}><LogOut aria-hidden="true" />Sign out</button>
+    <DeleteRiderAccount onDeleted={onSignOut} />
+  </section>;
 }
 
 type RiderStats = { name: string; email: string | null; memberSince: string | null; totalRides: number; deliveries: number; documentRuns: number; rating: number | null; ratingCount: number };
 
-/** Profile header: who you are, your rating and your ride count, at a glance. */
-function RiderProfileCard({ profile }: { profile: RiderProfile }) {
+/** Profile header: photo, name, verification and the three numbers riders care about. */
+function RiderProfileCard({ profile, uploading, onPhoto }: { profile: RiderProfile; uploading?: boolean; onPhoto?: (file: File | undefined) => void }) {
   const [stats, setStats] = useState<RiderStats | null>(null);
   useEffect(() => { riderRequest<RiderStats>('/riders/me/stats').then(setStats).catch(() => setStats(null)); }, []);
   const name = stats?.name ?? 'Rider';
   const initials = name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'R';
   const vehicle = VEHICLE_LABELS[profile.vehicleType ?? ''] ?? 'Vehicle';
   const since = stats?.memberSince ? new Date(stats.memberSince).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : null;
-  return <section className="rider-id">
-    <div className="rider-id__top">
-      <span className="rider-id__avatar" aria-hidden="true">{initials}</span>
-      <div className="rider-id__who">
+  return <section className="acct-card">
+    <div className="acct-card__top">
+      <label className={`acct-avatar ${uploading ? 'is-busy' : ''}`} aria-label={profile.photoUrl ? 'Change profile picture' : 'Add profile picture'}>
+        {profile.photoUrl ? <img src={`${API_URL}${profile.photoUrl}`} alt="" /> : <span>{initials}</span>}
+        <i aria-hidden="true">+</i>
+        {onPhoto && <input type="file" accept="image/*" disabled={uploading} onChange={(event) => { onPhoto(event.target.files?.[0]); event.target.value = ''; }} />}
+      </label>
+      <div className="acct-card__who">
         <strong>{name}</strong>
         <span className={`rider-id__status rider-id__status--${profile.status.toLowerCase()}`}><ShieldCheck aria-hidden="true" />{profile.status === 'APPROVED' ? 'Verified rider' : profile.status === 'PENDING' ? 'Under review' : profile.status.replaceAll('_', ' ').toLowerCase()}</span>
-        <small>{vehicle}{profile.registration ? ` · ${profile.registration}` : ''}{since ? ` · since ${since}` : ''}</small>
+        <small>{vehicle}{profile.vehicleType !== 'BICYCLE' && profile.registration ? ` · ${profile.registration}` : ''}{since ? ` · since ${since}` : ''}</small>
       </div>
     </div>
-    <div className="rider-id__stats">
-      <div><Star aria-hidden="true" className="rider-id__star" /><strong>{stats?.rating != null ? stats.rating.toFixed(1) : '—'}</strong><small>{stats?.ratingCount ? `${stats.ratingCount} rating${stats.ratingCount === 1 ? '' : 's'}` : 'No ratings yet'}</small></div>
-      <div><Bike aria-hidden="true" /><strong>{stats ? stats.totalRides : '—'}</strong><small>Total rides</small></div>
-      <div><FileCheck2 aria-hidden="true" /><strong>{stats ? stats.documentRuns : '—'}</strong><small>Document runs</small></div>
+    <div className="acct-card__stats">
+      <div><strong><Star aria-hidden="true" />{stats?.rating != null ? stats.rating.toFixed(1) : '—'}</strong><small>{stats?.ratingCount ? `${stats.ratingCount} rating${stats.ratingCount === 1 ? '' : 's'}` : 'Rating'}</small></div>
+      <div><strong>{stats ? stats.totalRides : '—'}</strong><small>Rides</small></div>
+      <div><strong>{stats ? stats.documentRuns : '—'}</strong><small>Document runs</small></div>
     </div>
   </section>;
 }

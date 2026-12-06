@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LiveMap, type MapMarker } from '../live-map';
+import { OrderChatSheet } from './shops';
 
 type Tracking = {
   orderId: string;
@@ -11,7 +12,7 @@ type Tracking = {
   stage: 'TO_SHOP' | 'TO_CUSTOMER' | null;
   shop: { name: string; address: string; phone: string; latitude?: number; longitude?: number };
   destination: { line: string | null; latitude?: number; longitude?: number };
-  rider: { name: string; phone: string | null; vehicleType: string | null; registration: string | null } | null;
+  rider: { name: string; phone: string | null; vehicleType: string | null; registration: string | null; photoUrl?: string | null } | null;
   location: { latitude: number; longitude: number; headingDeg: number | null; recordedAt: string; stale: boolean } | null;
   trail: [number, number][];
   distanceRemainingKm: number | null;
@@ -29,9 +30,12 @@ function minutesAgo(value: string) {
 }
 
 /** Live map of the customer's delivery, refreshed every few seconds while open. */
+const apiOrigin = () => process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+
 export function TrackingSheet({ orderId, deliveryPin, onClose }: { orderId: string; deliveryPin?: string | null; onClose: () => void }) {
   const [tracking, setTracking] = useState<Tracking | null>(null);
   const [error, setError] = useState('');
+  const [chatOpen, setChatOpen] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -94,10 +98,14 @@ export function TrackingSheet({ orderId, deliveryPin, onClose }: { orderId: stri
           {error && <p className="tracking-warning" role="alert">{error}</p>}
           <ol className="tracking-steps">{steps.map((step) => <li key={step.label} className={step.done ? 'done' : ''}><i />{step.label}</li>)}</ol>
           {tracking?.rider && <div className="tracking-rider">
-            <span className="tracking-rider__avatar">{tracking.rider.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
+            <span className="tracking-rider__avatar">{tracking.rider.photoUrl ? <img src={`${apiOrigin()}${tracking.rider.photoUrl}`} alt="" /> : tracking.rider.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
             <span><strong>{tracking.rider.name}</strong><small>{[tracking.rider.vehicleType ? vehicles[tracking.rider.vehicleType] ?? tracking.rider.vehicleType : null, tracking.rider.registration].filter(Boolean).join(' · ') || 'Tabibi rider'}</small></span>
-            {tracking.rider.phone && <a className="tracking-call" href={`tel:${tracking.rider.phone}`}>Call</a>}
+            <span className="tracking-actions">
+              <button type="button" className="tracking-call tracking-call--chat" onClick={() => setChatOpen(true)}>Message</button>
+              {tracking.rider.phone && <a className="tracking-call" href={`tel:${tracking.rider.phone}`}>Call</a>}
+            </span>
           </div>}
+          {chatOpen && tracking?.rider && <OrderChatSheet orderId={orderId} reference={tracking.reference} shopName={tracking.rider.name} path="rider-messages" emptyText="Message your rider — gate codes, landmarks or where to meet. Your number stays private." onClose={() => setChatOpen(false)} />}
           {deliveryPin && tracking?.trackable && <div className="tracking-pin"><span>Delivery PIN</span><strong>{deliveryPin}</strong><small>Share only when your documents are in your hands.</small></div>}
         </div>
       </section>

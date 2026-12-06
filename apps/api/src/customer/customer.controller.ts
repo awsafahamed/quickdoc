@@ -258,7 +258,7 @@ const customerOrderInclude = {
   Shop: { select: { id: true, name: true, address: true, phone: true } },
   OrderItem: { include: { Document: { select: { id: true, name: true, pageCount: true, sizeBytes: true } } } },
   OrderProductItem: { select: { id: true, name: true, unitPrice: true, quantity: true, total: true } },
-  _count: { select: { OrderMessage: { where: { senderRole: 'SHOP', readAt: null } } } },
+  _count: { select: { OrderMessage: { where: { senderRole: 'SHOP', channel: 'SHOP', readAt: null } } } },
   OrderStatusHistory: { orderBy: { createdAt: 'desc' as const } },
   DeliveryAssignment: {
     select: {

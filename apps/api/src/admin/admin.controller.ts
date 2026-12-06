@@ -409,6 +409,8 @@ export class AdminController {
           phone: true,
           vehicleType: true,
           registration: true,
+          licenseNumber: true,
+          photoUpdatedAt: true,
           status: true,
           createdAt: true,
           User: { select: { name: true, email: true } },

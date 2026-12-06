@@ -10,12 +10,17 @@ import {
   Patch,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { detectShopLogoType } from '../shops/shop-logo';
 import { AuthGuard } from '@nestjs/passport';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ValidateIf,
   IsIn,
   IsBoolean,
   IsNumber,
@@ -57,10 +62,19 @@ class RiderProfileDto {
   @IsIn(['BICYCLE', 'BIKE', 'TUK', 'CAR'])
   vehicleType!: 'BICYCLE' | 'BIKE' | 'TUK' | 'CAR';
 
-  @IsOptional()
+  /** Vehicle number plate. Required unless the vehicle is a bicycle. */
+  @ValidateIf((dto: RiderProfileDto) => dto.vehicleType !== 'BICYCLE')
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
-  @Length(1, 40)
+  @Length(2, 40, { message: 'Enter the vehicle number' })
   registration?: string;
+
+  /** Driving licence number. Required unless the vehicle is a bicycle. */
+  @ValidateIf((dto: RiderProfileDto) => dto.vehicleType !== 'BICYCLE')
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @Length(5, 40, { message: 'Enter your driving licence number' })
+  licenseNumber?: string;
 }
 
 class AvailabilityDto {
@@ -136,6 +150,11 @@ class LocationDto {
   @Min(0)
   @Max(100)
   speed?: number;
+}
+
+/** Public, versioned path of a rider's picture (relative to the API base), or null. */
+export function riderPhotoPath(rider: { userId: string; photoUpdatedAt?: Date | null }): string | null {
+  return rider.photoUpdatedAt ? `/riders/${rider.userId}/photo?v=${rider.photoUpdatedAt.getTime()}` : null;
 }
 
 type AuthenticatedRequest = { user: { id: string; roles: string[] } };
@@ -223,14 +242,16 @@ export class RidersController {
           userId: request.user.id,
           phone: dto.phone,
           vehicleType: dto.vehicleType,
-          registration: dto.registration,
+          registration: dto.vehicleType === 'BICYCLE' ? null : dto.registration,
+          licenseNumber: dto.vehicleType === 'BICYCLE' ? null : dto.licenseNumber,
           status: 'PENDING',
           updatedAt: new Date(),
         },
         update: {
           phone: dto.phone,
           vehicleType: dto.vehicleType,
-          registration: dto.registration,
+          registration: dto.vehicleType === 'BICYCLE' ? null : dto.registration,
+          licenseNumber: dto.vehicleType === 'BICYCLE' ? null : dto.licenseNumber,
           updatedAt: new Date(),
         },
       }),
@@ -241,12 +262,34 @@ export class RidersController {
   @UseGuards(AuthGuard('jwt'))
   async me(@Req() request: AuthenticatedRequest) {
     const profile = await this.profileFor(request);
-    return {
-      data: await this.prisma.riderProfile.findUnique({
-        where: { userId: profile.userId },
-        include: { RiderAvailability: true },
-      }),
-    };
+    const rider = await this.prisma.riderProfile.findUnique({
+      where: { userId: profile.userId },
+      include: { RiderAvailability: true },
+    });
+    return { data: rider ? { ...rider, photoUrl: riderPhotoPath(rider) } : rider };
+  }
+
+  /** Upload the rider's profile picture (raw JPEG, PNG or WebP body, up to 1 MB). */
+  @Put('me/photo')
+  @UseGuards(AuthGuard('jwt'))
+  async uploadPhoto(@Req() request: AuthenticatedRequest & { body: unknown }) {
+    const profile = await this.profileFor(request);
+    const mimeType = detectShopLogoType(request.body);
+    const data = new Uint8Array(request.body as Buffer);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.riderPhoto.upsert({ where: { riderId: profile.userId }, create: { riderId: profile.userId, mimeType, data }, update: { mimeType, data } });
+      return tx.riderProfile.update({ where: { userId: profile.userId }, data: { photoUpdatedAt: new Date(), updatedAt: new Date() }, select: { userId: true, photoUpdatedAt: true } });
+    });
+    return { data: { photoUrl: riderPhotoPath(updated) } };
+  }
+
+  /** Public profile picture of a rider (shown to the customer during a delivery). */
+  @Get(':id/photo')
+  async photo(@Param('id', new ParseUUIDPipe()) id: string, @Res() response: Response) {
+    const photo = await this.prisma.riderPhoto.findUnique({ where: { riderId: id } });
+    if (!photo) throw new NotFoundException('This rider has no picture');
+    response.set({ 'Content-Type': photo.mimeType, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Length': String(photo.data.length) });
+    response.end(Buffer.from(photo.data));
   }
 
   /** Profile numbers: completed rides, document runs, customer rating, member since. */
@@ -280,25 +323,26 @@ export class RidersController {
   @UseGuards(AuthGuard('jwt'))
   async updateMe(@Req() request: AuthenticatedRequest, @Body() dto: RiderProfileDto) {
     this.assertRider(request);
-    return {
-      data: await this.prisma.riderProfile.upsert({
+    const saved = await this.prisma.riderProfile.upsert({
         where: { userId: request.user.id },
         create: {
           userId: request.user.id,
           phone: dto.phone,
           vehicleType: dto.vehicleType,
-          registration: dto.registration,
+          registration: dto.vehicleType === 'BICYCLE' ? null : dto.registration,
+          licenseNumber: dto.vehicleType === 'BICYCLE' ? null : dto.licenseNumber,
           status: 'PENDING',
           updatedAt: new Date(),
         },
         update: {
           phone: dto.phone,
           vehicleType: dto.vehicleType,
-          registration: dto.registration,
+          registration: dto.vehicleType === 'BICYCLE' ? null : dto.registration,
+          licenseNumber: dto.vehicleType === 'BICYCLE' ? null : dto.licenseNumber,
           updatedAt: new Date(),
         },
-      }),
-    };
+      });
+    return { data: { ...saved, photoUrl: riderPhotoPath(saved) } };
   }
 
   @Post('availability')

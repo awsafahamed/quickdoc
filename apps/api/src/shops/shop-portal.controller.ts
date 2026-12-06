@@ -433,7 +433,7 @@ export class ShopPortalController {
           DeliveryOffer: { where: { status: 'PENDING' }, select: { id: true } },
           Payment: { select: { status: true, method: true, amount: true } },
           OrderProductItem: { select: { id: true, name: true, unitPrice: true, quantity: true, total: true } },
-          _count: { select: { OrderMessage: { where: { senderRole: 'CUSTOMER', readAt: null } } } },
+          _count: { select: { OrderMessage: { where: { senderRole: 'CUSTOMER', channel: 'SHOP', readAt: null } } } },
           productSubtotal: true,
           pickupCodeEncrypted: true,
           pinAttempts: true,

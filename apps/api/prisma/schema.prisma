@@ -635,6 +635,10 @@ model RiderProfile {
   phone              String?
   vehicleType        String?
   registration       String?
+  /// Driving licence number. Required for motor vehicles; not needed for a bicycle.
+  licenseNumber      String?              @db.VarChar(40)
+  /// Set when the rider has a profile picture (see RiderPhoto); also versions the public URL.
+  photoUpdatedAt     DateTime?
   status             ApprovalStatus       @default(PENDING)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime
@@ -644,6 +648,16 @@ model RiderProfile {
   RiderAvailability  RiderAvailability?
   User               User                 @relation(fields: [userId], references: [id])
   Settlement         Settlement[]
+  RiderPhoto         RiderPhoto?
+}
+
+/// A rider's profile picture, shown to customers during a delivery and to admins.
+model RiderPhoto {
+  riderId   String       @id @db.Uuid
+  mimeType  String       @db.VarChar(40)
+  data      Bytes
+  updatedAt DateTime     @updatedAt
+  rider     RiderProfile @relation(fields: [riderId], references: [userId], onDelete: Cascade)
 }
 
 model Settlement {
@@ -792,14 +806,17 @@ model OrderMessage {
   id         String    @id @db.Uuid
   orderId    String    @db.Uuid
   senderId   String    @db.Uuid
-  /// CUSTOMER or SHOP
+  /// CUSTOMER, SHOP or RIDER
   senderRole String    @db.VarChar(16)
+  /// Conversation: SHOP (customer and shop) or RIDER (customer and the delivery rider)
+  channel    String    @default("SHOP") @db.VarChar(8)
   body       String    @db.VarChar(2000)
   readAt     DateTime?
   createdAt  DateTime  @default(now())
   Order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId, createdAt])
+  @@index([orderId, channel, createdAt])
 }
 
 /// How a shop pays Tabibi: a commission on each order, or a monthly fee (with an optional lower commission).
