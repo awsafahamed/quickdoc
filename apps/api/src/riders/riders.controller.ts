@@ -812,9 +812,16 @@ export class RidersController {
     });
     const payouts = settlements.filter((item) => item.kind !== 'CASH_REMITTANCE');
     const sum = (items: typeof settlements) => Math.round(items.reduce((total, item) => total + Number(item.amount), 0) * 100) / 100;
+    // "Today" and "this week" follow Sri Lanka time (UTC+5:30).
+    const offsetMs = 5.5 * 3600 * 1000;
+    const localNow = new Date(Date.now() + offsetMs);
+    const startOfToday = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate()) - offsetMs;
+    const startOfWeek = startOfToday - 6 * 24 * 3600 * 1000;
     return {
       data: {
         earned: sum(payouts),
+        today: sum(payouts.filter((item) => item.createdAt.getTime() >= startOfToday)),
+        week: sum(payouts.filter((item) => item.createdAt.getTime() >= startOfWeek)),
         pending: sum(payouts.filter((item) => item.status === 'PENDING')),
         // Cash collected from customers on delivery that the rider still has to hand over.
         cashToRemit: sum(settlements.filter((item) => item.kind === 'CASH_REMITTANCE' && item.status === 'PENDING')),
