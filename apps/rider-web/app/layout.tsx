@@ -20,5 +20,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head><body><ThemeSync /><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><link rel="preconnect" href={new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').origin} crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head><body><ThemeSync /><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
 }
