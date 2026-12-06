@@ -580,3 +580,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .password-toggle:focus-visible { outline: 2px solid #fca311; outline-offset: 1px; }
 :root[data-theme="dark"] .password-toggle, [data-theme="dark"] .password-toggle { color: #aab3c5; }
 :root[data-theme="dark"] .password-toggle:hover, [data-theme="dark"] .password-toggle:hover { color: #fff; background: rgba(255, 255, 255, .1) !important; }
+
+/* ───────── Tabibi design language (shared across portals) ───────── */
+.metric, .panel, .metric-card, .card { border-radius: 18px; box-shadow: 0 8px 22px rgba(20, 33, 61, .06); }
+.metric-icon { color: #14213d; background: #e3e7f1; border-radius: 12px; }
+.metric:nth-child(even) .metric-icon { color: #8a5300; background: #ffe3b0; }
+.shop-avatar, .profile-avatar, .tiny-avatar, .queue-avatar, .avatar { color: #fff; background: linear-gradient(135deg, #1d2f57, #14213d); }
+.bar { background: linear-gradient(180deg, #3b5ba6, #14213d) !important; }
+.bar-column:nth-child(6) .bar, .bar-column:nth-child(7) .bar { background: linear-gradient(180deg, #ffb52e, #fca311) !important; }
+.nav-item--active { position: relative; color: #14213d; background: linear-gradient(90deg, #ffefcf, #eceef3); }
+.nav-item--active::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: -2px; width: 4px; background: #fca311; border-radius: 4px; }
+:root[data-theme="dark"] .metric-icon, [data-theme="dark"] .metric-icon { color: #fff; background: #2a4382; }
+:root[data-theme="dark"] .metric:nth-child(even) .metric-icon, [data-theme="dark"] .metric:nth-child(even) .metric-icon { color: #14213d; background: #fca311; }
+:root[data-theme="dark"] .nav-item--active, [data-theme="dark"] .nav-item--active { color: #fff; background: linear-gradient(90deg, #3a2a0a, #1b2a4a); }
+:root[data-theme="dark"] .shop-avatar, [data-theme="dark"] .profile-avatar, [data-theme="dark"] .tiny-avatar, [data-theme="dark"] .queue-avatar, [data-theme="dark"] .avatar { color: #14213d; background: linear-gradient(135deg, #ffb52e, #fca311); }

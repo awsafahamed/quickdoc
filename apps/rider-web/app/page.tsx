@@ -8,7 +8,7 @@ import { reverseGeocode } from './geocode';
 import { currentPosition, registerForPush, startGoogleSignIn, unregisterPush, watchPosition } from './native';
 import { startLive } from './live';
 import { confirmDialog, Segmented, toast } from './ui';
-import { Bell, Bike, Check, ChevronRight, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
+import { Bell, Bike, Check, ChevronRight, Clock, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 import { useThemeChoice, type ThemeChoice } from './theme';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
@@ -324,6 +324,7 @@ export default function RiderPortal() {
 
   const toggleAvailability = async () => {
     if (updatingAvailability) return;
+    if (online && activeAssignment && !window.confirm('You have a delivery in progress. Going offline will stop new requests, and customers may lose your live location. Go offline anyway?')) return;
     setAvailabilityError('');
     setUpdatingAvailability(true);
     try {
@@ -398,7 +399,7 @@ export default function RiderPortal() {
         <button className="rider-profile" type="button" onClick={() => setView('profile')}><span className="rider-avatar">{profile.phone?.slice(-2) ?? 'RD'}</span><span><strong>Rider account</strong><small>{profile.phone ?? 'Update your contact details'}</small></span></button>
       </aside>
       <main className="rider-main">
-        <header className="topbar"><button className="rider-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button><div className="breadcrumb"><span>Rider workspace</span><b>›</b><strong>{nav.find((item) => item.id === view)?.label ?? 'My profile'}</strong></div><div className="app-title"><img src="/logo/tabibi-mark.svg" alt="" aria-hidden="true" /><strong>{view === 'dashboard' ? 'Tabibi Rider' : nav.find((item) => item.id === view)?.label ?? 'Account'}</strong></div><div className="topbar__actions"><ThemeToggle /><div className="rider-notifications"><button className="notification-button" type="button" aria-label={`Notifications${notifications.some((item) => !item.readAt) ? ', unread' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => !item.readAt) && <span />}</button>{notificationsOpen && <div className="rider-notification-panel" role="region" aria-label="Notifications"><strong>Notifications</strong>{notifications.length ? notifications.map((item) => <button key={item.id} type="button" className={item.readAt ? 'read' : ''} onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}><span>{item.title}<time>{new Date(item.createdAt).toLocaleString()}</time></span><small>{item.body}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="availability-button" type="button" aria-pressed={online} disabled={updatingAvailability || (profile.status !== 'APPROVED' && !online)} onClick={toggleAvailability}><i className={online ? 'online' : ''} />{updatingAvailability ? 'Updating…' : online ? 'Online' : profile.status === 'APPROVED' ? 'Offline' : 'Pending approval'}</button><button className="rider-sign-out" type="button" onClick={() => void signOut()}>Sign out</button></div></header>
+        <header className="topbar"><button className="rider-menu" type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><span /><span /><span /></button><div className="breadcrumb"><span>Rider workspace</span><b>›</b><strong>{nav.find((item) => item.id === view)?.label ?? 'My profile'}</strong></div><div className="app-title">{view === 'dashboard' ? <><img className="app-title__lockup" src="/logo/tabibi-logo.svg" alt="Tabibi" /><b className="app-title__tag">Rider</b></> : <><img src="/logo/tabibi-mark.svg" alt="" aria-hidden="true" /><strong>{nav.find((item) => item.id === view)?.label ?? 'Account'}</strong></>}</div><div className="topbar__actions"><ThemeToggle /><div className="rider-notifications"><button className="notification-button" type="button" aria-label={`Notifications${notifications.some((item) => !item.readAt) ? ', unread' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" />{notifications.some((item) => !item.readAt) && <span />}</button>{notificationsOpen && <div className="rider-notification-panel" role="region" aria-label="Notifications"><strong>Notifications</strong>{notifications.length ? notifications.map((item) => <button key={item.id} type="button" className={item.readAt ? 'read' : ''} onClick={() => { if (!item.readAt) void markNotificationRead(item.id); }}><span>{item.title}<time>{new Date(item.createdAt).toLocaleString()}</time></span><small>{item.body}</small></button>) : <p>You’re all caught up.</p>}</div>}</div><button className="availability-button" type="button" aria-pressed={online} disabled={updatingAvailability || (profile.status !== 'APPROVED' && !online)} onClick={toggleAvailability}><i className={online ? 'online' : ''} />{updatingAvailability ? 'Updating…' : online ? 'Online' : profile.status === 'APPROVED' ? 'Offline' : 'Pending approval'}</button><button className="rider-sign-out" type="button" onClick={() => void signOut()}>Sign out</button></div></header>
         {workspaceError && <p className="registration-error rider-workspace-error" role="alert">{workspaceError}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
         {availabilityError && <p className="registration-error" role="alert">{availabilityError}</p>}
         {view === 'dashboard' && <Dashboard position={position} online={online} hereAddress={hereAddress} status={profile.status} assignments={assignments} offers={offers} loading={workspaceLoading} onToggleOnline={toggleAvailability} onNavigate={setView} />}
@@ -688,8 +689,8 @@ function Dashboard({ position, online, hereAddress, status, assignments, offers,
   const active = assignments.filter((item) => ACTIVE_STATUSES.includes(item.Order.status));
   const today = new Date().toDateString();
   const doneToday = assignments.filter((item) => ['DELIVERED', 'COMPLETED'].includes(item.Order.status) && new Date(item.assignedAt).toDateString() === today);
-  const [earned, setEarned] = useState<number | null>(null);
-  useEffect(() => { riderRequest<{ earned: number }>('/riders/me/earnings').then((result) => setEarned(Number(result.earned))).catch(() => setEarned(null)); }, []);
+  const [earned, setEarned] = useState<{ today: number; week: number; total: number } | null>(null);
+  useEffect(() => { riderRequest<{ earned: number; today?: number; week?: number }>('/riders/me/earnings').then((result) => setEarned({ today: Number(result.today ?? 0), week: Number(result.week ?? 0), total: Number(result.earned) })).catch(() => setEarned(null)); }, []);
   const bestOffer = offers.reduce<RiderOffer | null>((best, offer) => (!best || Number(offer.earnings) > Number(best.earnings) ? offer : best), null);
   const markers: MapMarker[] = [
     ...(position ? [{ id: 'me', kind: 'rider' as const, label: 'You', latitude: position.latitude, longitude: position.longitude, heading: position.heading }] : []),
@@ -703,7 +704,7 @@ function Dashboard({ position, online, hereAddress, status, assignments, offers,
         <span className="rtile__icon"><Power aria-hidden="true" /></span>
         <span className="rtile__kicker">{status === 'APPROVED' ? 'Status' : statusLabel}</span>
         <strong className="rtile__huge">{online ? 'ONLINE' : 'OFFLINE'}</strong>
-        <small>{online ? (hereAddress ? `Near ${hereAddress}` : 'Receiving nearby work') : status === 'APPROVED' ? 'Tap to start receiving work' : 'Approval needed before you can go online'}</small>
+        <small>{online ? 'Ready to receive requests' : status === 'APPROVED' ? 'Tap to start receiving work' : 'Approval needed before you can go online'}</small>
       </button>
 
       {active.length > 0 && <button type="button" className="rtile rtile--wide rtile--alert" onClick={() => onNavigate('active')}>
@@ -715,30 +716,36 @@ function Dashboard({ position, online, hereAddress, status, assignments, offers,
       </button>}
 
       <button type="button" className={`rtile ${offers.length ? 'rtile--lime' : ''}`} onClick={() => onNavigate('requests')}>
-        <span className="rtile__icon"><Zap aria-hidden="true" /></span>
+        <span className="rtile__icon rtile__icon--navy"><Zap aria-hidden="true" />{offers.length > 0 && <i className="rtile__badge" aria-label={`${offers.length} new`}>{offers.length}</i>}</span>
         <strong className="rtile__num">{loading ? '—' : offers.length}</strong>
         <span className="rtile__label">Open offers</span>
+        <ChevronRight className="rtile__chev" aria-hidden="true" />
       </button>
       <button type="button" className="rtile" onClick={() => onNavigate('active')}>
-        <span className="rtile__icon"><Bike aria-hidden="true" /></span>
+        <span className="rtile__icon rtile__icon--amber"><Bike aria-hidden="true" /></span>
         <strong className="rtile__num">{loading ? '—' : active.length}</strong>
         <span className="rtile__label">Active</span>
+        <ChevronRight className="rtile__chev" aria-hidden="true" />
       </button>
       <button type="button" className="rtile" onClick={() => onNavigate('history')}>
-        <span className="rtile__icon"><Check aria-hidden="true" /></span>
+        <span className="rtile__icon rtile__icon--navy"><Check aria-hidden="true" /></span>
         <strong className="rtile__num">{loading ? '—' : doneToday.length}</strong>
         <span className="rtile__label">Done today</span>
+        <ChevronRight className="rtile__chev" aria-hidden="true" />
       </button>
       <button type="button" className="rtile" onClick={() => onNavigate('earnings')}>
-        <span className="rtile__icon"><Wallet aria-hidden="true" /></span>
-        <strong className="rtile__num"><sup>LKR</sup>{money(earned)}</strong>
-        <span className="rtile__label">Total earned</span>
+        <span className="rtile__icon rtile__icon--amber"><Wallet aria-hidden="true" /></span>
+        <strong className="rtile__num"><sup>LKR</sup>{money(earned?.today ?? null)}</strong>
+        <span className="rtile__label">Earned today</span>
+        <small className="rtile__sub">Week LKR {money(earned?.week ?? null)} · Total {money(earned?.total ?? null)}</small>
+        <ChevronRight className="rtile__chev" aria-hidden="true" />
       </button>
 
       <div className="rtile rtile--wide rtile--map">
         <LiveMap className="rtile-map" markers={markers.length ? markers : [{ id: 'city', kind: 'destination', label: 'Colombo', latitude: 6.9271, longitude: 79.8612 }]} fitKey={markers.map((marker) => marker.id).join('|')} ariaLabel="You and nearby pickups" labels minimal />
+        <div className="rtile-map__loc"><MapPin aria-hidden="true" /><span>{hereAddress || (position ? 'Your location' : 'Locating you…')}</span></div>
         <div className="rtile-map__bar">
-          <span><MapPin aria-hidden="true" />{bestOffer ? <>Best offer <b>LKR {Number(bestOffer.earnings).toFixed(0)}</b> · {bestOffer.Order.Shop.name}</> : online ? 'Waiting for nearby requests' : 'Go online to see requests'}</span>
+          <span><Clock aria-hidden="true" />{bestOffer ? <>Best offer <b>LKR {Number(bestOffer.earnings).toFixed(0)}</b> · {bestOffer.Order.Shop.name}</> : online ? 'Waiting for nearby requests' : 'Go online to see requests'}</span>
           {offers.length > 0 && <button type="button" onClick={() => onNavigate('requests')}>View <ChevronRight aria-hidden="true" /></button>}
         </div>
       </div>
