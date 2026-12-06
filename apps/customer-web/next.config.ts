@@ -8,6 +8,14 @@ const apiUrl =
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  compress: true,
+  experimental: { optimizePackageImports: ['lucide-react'] },
+  async headers() {
+    return [
+      { source: '/logo/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] },
+    ];
+  },
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
   },

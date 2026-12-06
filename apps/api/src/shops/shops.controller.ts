@@ -52,13 +52,15 @@ export class ShopsController {
   }
 
   @Get('directory')
-  async directory(@Query('search') search?: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+  async directory(@Res({ passthrough: true }) response: Response, @Query('search') search?: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+    response.setHeader('Cache-Control', 'public, max-age=20, stale-while-revalidate=60');
     const location = parseLocation(latitude, longitude);
     return { data: await this.shops.findDirectory(search, location.latitude, location.longitude) };
   }
 
   @Get(':id/storefront')
-  async storefront(@Param('id', new ParseUUIDPipe()) id: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+  async storefront(@Res({ passthrough: true }) response: Response, @Param('id', new ParseUUIDPipe()) id: string, @Query('lat') latitude?: string, @Query('lng') longitude?: string) {
+    response.setHeader('Cache-Control', 'public, max-age=20, stale-while-revalidate=60');
     const location = parseLocation(latitude, longitude);
     return { data: await this.shops.storefront(id, location.latitude, location.longitude) };
   }
