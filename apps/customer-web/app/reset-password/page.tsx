@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from '../password-input';
 import { FormEvent, useEffect, useState } from 'react';
 import { ThemeToggle } from '../theme';
 import Link from 'next/link';
@@ -51,8 +52,8 @@ export default function ResetPasswordPage() {
       <h1>{complete ? 'Password updated.' : 'Choose a new password.'}</h1>
       <p className="auth-copy">{complete ? 'Your password has been changed. Sign in with your new password.' : 'Choose a password with at least 8 characters.'}</p>
       {complete ? <Link className="button button--primary auth-submit" href="/login">Go to sign in <span>→</span></Link> : <form onSubmit={(event) => void submit(event)}>
-        <label className="field-label">New password<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} /></label>
-        <label className="field-label">Confirm new password<input required minLength={8} type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(''); }} /></label>
+        <label className="field-label">New password<PasswordInput required minLength={8}  autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} /></label>
+        <label className="field-label">Confirm new password<PasswordInput required minLength={8}  autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(''); }} /></label>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button className="button button--primary auth-submit" type="submit" disabled={busy || !token}>{busy ? 'Saving…' : 'Update password'} <span>→</span></button>
       </form>}

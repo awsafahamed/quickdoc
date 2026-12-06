@@ -72,3 +72,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 /* Palette accent: amber focus ring */
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="button"]:focus-visible { outline: 3px solid #fca311; outline-offset: 2px; }
+
+/* Show/hide password */
+.password-field { position: relative; display: block; width: 100%; }
+.password-field > input { width: 100%; padding-right: 44px !important; }
+.password-toggle { position: absolute; top: 50%; right: 6px; display: grid; width: 34px; height: 34px; margin: 0 !important; padding: 0 !important; place-items: center; color: #6b7385; background: transparent !important; border: 0 !important; border-radius: 8px; box-shadow: none !important; transform: translateY(-50%); cursor: pointer; }
+.password-toggle:hover { color: #14213d; background: rgba(20, 33, 61, .08) !important; }
+.password-toggle:focus-visible { outline: 2px solid #fca311; outline-offset: 1px; }
+:root[data-theme="dark"] .password-toggle, [data-theme="dark"] .password-toggle { color: #aab3c5; }
+:root[data-theme="dark"] .password-toggle:hover, [data-theme="dark"] .password-toggle:hover { color: #fff; background: rgba(255, 255, 255, .1) !important; }

@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from '../password-input';
 import { FormEvent, useEffect, useState } from 'react';
 import { ThemeToggle } from '../theme';
 
@@ -42,8 +43,8 @@ export default function RiderResetPasswordPage() {
       {complete
         ? <form onSubmit={(event) => { event.preventDefault(); window.location.assign('/'); }}><p className="rider-success" role="status">Your password has been changed. Sign in with your new password.</p><button type="submit">Go to sign in</button></form>
         : <form onSubmit={(event) => void submit(event)}>
-          <label>New password<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder="At least 8 characters" /></label>
-          <label>Confirm new password<input required minLength={8} type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(''); }} /></label>
+          <label>New password<PasswordInput required minLength={8}  autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder="At least 8 characters" /></label>
+          <label>Confirm new password<PasswordInput required minLength={8}  autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(''); }} /></label>
           {error && <p className="registration-error" role="alert">{error}</p>}
           <button type="submit" disabled={busy || !token}>{busy ? 'Saving…' : 'Update password'}</button>
           <button className="rider-auth-back" type="button" onClick={() => window.location.assign('/')}>← Back to sign in</button>

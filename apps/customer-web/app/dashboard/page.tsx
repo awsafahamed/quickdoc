@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from '../password-input';
 import { PhoneInput } from '../phone-input';
 import { ThemeToggle } from '../theme';
 import { detectCurrentAddress, geocodeAddress } from '../geocode';
@@ -836,8 +837,8 @@ function SaveAccountSheet({ defaultName, onClose, onSaved }: { defaultName: stri
       <p>Keep your orders and see them on any device. Already have a Tabibi account? Use its email and password and we’ll move these orders into it.</p>
       <label className="field-label">Name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="field-label">Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gmail.com" /></label>
-      <label className="field-label">Password<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
-      <label className="field-label">Confirm password<input type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
+      <label className="field-label">Password<PasswordInput  autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+      <label className="field-label">Confirm password<PasswordInput  autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
       {error && <p className="flow-error" role="alert">{error}</p>}
       <div className="form-actions"><button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save account'}</button><button className="button button--quiet" type="button" onClick={onClose}>Not now</button></div>
     </form>
@@ -878,7 +879,7 @@ function DeleteAccountCard({ guest }: { guest: boolean }) {
     <h3>Delete account</h3>
     <p>Removes your name, contact details, saved addresses and uploaded files. Past orders stay with the shop without your details.</p>
     {!open ? <button className="button button--quiet delete-account__open" type="button" onClick={() => setOpen(true)}>Delete my account</button> : <>
-      {!guest && <label className="field-label">Current password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+      {!guest && <label className="field-label">Current password<PasswordInput  autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
       {error && <p className="flow-error" role="alert">{error}</p>}
       <div className="form-actions"><button className="button delete-account__confirm" type="button" disabled={busy || (!guest && !password)} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete permanently'}</button><button className="button button--quiet" type="button" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>Cancel</button></div>
     </>}
@@ -925,9 +926,9 @@ function ChangePasswordCard() {
     <span className="trust-note__icon"><Icon name="shield" /></span>
     <h3>Change password</h3>
     <p>Changing it signs you out everywhere else.</p>
-    <label className="field-label">Current password<input type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
-    <label className="field-label">New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={next} onChange={(event) => setNext(event.target.value)} /></label>
-    <label className="field-label">Confirm new password<input type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
+    <label className="field-label">Current password<PasswordInput  autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
+    <label className="field-label">New password<PasswordInput  autoComplete="new-password" required minLength={8} maxLength={128} value={next} onChange={(event) => setNext(event.target.value)} /></label>
+    <label className="field-label">Confirm new password<PasswordInput  autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
     {error && <p className="flow-error" role="alert">{error}</p>}
     {message && <p className="profile-saved" role="status">{message}</p>}
     <button className="button button--secondary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
