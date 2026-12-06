@@ -1169,3 +1169,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bio-signin { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; color: #14213d; font: inherit; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #ffb52e, #fca311); border: 0; border-radius: 12px; cursor: pointer; }
 .bio-signin svg { width: 22px; height: 22px; }
 
+
+.tracking-rider__avatar { overflow: hidden; }
+.tracking-rider__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.tracking-actions { display: flex; gap: 6px; }
+.tracking-call--chat { color: var(--blue); background: var(--blue-soft); border: 0; font: inherit; font-weight: 700; cursor: pointer; }

@@ -303,7 +303,8 @@ function ItemsCheckout({ shop, lines, addresses, onClose, onPlaced }: { shop: St
 type ChatMessage = { id: string; body: string; mine: boolean; createdAt: string };
 
 /** Customer ↔ shop chat for one order, as a bottom sheet; refreshes while open. */
-export function OrderChatSheet({ orderId, reference, shopName, onClose }: { orderId: string; reference: string; shopName: string; onClose: () => void }) {
+export function OrderChatSheet({ orderId, reference, shopName, onClose, path = 'messages', emptyText = 'Ask the shop anything about this order — paper, timing, extra items.' }: { orderId: string; reference: string; shopName: string; onClose: () => void; path?: 'messages' | 'rider-messages'; emptyText?: string }) {
+  const [open, setOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -312,17 +313,18 @@ export function OrderChatSheet({ orderId, reference, shopName, onClose }: { orde
   const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${window.sessionStorage.getItem('print-attest-access-token') ?? ''}` });
   const load = useCallback(async () => {
     try {
-      const response = await fetch(`${apiBase()}/customer/orders/${orderId}/messages`, { headers: headers() });
+      const response = await fetch(`${apiBase()}/customer/orders/${orderId}/${path}`, { headers: headers() });
       if (!response.ok) throw await readError(response, 'Messages could not be loaded.');
-      setMessages((await response.json() as { data: ChatMessage[] }).data); setError('');
+      const result = await response.json() as { data: ChatMessage[]; meta?: { open?: boolean } };
+      setMessages(result.data); setOpen(result.meta?.open !== false); setError('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Messages could not be loaded.'); }
-  }, [orderId]);
+  }, [orderId, path]);
   useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); }, [load]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages.length]);
   const send = async (event: FormEvent) => {
     event.preventDefault(); if (!text.trim()) return; setSending(true);
     try {
-      const response = await fetch(`${apiBase()}/customer/orders/${orderId}/messages`, { method: 'POST', headers: headers(), body: JSON.stringify({ body: text.trim() }) });
+      const response = await fetch(`${apiBase()}/customer/orders/${orderId}/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify({ body: text.trim() }) });
       if (!response.ok) throw await readError(response, 'The message could not be sent.');
       setText(''); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The message could not be sent.'); }
@@ -333,9 +335,10 @@ export function OrderChatSheet({ orderId, reference, shopName, onClose }: { orde
     <div className="bottom-sheet chat-sheet">
       <span className="bottom-sheet__handle" aria-hidden="true" />
       <header className="chat-sheet__head"><div><h2>{shopName}</h2><small>Order {reference}</small></div><button className="button button--quiet button--small" type="button" onClick={onClose}>Close</button></header>
-      <div className="chat-list" ref={listRef}>{messages.length ? messages.map((message) => <div key={message.id} className={`chat-bubble ${message.mine ? 'chat-bubble--mine' : ''}`}><p>{message.body}</p><small>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>) : <p className="chat-empty">Ask the shop anything about this order — paper, timing, extra items.</p>}</div>
+      <div className="chat-list" ref={listRef}>{messages.length ? messages.map((message) => <div key={message.id} className={`chat-bubble ${message.mine ? 'chat-bubble--mine' : ''}`}><p>{message.body}</p><small>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>) : <p className="chat-empty">{emptyText}</p>}</div>
       {error && <p className="flow-error" role="alert">{error}</p>}
-      <form className="chat-form" onSubmit={(event) => void send(event)}><input aria-label="Message" maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} placeholder="Write a message…" /><button className="button button--primary" disabled={sending || !text.trim()}>Send</button></form>
+      {open ? <form className="chat-form" onSubmit={(event) => void send(event)}><input aria-label="Message" maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} placeholder="Write a message…" /><button className="button button--primary" disabled={sending || !text.trim()}>Send</button></form>
+        : <p className="chat-empty">This delivery has finished, so the chat is closed.</p>}
     </div>
   </div>;
 }

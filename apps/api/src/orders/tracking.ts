@@ -33,9 +33,11 @@ export const trackingInclude = {
       assignedAt: true,
       RiderProfile: {
         select: {
+          userId: true,
           phone: true,
           vehicleType: true,
           registration: true,
+          photoUpdatedAt: true,
           User: { select: { name: true } },
         },
       },
@@ -86,6 +88,7 @@ export function describeTracking(order: TrackedOrder, now = new Date()) {
       phone: assignment.RiderProfile.phone,
       vehicleType: assignment.RiderProfile.vehicleType,
       registration: assignment.RiderProfile.registration,
+      photoUrl: assignment.RiderProfile.photoUpdatedAt ? `/riders/${assignment.RiderProfile.userId}/photo?v=${assignment.RiderProfile.photoUpdatedAt.getTime()}` : null,
     } : null,
     location: rider && latest ? {
       ...rider,
