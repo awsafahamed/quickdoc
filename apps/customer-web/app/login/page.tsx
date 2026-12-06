@@ -3,7 +3,8 @@
 import { PasswordInput } from '../password-input';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '../theme';
-import { startGoogleSignIn } from '../native';
+import { biometricEnabled, biometricSignIn, startGoogleSignIn } from '../native';
+import { Fingerprint } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { authFailureMessage, authResponseError } from '../auth-errors';
 
@@ -14,6 +15,29 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [bioReady, setBioReady] = useState(false);
+  const bioTried = useRef(false);
+  const signInWithBiometrics = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
+      const result = await biometricSignIn('customer', apiUrl);
+      if (!result) { setError('Fingerprint sign-in did not complete. Sign in with your password.'); return; }
+      window.sessionStorage.setItem('print-attest-access-token', result.accessToken);
+      window.localStorage.setItem('print-attest-refresh-token', result.refreshToken);
+      window.localStorage.setItem('print-attest-session', JSON.stringify({ phone: '', name: result.user.email.split('@')[0], email: result.user.email }));
+      router.replace('/dashboard');
+    } finally { setSubmitting(false); }
+  };
+  useEffect(() => {
+    void biometricEnabled('customer').then((enabled) => {
+      setBioReady(enabled);
+      if (enabled && !bioTried.current && !new URL(window.location.href).searchParams.get('google_code')) { bioTried.current = true; void signInWithBiometrics(); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -95,6 +119,7 @@ export default function LoginPage() {
         <p className="section-label">Customer access</p>
         <h1>Welcome back.</h1>
         <p className="auth-copy">Sign in with your email address and password.</p>
+        {bioReady && <button type="button" className="bio-signin" disabled={submitting} onClick={() => void signInWithBiometrics()}><Fingerprint aria-hidden="true" />Sign in with fingerprint / face</button>}
         <div className="auth-social">
           <button type="button" onClick={() => {
             const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');

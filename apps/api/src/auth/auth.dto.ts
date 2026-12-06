@@ -66,6 +66,12 @@ export class RefreshDto {
   refreshToken!: string;
 }
 
+export class BiometricLoginDto {
+  @IsString()
+  @Length(32, 256)
+  deviceToken!: string;
+}
+
 export class GoogleExchangeDto {
   @IsString()
   @Length(64, 64)

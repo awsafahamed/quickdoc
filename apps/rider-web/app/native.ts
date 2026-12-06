@@ -200,3 +200,64 @@ export async function unregisterPush(apiBase: string, accessToken: string | null
     window.localStorage.removeItem(PUSH_TOKEN_KEY);
   } catch { /* offline: the server drops dead tokens by itself */ }
 }
+
+/* ── Fingerprint / face sign-in ──────────────────────────────────────────
+ * The app keeps a long-lived "device token" in the phone's secure storage (Android Keystore /
+ * iOS Keychain). It is released only after a biometric check and exchanged for a normal session. */
+const BIOMETRIC_SERVER = (app: 'customer' | 'rider') => `lk.tabibi.${app}`;
+const BIOMETRY_ANY = 2;
+
+/** True when this is the phone app and the phone has a fingerprint or face enrolled. */
+export async function biometricSupported(): Promise<boolean> {
+  const cap = bridge();
+  if (!cap || !hasPlugin('NativeBiometric')) return false;
+  try { return Boolean((await cap.nativePromise!<{ isAvailable: boolean }>('NativeBiometric', 'isAvailable', { useFallback: false })).isAvailable); } catch { return false; }
+}
+
+export async function biometricEnabled(app: 'customer' | 'rider'): Promise<boolean> {
+  const cap = bridge();
+  if (!cap || !hasPlugin('NativeBiometric')) return false;
+  try { return Boolean((await cap.nativePromise!<{ isSaved: boolean }>('NativeBiometric', 'isCredentialsSaved', { server: BIOMETRIC_SERVER(app) })).isSaved); } catch { return false; }
+}
+
+/** Asks the server for a device token and stores it behind the phone's biometric lock. */
+export async function enableBiometricSignIn(app: 'customer' | 'rider', apiBase: string, accessToken: string): Promise<boolean> {
+  const cap = bridge();
+  if (!cap || !hasPlugin('NativeBiometric')) return false;
+  try {
+    const response = await fetch(`${apiBase.replace(/\/+$/, '')}/auth/biometric/enroll`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!response.ok) return false;
+    const { data } = await response.json() as { data: { deviceToken: string } };
+    await cap.nativePromise!('NativeBiometric', 'setCredentials', { username: 'tabibi', password: data.deviceToken, server: BIOMETRIC_SERVER(app), accessControl: BIOMETRY_ANY });
+    return true;
+  } catch { return false; }
+}
+
+export async function disableBiometricSignIn(app: 'customer' | 'rider', apiBase: string): Promise<void> {
+  const cap = bridge();
+  if (!cap || !hasPlugin('NativeBiometric')) return;
+  try {
+    const saved = await cap.nativePromise!<{ password?: string }>('NativeBiometric', 'getCredentials', { server: BIOMETRIC_SERVER(app) }).catch(() => null);
+    if (saved?.password) void fetch(`${apiBase.replace(/\/+$/, '')}/auth/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: saved.password }) }).catch(() => undefined);
+    await cap.nativePromise!('NativeBiometric', 'deleteCredentials', { server: BIOMETRIC_SERVER(app) });
+  } catch { /* nothing stored */ }
+}
+
+export type BiometricSession = { accessToken: string; refreshToken: string; user: { email: string; roles: string[] } };
+
+/** Shows the fingerprint / face prompt and, if it passes, signs in. Returns null if cancelled or expired. */
+export async function biometricSignIn(app: 'customer' | 'rider', apiBase: string): Promise<BiometricSession | null> {
+  const cap = bridge();
+  if (!cap || !hasPlugin('NativeBiometric')) return null;
+  try {
+    const stored = await cap.nativePromise!<{ password: string }>('NativeBiometric', 'getSecureCredentials', { server: BIOMETRIC_SERVER(app), reason: 'Sign in to Tabibi', title: 'Sign in to Tabibi', subtitle: 'Use your fingerprint or face' });
+    const response = await fetch(`${apiBase.replace(/\/+$/, '')}/auth/biometric/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceToken: stored.password }) });
+    if (!response.ok) {
+      if (response.status === 401) await cap.nativePromise!('NativeBiometric', 'deleteCredentials', { server: BIOMETRIC_SERVER(app) }).catch(() => undefined);
+      return null;
+    }
+    const { data } = await response.json() as { data: BiometricSession & { deviceToken: string } };
+    await cap.nativePromise!('NativeBiometric', 'setCredentials', { username: 'tabibi', password: data.deviceToken, server: BIOMETRIC_SERVER(app), accessControl: BIOMETRY_ANY });
+    return data;
+  } catch { return null; }
+}

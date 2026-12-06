@@ -13,6 +13,8 @@ export type RegistrationRole = 'CUSTOMER' | 'SHOP_OWNER' | 'RIDER' | 'AGENT';
 const DUMMY_PASSWORD_HASH = '$2b$12$rNlXEmfDi4PdUUPywvwr3.YhcMWrDE1gaAGGGPpLE0qR/v/tnLr9e';
 
 const REFRESH_REUSE_GRACE_MS = 30_000;
+const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DEVICE_TOKEN_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -164,6 +166,30 @@ export class AuthService {
       session.User.UserRole.map((role) => role.role),
       session.familyId,
     );
+  }
+
+  /**
+   * Fingerprint / face sign-in. The app keeps a long-lived "device token" in the phone's secure
+   * storage, released only after a biometric check. It is a separate session family, so signing
+   * out of the app does not revoke it; changing the password or deleting the account does.
+   */
+  async enrollBiometric(userId: string) {
+    const deviceToken = randomBytes(48).toString('hex');
+    await this.prisma.refreshSession.create({ data: { id: randomUUID(), userId, tokenHash: sha256(deviceToken), familyId: randomUUID(), expiresAt: new Date(Date.now() + DEVICE_TOKEN_TTL_MS) } });
+    return { deviceToken };
+  }
+
+  async biometricLogin(deviceToken: string) {
+    const session = await this.prisma.refreshSession.findUnique({ where: { tokenHash: sha256(deviceToken) }, include: { User: { include: { UserRole: true } } } });
+    if (!session || session.revokedAt || session.expiresAt <= new Date() || session.User.suspended) {
+      throw new UnauthorizedException('Fingerprint sign-in has expired. Sign in with your password.');
+    }
+    // One-time use: the stored token is replaced on every successful sign-in.
+    const used = await this.prisma.refreshSession.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (used.count !== 1) throw new UnauthorizedException('Fingerprint sign-in has expired. Sign in with your password.');
+    const next = await this.enrollBiometric(session.userId);
+    const login = await this.issueSession(session.userId, session.User.email, session.User.UserRole.map((role) => role.role));
+    return { ...login, deviceToken: next.deviceToken };
   }
 
   async logout(refreshToken: string) {
@@ -560,7 +586,7 @@ export class AuthService {
   private async issueSession(userId: string, email: string, roles: string[], familyId: string = randomUUID()) {
     const accessToken = await this.jwt.signAsync({ sub: userId, email, roles }, { secret: process.env.JWT_SECRET, expiresIn: '15m' });
     const refreshToken = randomBytes(48).toString('hex');
-    await this.prisma.refreshSession.create({ data: { id: randomUUID(), userId, tokenHash: sha256(refreshToken), familyId, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } });
+    await this.prisma.refreshSession.create({ data: { id: randomUUID(), userId, tokenHash: sha256(refreshToken), familyId, expiresAt: new Date(Date.now() + SESSION_TTL_MS) } });
     return { accessToken, refreshToken, expiresIn: 900, user: { id: userId, email, roles } };
   }
 

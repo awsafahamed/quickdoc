@@ -1,5 +1,6 @@
 'use client';
 
+import { BiometricOffer, BiometricSetting } from '../biometric';
 import { PasswordInput } from '../password-input';
 import { PhoneInput } from '../phone-input';
 import { ThemeToggle } from '../theme';
@@ -523,6 +524,7 @@ export default function CustomerDashboardPage() {
 
   return (
     <div className="portal">
+      <BiometricOffer />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar--open' : ''}`}>
         <div className="brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div>
         <div className="sidebar__label">Workspace</div>
@@ -924,6 +926,7 @@ function ChangePasswordCard() {
   };
   return <form className="profile-security panel" onSubmit={(event) => void submit(event)}>
     <span className="trust-note__icon"><Icon name="shield" /></span>
+    <BiometricSetting />
     <h3>Change password</h3>
     <p>Changing it signs you out everywhere else.</p>
     <label className="field-label">Current password<PasswordInput  autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
