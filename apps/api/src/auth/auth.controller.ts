@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService, parseGoogleOAuthTarget } from './auth.service';
-import { ChangePasswordDto, DeleteAccountDto, ClaimGuestDto, GoogleExchangeDto, GuestDto, LoginDto, OtpRequestDto, OtpVerifyDto, RefreshDto, RegisterDto, ResetPasswordDto, ResetRequestDto, ShopOwnerRegisterDto } from './auth.dto';
+import { BiometricLoginDto, ChangePasswordDto, DeleteAccountDto, ClaimGuestDto, GoogleExchangeDto, GuestDto, LoginDto, OtpRequestDto, OtpVerifyDto, RefreshDto, RegisterDto, ResetPasswordDto, ResetRequestDto, ShopOwnerRegisterDto } from './auth.dto';
 
 // Credential endpoints are attractive brute-force targets; keep their per-IP budget small.
 @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -57,6 +57,18 @@ export class AuthController {
   @Post('refresh')
   async refresh(@Body() dto: RefreshDto) {
     return { data: await this.auth.refresh(dto.refreshToken) };
+  }
+
+  @Post('biometric/enroll')
+  @UseGuards(AuthGuard('jwt'))
+  async enrollBiometric(@Req() request: { user: { id: string } }) {
+    return { data: await this.auth.enrollBiometric(request.user.id) };
+  }
+
+  @Post('biometric/login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async biometricLogin(@Body() dto: BiometricLoginDto) {
+    return { data: await this.auth.biometricLogin(dto.deviceToken) };
   }
 
   @Post('logout')

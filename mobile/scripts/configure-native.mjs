@@ -17,6 +17,8 @@ const permissions = [
   'android.permission.ACCESS_FINE_LOCATION',
   // Android 13+ asks the person before showing order and delivery alerts.
   'android.permission.POST_NOTIFICATIONS',
+  // Fingerprint / face sign-in.
+  'android.permission.USE_BIOMETRIC',
   ...(rider ? ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION'] : []),
 ];
 await edit('android/app/src/main/AndroidManifest.xml', (xml) => {
@@ -67,6 +69,7 @@ const strings = {
   NSLocationWhenInUseUsageDescription: rider
     ? 'Tabibi Rider uses your location to offer nearby deliveries and to show customers where their delivery is.'
     : 'Tabibi uses your location to fill in your delivery address and find print shops near you.',
+  NSFaceIDUsageDescription: 'Tabibi uses Face ID so you can sign in quickly and securely.',
   NSCameraUsageDescription: 'Tabibi uses the camera when you choose to photograph a document to print.',
   NSPhotoLibraryUsageDescription: 'Tabibi opens your photos when you choose an image to print.',
   ...(rider ? {

@@ -17,14 +17,6 @@ android {
         }
     }
     signingConfigs {
-        // Test builds share one fixed key, so each new test APK installs over the previous one.
-        // This key is public on purpose and is NOT used for Play Store releases.
-        debug {
-            storeFile file("../../../test-signing.keystore")
-            storePassword "tabibitest"
-            keyAlias "tabibi-test"
-            keyPassword "tabibitest"
-        }
         release {
             def keystore = System.getenv("ANDROID_KEYSTORE_PATH")
             if (keystore) {

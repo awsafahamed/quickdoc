@@ -304,3 +304,26 @@ input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20
 .confirm-card button { min-height: 48px; font: inherit; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; }
 .confirm-card__stay { color: #14213d; background: #fca311; }
 .confirm-card__leave { color: var(--ink); background: var(--panel-2); border: 1px solid var(--line) !important; }
+
+/* Fingerprint / face sign-in */
+.bio-layer { position: fixed; inset: 0; z-index: 95; display: grid; padding: 20px; place-items: center; background: rgba(10, 18, 38, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.bio-card { width: min(100%, 380px); padding: 24px; color: #14213d; background: #fff; border-radius: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.bio-card h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.02em; }
+.bio-card p { margin: 0 0 20px; color: #5b6475; line-height: 1.5; }
+.bio-card div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bio-card button { min-height: 48px; font: inherit; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; }
+.bio-card__later { color: #14213d; background: #eceef3; }
+.bio-card__yes { color: #14213d; background: linear-gradient(180deg, #ffb52e, #fca311); }
+:root[data-theme="dark"] .bio-card { color: #fff; background: #14213d; }
+:root[data-theme="dark"] .bio-card p { color: #b9bdc7; }
+:root[data-theme="dark"] .bio-card__later { color: #fff; background: #24365f; }
+.bio-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+.bio-setting span { display: grid; gap: 2px; }
+.bio-setting small { color: var(--muted); }
+.bio-setting button { position: relative; flex: none; width: 52px; height: 30px; padding: 0; background: #cfd6e8; border: 0; border-radius: 999px; cursor: pointer; transition: background .2s; }
+.bio-setting button i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; background: #fff; border-radius: 50%; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .2s; }
+.bio-setting button.is-on { background: #fca311; }
+.bio-setting button.is-on i { transform: translateX(22px); }
+.bio-signin { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; color: #14213d; font: inherit; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #ffb52e, #fca311); border: 0; border-radius: 12px; cursor: pointer; }
+.bio-signin svg { width: 22px; height: 22px; }
+

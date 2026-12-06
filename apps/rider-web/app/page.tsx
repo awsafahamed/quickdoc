@@ -1,14 +1,15 @@
 'use client';
 
+import { BiometricOffer, BiometricSetting } from './biometric';
 import { PasswordInput } from './password-input';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from './theme';
 import { LiveMap, type MapMarker } from './live-map';
 import { reverseGeocode } from './geocode';
-import { currentPosition, registerForPush, startGoogleSignIn, unregisterPush, watchPosition } from './native';
+import { biometricEnabled, biometricSignIn, currentPosition, registerForPush, startGoogleSignIn, unregisterPush, watchPosition } from './native';
 import { startLive } from './live';
 import { confirmDialog, Segmented, toast } from './ui';
-import { Bell, Bike, Check, ChevronRight, Clock, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
+import { Bell, Bike, Fingerprint, Check, ChevronRight, Clock, ClipboardList, FileCheck2, Home, LayoutGrid, LogOut, MapPin, Navigation, Power, Route, ShieldCheck, Star, Timer, User, Wallet, Zap, type LucideIcon } from 'lucide-react';
 import { useThemeChoice, type ThemeChoice } from './theme';
 
 type RiderView = 'dashboard' | 'requests' | 'active' | 'history' | 'earnings' | 'profile';
@@ -394,6 +395,7 @@ export default function RiderPortal() {
 
   return (
     <div className="rider-shell">
+      <BiometricOffer />
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" type="button" onClick={() => setMobileOpen(false)} />}
       <aside className={`rider-sidebar ${mobileOpen ? 'rider-sidebar--open' : ''}`}>
         <div className="brand"><img src="/logo/tabibi-logo.svg" alt="tabibi" /></div>
@@ -504,6 +506,27 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
     window.localStorage.setItem('rider-refresh-token', session.refreshToken);
     onRegistered(profileResult.data);
   };
+
+  // Fingerprint / face sign-in (phone app only, once it has been turned on in Account).
+  const [bioReady, setBioReady] = useState(false);
+  const bioTried = useRef(false);
+  const signInWithBiometrics = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await biometricSignIn('rider', API_URL);
+      if (!result) { setError('Fingerprint sign-in did not complete. Sign in with your password.'); return; }
+      if (!result.user.roles.includes('RIDER')) { setError('This account is not a rider account.'); return; }
+      await finishSignIn(result);
+    } finally { setSubmitting(false); }
+  };
+  useEffect(() => {
+    void biometricEnabled('rider').then((enabled) => {
+      setBioReady(enabled);
+      if (enabled && !bioTried.current && !new URL(window.location.href).searchParams.get('google_code')) { bioTried.current = true; void signInWithBiometrics(); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Returning from Google (?google_code=… on the web, or via the app's deep link).
   useEffect(() => {
@@ -665,6 +688,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {!resetSent && <button type="submit" disabled={submitting}>{submitting ? 'Sending…' : 'Send reset link'}</button>}
           <button className="rider-auth-back" type="button" onClick={() => { setMode('login'); setResetSent(false); setError(''); }}>← Back to sign in</button>
         </form> : <form onSubmit={(event) => void submit(event)}>
+          {mode === 'login' && bioReady && <button type="button" className="bio-signin" disabled={submitting} onClick={() => void signInWithBiometrics()}><Fingerprint aria-hidden="true" />Sign in with fingerprint / face</button>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <><button type="button" className="rider-google" disabled={submitting} onClick={() => startGoogleSignIn(API_URL, 'rider', '/')}><GoogleMark />Continue with Google</button><div className="rider-or" aria-hidden="true"><span>or with email</span></div></>}
           {mode === 'register' && <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{regStep > 1 ? '✓' : 1}</i>Account</span><span className={regStep === 2 ? 'current' : ''}><i>2</i>Phone & vehicle</span></div>}
           {mode === 'register' && regStep === 1 && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}
@@ -1032,7 +1056,7 @@ function ProfilePage({ profile, onSaved, onSignOut, onHistory }: { profile: Ride
       setBusy(false);
     }
   };
-  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><RiderProfileCard profile={profile} /><AppearanceSetting /><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={VEHICLE_OPTIONS} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
+  return <section className="rider-content"><div className="shop-heading"><div><p>Account</p><h1>Rider profile</h1></div></div><RiderProfileCard profile={profile} /><AppearanceSetting /><BiometricSetting /><form className="rider-profile-form" onSubmit={(event) => void submit(event)}><div><span>Application status</span><strong>{profile.status.replaceAll('_', ' ')}</strong></div><label>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} pattern="\\+94[0-9]{9}" required /></label><div className="field-group">Vehicle type<Segmented ariaLabel="Vehicle type" value={vehicleType} onChange={setVehicleType} options={VEHICLE_OPTIONS} /></div><label>Vehicle registration<input value={registration} onChange={(event) => setRegistration(event.target.value)} maxLength={40} /></label>{error && <p className="registration-error" role="alert">{error}</p>}{notice && <p className="rider-success" role="status">{notice}</p>}<button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></form><div className="account-actions"><button type="button" onClick={onHistory}><span><Icon name="history" /></span>Delivery history<Icon name="chevron" /></button><button type="button" className="account-actions__danger" onClick={onSignOut}><span><Icon name="logout" /></span>Sign out<Icon name="chevron" /></button></div><DeleteRiderAccount onDeleted={onSignOut} /></section>;
 }
 
 type RiderStats = { name: string; email: string | null; memberSince: string | null; totalRides: number; deliveries: number; documentRuns: number; rating: number | null; ratingCount: number };
