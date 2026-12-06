@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from './password-input';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from './theme';
 import { LiveMap, type MapMarker } from './live-map';
@@ -657,7 +658,7 @@ function RiderRegistration({ initialError, onRegistered }: { initialError: strin
           {mode === 'register' && <div className="wizard-progress" aria-hidden="true"><span className="done"><i>{regStep > 1 ? '✓' : 1}</i>Account</span><span className={regStep === 2 ? 'current' : ''}><i>2</i>Phone & vehicle</span></div>}
           {mode === 'register' && regStep === 1 && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}
           {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="rider@example.com" /></label>}
-          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
+          {(mode === 'login' || (mode === 'register' && regStep === 1)) && <label>Password<PasswordInput  autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
           {mode === 'complete' && <p>Signed in as <strong>{email}</strong></p>}
           {((mode === 'register' && regStep === 2) || mode === 'complete') && <><label>Phone number<div className="phone-field"><span>🇱🇰 +94</span><input type="tel" autoComplete="tel" required value={phone.replace(/^\+94/, '')} onChange={(event) => setPhone('+94' + event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="70 123 4567" /></div></label><div className="field-group">Vehicle<Segmented ariaLabel="Vehicle" value={vehicle} onChange={setVehicle} options={VEHICLE_OPTIONS} /></div></>}
           {error && <p className="registration-error" role="alert">{error}</p>}
@@ -957,7 +958,7 @@ function DeleteRiderAccount({ onDeleted }: { onDeleted: () => void }) {
     {!open ? <button type="button" className="rider-delete-account__open" onClick={() => setOpen(true)}>Delete my account</button> : <form onSubmit={(event) => { event.preventDefault(); void remove(); }}>
       <strong>Delete account</strong>
       <p>Finish any active delivery first. Your phone, vehicle details and sign-in are removed.</p>
-      <label>Current password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+      <label>Current password<PasswordInput  autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
       {error && <p className="registration-error" role="alert">{error}</p>}
       <div className="rider-delete-account__actions"><button type="submit" disabled={busy || !password}>{busy ? 'Deleting…' : 'Delete permanently'}</button><button type="button" className="rider-auth-back" onClick={() => { setOpen(false); setError(''); }}>Cancel</button></div>
     </form>}

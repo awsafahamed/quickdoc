@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from './password-input';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AgentCatalogService,
@@ -412,7 +413,7 @@ function AuthScreen({ busy, error, onSignIn, onRegister, onClearError }: {
           <form onSubmit={submit}>
             {mode === 'register' && <label>Your name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={120} required /></label>}
             <label>Email address<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-            <label>Password<input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required /></label>
+            <label>Password<PasswordInput  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required /></label>
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="primary-action auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}<Icon name="arrow" /></button>
           </form>

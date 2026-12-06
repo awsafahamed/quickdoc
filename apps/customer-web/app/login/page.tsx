@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from '../password-input';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '../theme';
 import { startGoogleSignIn } from '../native';
@@ -106,7 +107,7 @@ export default function LoginPage() {
         <div className="auth-divider"><span>or sign in with email</span></div>
         <form onSubmit={submit}>
           <label className="field-label">Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => { setEmail(event.target.value); setError(''); }} placeholder="you@gmail.com" /></label>
-          <label className="field-label">Password<input type="password" autoComplete="current-password" maxLength={128} required value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder="Your password" /></label>
+          <label className="field-label">Password<PasswordInput  autoComplete="current-password" maxLength={128} required value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder="Your password" /></label>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="button button--primary auth-submit" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'} <span>→</span></button>
         </form>

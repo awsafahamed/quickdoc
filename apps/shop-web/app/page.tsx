@@ -1,5 +1,6 @@
 'use client';
 
+import { PasswordInput } from './password-input';
 import { detectCurrentAddress, geocodeAddress } from './geocode';
 import { OnboardingTour, tourSeen, type TourStep } from './onboarding-tour';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -496,7 +497,7 @@ function RegistrationPage({ onReady, initialMode = 'login', initialError = '' }:
           <details className="coordinates"><summary>Adjust map coordinates</summary><div className="location-fields"><label>Latitude<input type="number" step="any" min="-90" max="90" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="6.9271" /></label><label>Longitude<input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="79.8612" /></label></div></details>
           {locationError && <p className="form-note" role="status">{locationError}</p>}</>}
         {(mode === 'login' || mode === 'forgot' || stepName === 'Account') && <label>Business email<input required type="email" maxLength={254} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(''); }} placeholder="you@business.com" /></label>}
-        {(mode === 'login' || stepName === 'Account') && <label>Password<input required type="password" minLength={mode === 'register' ? 8 : undefined} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
+        {(mode === 'login' || stepName === 'Account') && <label>Password<PasswordInput required  minLength={mode === 'register' ? 8 : undefined} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'} /></label>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {message && <p className="success-message" role="status">{message}</p>}
         <div className={stepName && stepIndex > 0 ? 'wizard-actions' : ''}>
