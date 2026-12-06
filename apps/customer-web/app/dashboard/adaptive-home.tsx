@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, Bike, CheckCircle2, ClipboardCheck, FileText, KeyRound, MapPin, PackageCheck, Printer, Search, ShieldCheck, Sparkles, Store, Timer, WifiOff } from 'lucide-react';
+import { ArrowRight, Bike, ChevronDown, ChevronRight, CheckCircle2, ClipboardCheck, KeyRound, MapPin, PackageCheck, Printer, Search, ShieldCheck, Sparkles, Store, Timer, WifiOff } from 'lucide-react';
 import { LiveMap, type MapMarker } from '../live-map';
 import { currentPosition } from '../native';
 
@@ -79,19 +79,24 @@ export function AdaptiveHome({ goTo, customerName, orders, apiState, documentsCo
   ];
   if (!markers.length) markers.push({ id: 'city', kind: 'destination', label: 'Colombo', ...COLOMBO });
 
+  const nearest = openShops[0] ?? shops[0];
+  const locate = () => { void currentPosition({ highAccuracy: false }).then(setHere).catch(() => undefined); };
+
   return <div className="home">
+    <header className="home-greet">
+      <h1>{greeting}, {customerName}.</h1>
+      <p>Find what you need, nearby</p>
+    </header>
+    <button className="home-search" type="button" onClick={() => goTo('shops')}><Search aria-hidden="true" /><span>Search for a shop, stationery or a form</span></button>
     <section className="home-hero">
-      <LiveMap className="home-hero__map" markers={markers} fitKey={markers.map((marker) => marker.id).join("|")} ariaLabel="Print shops near you" labels={markers.length <= 8} minimal padding={{ top: 150, bottom: 90 }} />
-      <div className="home-hero__top glass">
-        <p className="home-hero__date">{now?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1>{greeting}, {customerName}.</h1>
-        <button className="glass-search" type="button" onClick={() => goTo('shops')}><Search aria-hidden="true" /><span>Find a shop, stationery or a form</span></button>
-      </div>
-      <div className="home-hero__chips">
-        <button type="button" className="glass-chip glass" onClick={() => goTo('print')}><Printer aria-hidden="true" />Print</button>
-        <button type="button" className="glass-chip glass" onClick={() => goTo('shops')}><Store aria-hidden="true" />{openShops.length ? `${openShops.length} open nearby` : 'Shops'}</button>
-        <button type="button" className="glass-chip glass" onClick={() => goTo('attest')}><ShieldCheck aria-hidden="true" />Attest</button>
-      </div>
+      <LiveMap className="home-hero__map" markers={markers} fitKey={markers.map((marker) => marker.id).join("|")} ariaLabel="Print shops near you" labels={markers.length <= 8} minimal padding={{ top: 70, bottom: 70 }} />
+      <button type="button" className="home-hero__loc glass" onClick={locate}><MapPin aria-hidden="true" />{here ? 'Current location' : 'Use my location'}<ChevronDown aria-hidden="true" /></button>
+      {nearest && <button type="button" className="home-hero__shop glass" onClick={() => goTo('shops')}><Store aria-hidden="true" /><span>{nearest.name}</span><ChevronRight aria-hidden="true" /></button>}
+    </section>
+    <section className="quick-strip" aria-label="Quick actions">
+      <button type="button" onClick={() => goTo('print')}><Printer aria-hidden="true" /><span><strong>Print</strong><small>PDF, Word, photos</small></span></button>
+      <button type="button" onClick={() => goTo('shops')}><Store aria-hidden="true" /><span><strong>{openShops.length ? `${openShops.length} open nearby` : 'Shops'}</strong><small>Find shops</small></span></button>
+      <button type="button" onClick={() => goTo('attest')}><ShieldCheck aria-hidden="true" /><span><strong>Attest</strong><small>View details</small></span></button>
     </section>
 
     {cards.length > 0 && <section className="now-feed" aria-label="Right now">
@@ -103,13 +108,13 @@ export function AdaptiveHome({ goTo, customerName, orders, apiState, documentsCo
     </section>}
 
     <section className="service-tiles" aria-label="Services">
-      <ServiceTile icon={<Printer />} title="Print & deliver" body="PDF, Word, photos" onClick={() => goTo('print')} accent="blue" />
-      <ServiceTile icon={<Store />} title="Shops & stationery" body="Pens, folders, paper" onClick={() => goTo('shops')} accent="violet" />
-      <ServiceTile icon={<ClipboardCheck />} title="Attest & return" body="Rider collects originals" onClick={() => goTo('attest')} accent="teal" />
-      <ServiceTile icon={<FileText />} title="My documents" body={documentsCount ? `${documentsCount} saved` : 'Reprint in one tap'} onClick={() => goTo('documents')} accent="amber" />
+      <ServiceTile icon={<Printer />} title="Print & Deliver" body="PDF, Word, photos" onClick={() => goTo('print')} accent="blue" />
+      <ServiceTile icon={<Store />} title="Shops & Stationery" body="Pens, folders, paper" onClick={() => goTo('shops')} accent="violet" />
+      <ServiceTile icon={<ClipboardCheck />} title="Attest & Return" body="Rider collects originals" onClick={() => goTo('attest')} accent="teal" />
+      <ServiceTile icon={<PackageCheck />} title="Orders" body={documentsCount ? `Track & manage · ${documentsCount} docs` : 'Track & manage'} onClick={() => goTo('orders')} accent="amber" />
     </section>
 
-    <section className="trust-strip glass" aria-label="Why Tabibi">
+    <section className="trust-strip" aria-label="Why Tabibi">
       <span><CheckCircle2 aria-hidden="true" />Pay cash on delivery</span>
       <span><MapPin aria-hidden="true" />Live rider tracking</span>
       <span><ShieldCheck aria-hidden="true" />Private files</span>
@@ -122,5 +127,6 @@ function ServiceTile({ icon, title, body, onClick, accent }: { icon: ReactNode; 
     <span className="service-tile__icon" aria-hidden="true">{icon}</span>
     <strong>{title}</strong>
     <small>{body}</small>
+    <span className="service-tile__go" aria-hidden="true"><ChevronRight /></span>
   </button>;
 }
