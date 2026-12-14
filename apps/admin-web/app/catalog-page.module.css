@@ -28,13 +28,13 @@
   margin-top: 14px;
   overflow: hidden;
   background: #fff;
-  border: 1px solid #e5e9ee;
+  border: 1px solid #e3e9f2;
   border-radius: 11px;
 }
 
 .serviceList {
   min-width: 0;
-  border-right: 1px solid #e5e9ee;
+  border-right: 1px solid #e3e9f2;
 }
 
 .serviceChoice {
@@ -44,10 +44,10 @@
   justify-content: space-between;
   gap: 9px;
   padding: 13px;
-  color: #17212b;
+  color: #131b2b;
   background: #fff;
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid #ecf1f8;
   text-align: left;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .serviceChoiceActive {
-  background: #eceef3;
+  background: #e7eefb;
 }
 
 .serviceChoice > span:first-child {
@@ -100,7 +100,7 @@
 
 .disabled {
   color: #475467;
-  background: #f2f4f7;
+  background: #f3f6fb;
 }
 
 .serviceForm {
@@ -154,7 +154,7 @@
   width: 100%;
   min-width: 0;
   padding: 8px 9px;
-  color: #17212b;
+  color: #131b2b;
   background: #fff;
   border: 1px solid #d0d5dd;
   border-radius: 6px;
@@ -185,7 +185,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: #14213d;
+  accent-color: #111a2c;
 }
 
 .actions {
@@ -216,7 +216,7 @@
   margin-top: 13px;
   overflow: hidden;
   background: #fff;
-  border: 1px solid #e5e9ee;
+  border: 1px solid #e3e9f2;
   border-radius: 10px;
 }
 
@@ -226,7 +226,7 @@
   align-items: center;
   gap: 12px;
   padding: 9px 13px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid #ecf1f8;
 }
 
 .pricingRow:last-child {
@@ -268,7 +268,7 @@
     max-height: 245px;
     overflow: auto;
     border-right: 0;
-    border-bottom: 1px solid #e5e9ee;
+    border-bottom: 1px solid #e3e9f2;
   }
 }
 

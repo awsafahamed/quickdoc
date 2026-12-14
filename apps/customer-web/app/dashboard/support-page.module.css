@@ -38,7 +38,7 @@
 
 .primaryButton {
   color: #fff;
-  background: #14213d;
+  background: #111a2c;
 }
 
 .primaryButton:hover:not(:disabled) {
@@ -111,7 +111,7 @@
 
 .listHeading button {
   padding: 4px;
-  color: #14213d;
+  color: #111a2c;
   background: transparent;
   border: 0;
   font-size: 11px;
@@ -134,7 +134,7 @@
   color: inherit;
   background: var(--card);
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid #ecf1f8;
   text-align: left;
 }
 
@@ -324,7 +324,7 @@
 .replyForm textarea:focus-visible {
   outline: 3px solid #14213d33;
   outline-offset: 1px;
-  border-color: #14213d;
+  border-color: #111a2c;
 }
 
 .replyForm {
