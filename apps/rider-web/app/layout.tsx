@@ -12,7 +12,6 @@ import { shellBootScript } from './shell-script';
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
 
 export const metadata: Metadata = {
-  icons: { icon: '/logo/tabibi-mark.svg' },
   title: 'Tabibi Rider',
   description: 'Print and attestation delivery operations',
 };
