@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerException, ThrottlerGuard } from '@nestjs/throttler';
 import { verify } from 'jsonwebtoken';
 
 /**
@@ -21,5 +21,10 @@ export class AccountThrottlerGuard extends ThrottlerGuard {
       }
     }
     return req.ips?.length ? req.ips[0] : req.ip;
+  }
+
+  /** People see this text, so say what to do instead of the library's "ThrottlerException". */
+  protected async throwThrottlingException(): Promise<void> {
+    throw new ThrottlerException('Too many attempts in a short time. Please wait a minute and try again.');
   }
 }

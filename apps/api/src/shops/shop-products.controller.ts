@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards, BadRequestException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
@@ -45,9 +45,19 @@ export class ShopProductsController {
     return { data: products.map((product) => this.serialize(product)) };
   }
 
+  /** One listing per item name keeps the customer catalogue free of look-alike duplicates. */
+  private async assertUniqueName(shopId: string, name: string, exceptId?: string) {
+    const clash = await this.prisma.shopProduct.findFirst({
+      where: { shopId, active: true, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      select: { id: true },
+    });
+    if (clash) throw new ConflictException(`You already sell "${name}". Edit that item instead of adding it again.`);
+  }
+
   @Post()
   async create(@Req() request: { user: { id: string } }, @Body() dto: ProductDto) {
     const shopId = await this.shopId(request.user.id);
+    await this.assertUniqueName(shopId, dto.name);
     const product = await this.prisma.shopProduct.create({
       data: { id: randomUUID(), shopId, name: dto.name, category: dto.category, description: dto.description || null, price: dto.price, unit: dto.unit || 'item', stock: dto.stock ?? null, active: dto.active ?? true },
     });
@@ -57,6 +67,7 @@ export class ShopProductsController {
   @Patch(':id')
   async update(@Req() request: { user: { id: string } }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ProductDto) {
     const shopId = await this.shopId(request.user.id);
+    await this.assertUniqueName(shopId, dto.name, id);
     const changed = await this.prisma.shopProduct.updateMany({
       where: { id, shopId },
       data: { name: dto.name, category: dto.category, description: dto.description || null, price: dto.price, unit: dto.unit || 'item', stock: dto.stock ?? null, ...(dto.active === undefined ? {} : { active: dto.active }) },

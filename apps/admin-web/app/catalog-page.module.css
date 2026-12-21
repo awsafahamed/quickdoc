@@ -44,7 +44,7 @@
   justify-content: space-between;
   gap: 9px;
   padding: 13px;
-  color: #131b2b;
+  color: #03195b;
   background: #fff;
   border: 0;
   border-bottom: 1px solid #ecf1f8;
@@ -154,7 +154,7 @@
   width: 100%;
   min-width: 0;
   padding: 8px 9px;
-  color: #131b2b;
+  color: #03195b;
   background: #fff;
   border: 1px solid #d0d5dd;
   border-radius: 6px;
@@ -185,7 +185,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: #111a2c;
+  accent-color: #03195b;
 }
 
 .actions {
