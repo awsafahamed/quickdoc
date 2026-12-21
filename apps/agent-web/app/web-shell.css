@@ -1,0 +1,94 @@
+/*
+ * Tabibi web shell — the desktop browser experience (≥1024px, not inside the mobile app).
+ * Calm SaaS layout: neutral canvas, hairline borders, compact navigation, clear type scale.
+ * Inside the iOS/Android app (html[data-shell="app"]) none of this applies: the app keeps its
+ * native-style phone screens. Generated from one template for all five portals.
+ */
+:root {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html[data-shell="app"] {
+  /* Native system type: SF Pro on iPhone, Roboto on Android. */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "SF Pro Text", Roboto, "Segoe UI", sans-serif;
+}
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+button, input, select, textarea { font-family: inherit; }
+
+/* ---------- Native app feel (phone shell) ---------- */
+html[data-shell="app"] body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-touch-callout: none; }
+html[data-shell="app"] :is(button, nav, .bottom-nav, .topbar, label, [role="tab"]) { -webkit-user-select: none; user-select: none; }
+html[data-shell="app"] :is(input, textarea, select) { font-size: max(16px, 1em); }
+html[data-shell="app"] :is(.marketing-footer, .site-footer, .web-only) { display: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-shell="app"] :is(button, [role="button"], a) { transition: transform .12s ease, opacity .12s ease, background-color .15s ease; }
+  html[data-shell="app"] :is(button, [role="button"]):active:not(:disabled) { transform: scale(.97); opacity: .92; }
+}
+
+@media (min-width: 1024px) {
+  html[data-shell="web"] {
+    --w-bg: #f6f7f9; --w-surface: #ffffff; --w-sidebar: #fbfbfc; --w-raised: #ffffff;
+    --w-line: #e7e9ef; --w-line-strong: #d6dae3; --w-hover: #f1f3f7;
+    --w-text: #0b1530; --w-muted: #5b6479; --w-subtle: #8b93a7;
+    --w-accent: #1951fc; --w-accent-hover: #0b2cb1; --w-accent-text: #1951fc; --w-accent-soft: #eef3ff;
+    --w-radius: 12px; --w-radius-sm: 8px;
+    --w-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    --w-shadow-pop: 0 12px 32px rgba(16, 24, 40, .12);
+  }
+  html[data-shell="web"][data-theme="dark"] {
+  --w-bg: #080c17; --w-surface: #0e1424; --w-sidebar: #0a0f1d; --w-raised: #131a2d;
+  --w-line: #1c2438; --w-line-strong: #2a3450; --w-hover: #141b2e;
+  --w-text: #e9edf6; --w-muted: #98a2b9; --w-subtle: #6b7591;
+  --w-accent: #3781fc; --w-accent-hover: #5a99fd; --w-accent-text: #8ccafd; --w-accent-soft: rgba(55, 129, 252, .14);
+  --w-shadow: 0 1px 0 rgba(255, 255, 255, .02) inset, 0 1px 2px rgba(0, 0, 0, .4);
+  --w-shadow-pop: 0 12px 32px rgba(0, 0, 0, .45);
+  }
+
+  /* Canvas: flat and quiet, no decorative gradients. */
+  html[data-shell="web"] body, html[data-shell="web"] .agent-shell { background: var(--w-bg) !important; background-image: none !important; color: var(--w-text); }
+  html[data-shell="web"] .agent-shell::before, html[data-shell="web"] .agent-shell::after { display: none !important; }
+
+  /* Sidebar */
+  html[data-shell="web"] .agent-sidebar { background: var(--w-sidebar) !important; border-right: 1px solid var(--w-line) !important; box-shadow: none !important; }
+  html[data-shell="web"] .agent-sidebar { width: 248px !important; padding: 18px 12px 14px !important; }
+  html[data-shell="web"] .agent-main { width: calc(100% - 248px) !important; margin-left: 248px !important; }
+  html[data-shell="web"] .agent-sidebar .brand { height: auto !important; min-height: 0 !important; margin: 0 0 14px !important; padding: 4px 10px !important; }
+  html[data-shell="web"] .agent-sidebar .brand img { width: auto !important; height: 24px !important; max-width: 140px; }
+  html[data-shell="web"] .agent-sidebar .sidebar__label { margin: 18px 10px 6px !important; padding: 0 !important; color: var(--w-subtle) !important; font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em !important; text-transform: uppercase; }
+  html[data-shell="web"] .agent-sidebar nav button { min-height: 34px !important; height: auto !important; margin: 0 !important; padding: 7px 10px !important; gap: 10px !important; color: var(--w-muted) !important; font-size: 13.5px !important; font-weight: 500 !important; letter-spacing: -.005em; background: transparent !important; background-image: none !important; border: 0 !important; border-radius: var(--w-radius-sm) !important; box-shadow: none !important; }
+  html[data-shell="web"] .agent-sidebar nav button svg { width: 17px !important; height: 17px !important; flex: none; opacity: .9; }
+  html[data-shell="web"] .agent-sidebar nav button:hover { color: var(--w-text) !important; background: var(--w-hover) !important; }
+  html[data-shell="web"] .agent-sidebar nav button.active { color: var(--w-accent-text) !important; font-weight: 600 !important; background: var(--w-accent-soft) !important; }
+  html[data-shell="web"] .agent-sidebar nav button.active svg { opacity: 1; }
+
+  /* Top bar: slim, sticky, translucent. */
+  html[data-shell="web"] .agent-main > .topbar { position: sticky !important; top: 0; z-index: 15; height: 56px !important; min-height: 56px !important; padding: 0 32px !important; background: color-mix(in srgb, var(--w-bg) 80%, transparent) !important; -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--w-line) !important; box-shadow: none !important; }
+  html[data-shell="web"] .agent-main > .topbar :is(.breadcrumb, .page-context) { font-size: 13px !important; }
+  html[data-shell="web"] .agent-main > .topbar :is(.breadcrumb, .page-context) :is(strong, b:last-child) { color: var(--w-text) !important; font-weight: 600 !important; }
+
+  /* Content column and type scale */
+  html[data-shell="web"] .agent-content { width: min(100%, 1240px) !important; max-width: 1240px !important; margin: 0 auto !important; padding: 32px 40px 72px !important; }
+  html[data-shell="web"] .agent-content h1 { color: var(--w-text) !important; font-size: 26px !important; font-weight: 650 !important; line-height: 1.2 !important; letter-spacing: -.025em !important; }
+  html[data-shell="web"] .agent-content :is(h2, h3) { color: var(--w-text); letter-spacing: -.012em; }
+  html[data-shell="web"] .agent-content :is(.section-label, .eyebrow, .kicker) { font-size: 11.5px !important; letter-spacing: .06em !important; }
+
+  /* Surfaces */
+  html[data-shell="web"] .metric-card, html[data-shell="web"] .summary-metric, html[data-shell="web"] .job-card, html[data-shell="web"] .panel, html[data-shell="web"] .setup-panel, html[data-shell="web"] .settlement-table, html[data-shell="web"] .job-table { background: var(--w-surface) !important; background-image: none !important; border: 1px solid var(--w-line) !important; border-radius: var(--w-radius) !important; box-shadow: var(--w-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-shell="web"] .metric-card, html[data-shell="web"] .summary-metric, html[data-shell="web"] .job-card, html[data-shell="web"] .panel, html[data-shell="web"] .setup-panel, html[data-shell="web"] .settlement-table, html[data-shell="web"] .job-table { transition: border-color .15s ease, box-shadow .15s ease; }
+  html[data-shell="web"] .metric-card:is(button, a):hover, html[data-shell="web"] .summary-metric:is(button, a):hover, html[data-shell="web"] .job-card:is(button, a):hover, html[data-shell="web"] .panel:is(button, a):hover, html[data-shell="web"] .setup-panel:is(button, a):hover, html[data-shell="web"] .settlement-table:is(button, a):hover, html[data-shell="web"] .job-table:is(button, a):hover { border-color: var(--w-line-strong) !important; transform: none !important; }
+
+  /* Buttons: solid, flat, 8px radius — the web convention. */
+  html[data-shell="web"] .primary-action, html[data-shell="web"] .tour-next { color: #fff !important; background: var(--w-accent) !important; background-image: none !important; border-color: transparent !important; border-radius: var(--w-radius-sm) !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .08) !important; filter: none !important; }
+  html[data-shell="web"] .primary-action:hover:not(:disabled), html[data-shell="web"] .tour-next:hover:not(:disabled) { background: var(--w-accent-hover) !important; }
+  html[data-shell="web"] .secondary-action { color: var(--w-text) !important; background: var(--w-surface) !important; background-image: none !important; border: 1px solid var(--w-line-strong) !important; border-radius: var(--w-radius-sm) !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .04) !important; }
+  html[data-shell="web"] .secondary-action:hover:not(:disabled) { background: var(--w-hover) !important; }
+  /* Data tables */
+  html[data-shell="web"] .data-table, html[data-shell="web"] .settlement-table { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  html[data-shell="web"] .data-table th, html[data-shell="web"] .settlement-table th { height: 40px; color: var(--w-subtle) !important; font-size: 11.5px !important; font-weight: 600 !important; letter-spacing: .04em; text-transform: uppercase; background: transparent !important; border-bottom: 1px solid var(--w-line) !important; }
+  html[data-shell="web"] .data-table td, html[data-shell="web"] .settlement-table td { border-bottom: 1px solid var(--w-line) !important; }
+  html[data-shell="web"] .data-table tbody tr:hover, html[data-shell="web"] .settlement-table tbody tr:hover { background: var(--w-hover) !important; }
+  /* Inputs */
+  html[data-shell="web"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus-visible { outline: 2px solid color-mix(in srgb, var(--w-accent) 35%, transparent) !important; outline-offset: 1px; border-color: var(--w-accent) !important; }
+  html[data-shell="web"] :is(.metric-card, .summary-metric, .rtile, .data-table, .amount-cell) { font-variant-numeric: tabular-nums; }
+
+  html[data-shell="web"] .agent-heading h1 { font-size: 26px !important; }
+}

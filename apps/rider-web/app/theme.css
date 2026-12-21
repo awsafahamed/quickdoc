@@ -17,7 +17,7 @@
   --on-accent-muted: #d6d8de; --danger: #ff6b5e; --danger-soft: #2d1514; --danger-line: #5a2422; --danger-ink: #ffb4ab;
   --success-soft: #0f2e25; --success-line: #1f5c47; --success-ink: #6ee7b7; --warn: #ffb020; --pin-ring: #030816; --pin-shop: #ffffff; --pin-shop-ink: #030816; 
 }
-body { color: var(--ink); background: var(--surface); font-family: Inter, "Segoe UI", system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+body { color: var(--ink); background: var(--surface); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .nav-icon { width: 20px; height: 20px; }
 
 /* Chrome */

@@ -1,10 +1,15 @@
+import { Geist } from 'next/font/google';
 import type { Metadata, Viewport } from 'next';
 import './styles.css';
 import './theme.css';
+import './web-shell.css';
 import { SessionRefresh } from './session-refresh';
 import { UiHost } from './ui';
 import { ThemeSync } from './theme';
 import { themeBootScript } from './theme-script';
+import { shellBootScript } from './shell-script';
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
 
 export const metadata: Metadata = {
   icons: { icon: '/logo/tabibi-mark.svg' },
@@ -20,5 +25,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><head><link rel="preconnect" href={new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').origin} crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head><body><ThemeSync /><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
+  return <html lang="en" className={geist.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: shellBootScript }} /><link rel="preconnect" href={new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').origin} crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head><body><ThemeSync /><SessionRefresh access="rider-access-token" refresh="rider-refresh-token" signInPath="/" />{children}<UiHost /></body></html>;
 }
