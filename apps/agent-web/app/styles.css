@@ -26,7 +26,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--surface);
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -626,7 +626,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 :root[data-theme="dark"] { --blue: #5aaefc; --blue-soft: #0f1d47; }
 .primary-action, .tour-next { background: var(--brand-grad) !important; color: #fff !important; border-color: transparent !important; box-shadow: var(--brand-glow); }
 [data-theme="dark"] :is(.primary-action, .tour-next) { background: linear-gradient(135deg, #5aaefc 0%, #3781fc 100%) !important; color: #03195b !important; }
-.primary-action, .tour-next:hover:not(:disabled) { filter: brightness(1.08); }
+.primary-action:hover:not(:disabled), .tour-next:hover:not(:disabled) { filter: brightness(1.08); }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes tb-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   :is(.metric-card, .job-card, .panel, .setup-panel) { animation: tb-rise .42s cubic-bezier(.2, .8, .2, 1) both; }
