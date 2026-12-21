@@ -11,7 +11,7 @@
   "scripts": {
     "web": "node ../scripts/prepare-web.mjs",
     "brand": "node ../scripts/brand.mjs rider",
-    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#03195b' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#030816'",
+    "assets": "npm run brand && capacitor-assets generate --iconBackgroundColor '#030816' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#030816' && node ../scripts/icons.mjs native rider",
     "sync": "npm run web && cap sync && node ../scripts/configure-native.mjs rider",
     "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
