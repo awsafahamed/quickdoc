@@ -7,7 +7,7 @@
 .map-pin { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
 .map-pin__body { position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; color: #fff; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 3px 10px #17212b40; }
 .map-pin__body svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
-.map-pin--rider .map-pin__body { background: #111a2c; }
+.map-pin--rider .map-pin__body { background: var(--brand-grad, #1951fc); }
 .map-pin--rider .map-pin__body svg { transform: rotate(var(--heading, 0deg)); transition: transform .4s ease; }
 .map-pin--shop .map-pin__body { background: var(--strong); border-radius: 10px; }
 .map-pin--shop .map-pin__body svg, .map-pin--destination .map-pin__body svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

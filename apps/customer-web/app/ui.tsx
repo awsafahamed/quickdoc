@@ -104,6 +104,19 @@ function DialogView({ dialog }: { dialog: DialogRequest }) {
  * Phone back button / back gesture closes the open sheet instead of leaving the screen.
  * Opening adds one history entry; back pops it and closes. Escape also closes.
  */
+// Pops we trigger ourselves (a sheet closed by a tap drops its history entry) arrive late, after
+// the next sheet may already be open. Count them so they never close that next sheet.
+let selfBacks = 0;
+let ignoringPop = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    if (selfBacks <= 0) return;
+    selfBacks -= 1;
+    ignoringPop = true;
+    window.setTimeout(() => { ignoringPop = false; }, 0);
+  });
+}
+
 export function useBackToClose(open: boolean, close: () => void) {
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -112,7 +125,7 @@ export function useBackToClose(open: boolean, close: () => void) {
     const marker = `sheet-${Math.random().toString(36).slice(2)}`;
     window.history.pushState({ ...(window.history.state ?? {}), tabibiSheet: marker }, '');
     let poppedByBack = false;
-    const onPop = () => { poppedByBack = true; closeRef.current(); };
+    const onPop = () => { if (ignoringPop) return; poppedByBack = true; closeRef.current(); };
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current(); };
     window.addEventListener('popstate', onPop);
     window.addEventListener('keydown', onKey);
@@ -120,7 +133,7 @@ export function useBackToClose(open: boolean, close: () => void) {
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('keydown', onKey);
       // Closed by a tap: drop the history entry we added so back still works normally.
-      if (!poppedByBack && window.history.state?.tabibiSheet === marker) window.history.back();
+      if (!poppedByBack && window.history.state?.tabibiSheet === marker) { selfBacks += 1; window.history.back(); }
     };
   }, [open]);
 }

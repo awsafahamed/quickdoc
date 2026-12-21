@@ -410,6 +410,21 @@ export default function CustomerDashboardPage() {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
   };
 
+  // Keep ?view= in the address bar in step with the screen, so a reload or shared link opens the
+  // same place. Waits for any sheet's own history entry to be dropped first.
+  useEffect(() => {
+    const sync = () => {
+      if (window.history.state?.tabibiSheet) return;
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('view') === view) return;
+      url.searchParams.set('view', view);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    };
+    const timer = window.setTimeout(sync, 120);
+    window.addEventListener('popstate', sync);
+    return () => { window.clearTimeout(timer); window.removeEventListener('popstate', sync); };
+  }, [view]);
+
   const currentLabel = view === 'profile' ? 'My profile' : navigation.find((item) => item.id === view)?.label ?? 'Dashboard';
   const customerName = session?.name.trim() || session?.email.split('@')[0] || 'Customer';
   const initials = customerName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C';

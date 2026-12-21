@@ -94,7 +94,7 @@
   width: 100%;
   gap: 6px;
   padding: 14px;
-  color: #131b2b;
+  color: #03195b;
   background: #fff;
   border: 0;
   border-bottom: 1px solid #ecf1f8;
@@ -202,7 +202,7 @@
 
 .ticketHeader h2 {
   margin: 5px 0;
-  color: #131b2b;
+  color: #03195b;
   font-size: 19px;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -217,7 +217,7 @@
 }
 
 .ticketHeader a {
-  color: #111a2c;
+  color: #03195b;
   text-underline-offset: 2px;
 }
 
@@ -351,7 +351,7 @@
 .replyForm textarea {
   width: 100%;
   padding: 9px 10px;
-  color: #131b2b;
+  color: #03195b;
   border: 1px solid #d0d5dd;
   border-radius: 7px;
   font-size: 11px;
@@ -378,7 +378,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: #111a2c;
+  accent-color: #03195b;
 }
 
 .replyActions button:disabled {

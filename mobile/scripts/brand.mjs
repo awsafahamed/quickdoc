@@ -5,7 +5,7 @@ import sharp from 'sharp';
 
 const variant = process.argv[2] === 'rider' ? 'rider' : 'customer';
 const name = variant === 'rider' ? 'Tabibi Rider' : 'Tabibi';
-const NAVY = '#14213d', MIDNIGHT = '#000000', FOLD = '#d48806', AMBER = '#fca311';
+const NAVY = '#03195b', MIDNIGHT = '#030816', FOLD = '#1951fc', AMBER = '#3781fc';
 
 // The tabibi mark: a "t" drawn as a person whose arm holds a pinned document (113 x 143 grid).
 const mark = (body = '#fff', cut = NAVY) => `<circle cx="34" cy="15" r="15" fill="${body}"/>`
