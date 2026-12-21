@@ -32,6 +32,9 @@ services:
         value: https://rider-web-blue.vercel.app
       - key: RESEND_API_KEY
         sync: false
+      # Error monitoring: the Sentry DSN of the API project (optional; off when empty).
+      - key: SENTRY_DSN
+        sync: false
       - key: FCM_SERVICE_ACCOUNT_JSON
         sync: false
       - key: EMAIL_FROM

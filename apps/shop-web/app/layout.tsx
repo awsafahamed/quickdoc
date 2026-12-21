@@ -4,6 +4,7 @@ import './styles.css';
 import './web-shell.css';
 import { SessionRefresh } from './session-refresh';
 import { shellBootScript } from './shell-script';
+import { Monitoring } from './monitoring';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
 
@@ -13,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={geist.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: shellBootScript }} /></head><body><SessionRefresh access="shop-access-token" refresh="shop-refresh-token" signInPath="/" />{children}</body></html>;
+  return <html lang="en" className={geist.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: shellBootScript }} /></head><body><SessionRefresh access="shop-access-token" refresh="shop-refresh-token" signInPath="/" /><Monitoring />{children}</body></html>;
 }

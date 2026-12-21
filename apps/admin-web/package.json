@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/browser": "^10.28.0",
     "leaflet": "^1.9.4",
     "next": "^15.0.0",
     "react": "^19.0.0",
