@@ -35,6 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { applyAdminStatusSideEffects, notifyCustomerOfStatus, notifyUsers } from '../orders/order-lifecycle';
 import { describeTracking, TRACKABLE_STATUSES, trackingInclude } from '../orders/tracking';
 import { PrismaService } from '../prisma/prisma.service';
+import { captureError, monitoringEnabled } from '../monitoring';
 
 const approvalStatuses = ['APPROVED', 'REJECTED', 'SUSPENDED'] as const;
 const orderStatuses = [
@@ -952,6 +953,24 @@ export class AdminController {
     return {
       data: Object.fromEntries(data.map(({ key, value }) => [key, value])),
     };
+  }
+
+  /** Whether error monitoring is switched on (SENTRY_DSN set on the API server). */
+  @Get('monitoring')
+  monitoring(@Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    return { data: { enabled: monitoringEnabled() } };
+  }
+
+  /** Sends one clearly labelled test error, so an admin can confirm reports arrive. */
+  @Post('monitoring/test')
+  monitoringTest(@Req() request: AuthenticatedRequest) {
+    this.assertAdmin(request);
+    if (!monitoringEnabled()) {
+      throw new BadRequestException('Error monitoring is not set up yet. Add SENTRY_DSN to the API server, redeploy, then try again.');
+    }
+    const eventId = captureError(new Error('Test error sent from Tabibi Admin → Settings (safe to ignore)'), { userId: request.user.id, extra: { test: true } });
+    return { data: { sent: true, eventId } };
   }
 
   @Get('audit')

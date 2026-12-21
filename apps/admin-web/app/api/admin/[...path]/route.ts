@@ -24,6 +24,7 @@ const allowedSections = new Set([
   'reviews',
   'announcements',
   'plans',
+  'monitoring',
 ]);
 
 async function proxy(request: NextRequest, method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE') {

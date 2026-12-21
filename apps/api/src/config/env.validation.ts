@@ -60,6 +60,9 @@ export function validateEnvironment(env: Environment = process.env): string[] {
     if (!env.FCM_SERVICE_ACCOUNT_JSON) {
       warnings.push('Phone push notifications are unavailable until FCM_SERVICE_ACCOUNT_JSON is set; apps still update live while they are open');
     }
+    if (!env.SENTRY_DSN) {
+      warnings.push('Error monitoring is off until SENTRY_DSN is set; crashes are only visible in these logs');
+    }
     if (!env.RIDER_WEB_ORIGIN) {
       warnings.push('RIDER_WEB_ORIGIN is not set; rider password reset and Google sign-in redirects are unavailable');
     }

@@ -226,6 +226,21 @@ Location is only shown while the order is with a rider (assigned, picked up or o
 
 Maps use Leaflet with OpenStreetMap tiles by default and need no key. For high-traffic production use, set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` on the customer, rider and admin Vercel projects to a commercial tile provider such as MapTiler, Stadia or Mapbox. OpenStreetMap's public tile servers have a fair-use policy.
 
+## Error monitoring (Sentry)
+
+Crashes are reported to [Sentry](https://sentry.io) once you add a DSN. Without one, nothing is loaded or sent.
+
+1. Create a free Sentry account and two projects: **Node.js** (for the API) and **Browser JavaScript** (shared by the five portals). Copy each project's DSN.
+2. **Render** (API): set `SENTRY_DSN` to the Node.js DSN, then run Manual Deploy. Optional: `SENTRY_ENVIRONMENT` (defaults to `NODE_ENV`) and `SENTRY_TRACES_SAMPLE_RATE` (defaults to `0`, errors only). The release is the Render commit.
+3. **Vercel** (customer-web, shop-web, rider-web, admin-web and agent-web): set `NEXT_PUBLIC_SENTRY_DSN` to the Browser DSN for all environments, then redeploy each project (the value is baked in at build time). The release is the Vercel commit.
+4. Open **Admin → Settings**. The *Error monitoring* card should show **On** for both the API server and the portal. Click **Send a test error**; it appears in Sentry within a minute.
+
+What is reported:
+- **API:** every unexpected error and every 5xx response, with the route, the HTTP method and the account id. Errors during start-up are reported too. Ordinary 4xx answers, such as bad input or not found, are not reported.
+- **Portals and apps:** crashes that reach an error screen, and uncaught errors and promise rejections. Each event is tagged with `portal` (customer, shop, rider, admin or agent) and `shell` (`web` for a browser, `app` inside the iOS/Android apps), so app-only problems are easy to filter.
+
+Privacy: request bodies, cookies, `Authorization` and other secret headers, query strings and typed text are stripped before anything is sent. No email, phone number, IP address, document, pickup code or delivery PIN is included; the API attaches only the account id. Performance tracing and session replay are off.
+
 ## Production operations
 
 - **Security headers and limits.** The API sends Helmet security headers and caps JSON bodies at 100 KB. It applies a per-IP rate limit of `RATE_LIMIT_PER_MINUTE` (default 240), with much tighter limits on login, registration and password reset. Render terminates TLS at one proxy hop; set `TRUST_PROXY_HOPS` if that changes, so rate limits see real client IPs.

@@ -6,10 +6,14 @@ import compression from 'compression';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter';
+import { ReportErrorsFilter } from './common/report-errors.filter';
+import { captureError, flushMonitoring, initMonitoring } from './monitoring';
 import { assertEnvironment } from './config/env.validation';
 import { isWebOriginAllowed } from './web-origins';
 
 async function bootstrap(): Promise<void> {
+  // Error monitoring first, so failures during start-up are reported too (no-op without SENTRY_DSN).
+  initMonitoring();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     logger: process.env.NODE_ENV === 'production'
@@ -55,7 +59,9 @@ async function bootstrap(): Promise<void> {
     maxAge: 600,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
+  const httpAdapter = app.get(HttpAdapterHost).httpAdapter;
+  // Catch-all first, then the specific filter, so database errors keep their friendly responses.
+  app.useGlobalFilters(new ReportErrorsFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter));
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
@@ -63,7 +69,9 @@ async function bootstrap(): Promise<void> {
   new Logger('Bootstrap').log(`Tabibi API listening on port ${port}`);
 }
 
-bootstrap().catch((error: unknown) => {
+bootstrap().catch(async (error: unknown) => {
   new Logger('Bootstrap').error(error instanceof Error ? error.message : 'API failed to start');
+  captureError(error, { extra: { phase: 'startup' } });
+  await flushMonitoring();
   process.exit(1);
 });

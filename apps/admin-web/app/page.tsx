@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from './monitoring';
 import { PasswordInput } from './password-input';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import {
@@ -496,9 +497,42 @@ function SettingsPage({ onSessionExpired }: { onSessionExpired: () => void }) {
   };
   return <section className="admin-content"><PageHeading title="Platform settings" description="Stored platform defaults." />
     <DeploymentVersions />
+    <ErrorMonitoringCard />
     {error && <ErrorNotice message={error} onRetry={() => window.location.reload()} />}
     <form className="settings-card" onSubmit={save} aria-busy={loading || saving}><label>Currency code<input autoComplete="off" maxLength={8} required value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></label><label>Default country<input autoComplete="country-name" maxLength={80} required value={country} onChange={(event) => setCountry(event.target.value)} /></label><p className="operational-note">These defaults are stored in the platform settings record. Payment routing, tax, and legal configuration are not implemented here.</p>{message && <p className="success-notice" role="status">{message}</p>}<button className="primary-action" type="submit" disabled={loading || saving || !currency.trim() || !country.trim()}>{saving ? 'Saving…' : 'Save settings'}</button></form>
   </section>;
+}
+
+/** Error monitoring (Sentry): is it on for the API and for the portals, and do test reports arrive? */
+function ErrorMonitoringCard() {
+  const [api, setApi] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const web = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
+  useEffect(() => {
+    adminRequest<{ data: { enabled: boolean } }>('/admin/monitoring').then(({ data }) => setApi(data.enabled)).catch(() => setApi(false));
+  }, []);
+  const sendTest = async () => {
+    setSending(true);
+    setNotice(null);
+    try {
+      if (web) reportError(new Error('Test error sent from Tabibi Admin → Settings (safe to ignore)'), { test: true });
+      if (api) await adminRequest('/admin/monitoring/test', { method: 'POST' });
+      setNotice({ tone: 'ok', text: 'Test error sent. It should appear in Sentry within a minute.' });
+    } catch (reason) {
+      setNotice({ tone: 'error', text: reason instanceof Error ? reason.message : 'The test error could not be sent.' });
+    } finally {
+      setSending(false);
+    }
+  };
+  const label = (on: boolean | null) => on === null ? 'checking…' : on ? 'On' : 'Not set up';
+  return <div className="settings-card version-card">
+    <div><span>Error monitoring · API server</span><strong>{label(api)}</strong></div>
+    <div><span>Error monitoring · this portal</span><strong>{label(web)}</strong></div>
+    {api === false && !web && <p className="operational-note">Crashes are not being reported. Create a project at sentry.io, then add SENTRY_DSN on Render and NEXT_PUBLIC_SENTRY_DSN on each Vercel portal, and redeploy.</p>}
+    {(api || web) && <button className="secondary-action" type="button" disabled={sending} onClick={() => void sendTest()}>{sending ? 'Sending…' : 'Send a test error'}</button>}
+    {notice && <p className={notice.tone === 'ok' ? 'success-notice' : 'error-notice'} role="status">{notice.text}</p>}
+  </div>;
 }
 
 /** Which code each service is running; the two should come from the same commit after a release. */

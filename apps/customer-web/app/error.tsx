@@ -1,6 +1,10 @@
 'use client';
 
-export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+import { useEffect } from 'react';
+import { reportError } from './monitoring';
+
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { reportError(error, { digest: error.digest, boundary: 'page' }); }, [error]);
   return (
     <main className="status-page" role="alert">
       <img src="/logo/tabibi-logo.svg" alt="Tabibi" className="status-page__logo" />

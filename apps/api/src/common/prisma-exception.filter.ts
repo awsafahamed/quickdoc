@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, HttpStatus, Logger } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
+import { captureError } from '../monitoring';
 
 const knownErrors: Record<string, { status: number; message: string }> = {
   P2002: { status: HttpStatus.CONFLICT, message: 'A record with these details already exists' },
@@ -36,6 +37,7 @@ export class PrismaExceptionFilter extends BaseExceptionFilter {
     const known = isMalformedId ? knownErrors.P2023 : knownErrors[exception.code];
     if (!known) {
       this.logger.error(`Unhandled database error ${exception.code}`, exception.stack);
+      captureError(exception, { extra: { prismaCode: exception.code } });
       response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
         message: 'Internal server error',
