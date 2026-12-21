@@ -2,13 +2,13 @@
 //
 //   node mobile/scripts/icons.mjs web               favicons, Apple touch icons and web app icons for all portals
 //   node ../scripts/icons.mjs native customer|rider  (from an app folder, after capacitor-assets) Android
-//                                                    themed icon + iOS dark and tinted icons
+//                                                    themed icon, notification icon + iOS dark and tinted icons
 import { mkdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { THEMES, gradientDef, markAt } from './mark.mjs';
+import { THEMES, gradientDef, markAt, markPath, MARK_SIZE } from './mark.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
@@ -97,6 +97,17 @@ async function native(variant) {
     }
   }
   await writeFile(join(res, 'values', 'ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${theme.solid}</color>\n</resources>\n`);
+  // Status-bar notification icon: the mark as a white silhouette (Android tints it), with padding.
+  const pad = Math.round(MARK_SIZE * 0.14);
+  const box = MARK_SIZE + pad * 2;
+  await writeFile(join(res, 'drawable', 'ic_stat_tabibi.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="${box}" android:viewportHeight="${box}">
+    <group android:translateX="${pad}" android:translateY="${pad + MARK_SIZE}" android:scaleX="0.1" android:scaleY="-0.1">
+        <path android:fillColor="#FFFFFFFF" android:pathData="${markPath}" />
+    </group>
+</vector>
+`);
+  await writeFile(join(res, 'values', 'notification_color.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="notification_accent">${variant === 'rider' ? '#1951fc' : '#0b2cb1'}</color>\n</resources>\n`);
   // Capacitor's placeholder launcher vectors are unused (the mipmaps above are); drop them.
   await rm(join(res, 'drawable-v24', 'ic_launcher_foreground.xml'), { force: true });
   await rm(join(res, 'drawable', 'ic_launcher_background.xml'), { force: true });

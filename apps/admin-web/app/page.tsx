@@ -498,6 +498,7 @@ function SettingsPage({ onSessionExpired }: { onSessionExpired: () => void }) {
   return <section className="admin-content"><PageHeading title="Platform settings" description="Stored platform defaults." />
     <DeploymentVersions />
     <ErrorMonitoringCard />
+    <PushNotificationsCard />
     {error && <ErrorNotice message={error} onRetry={() => window.location.reload()} />}
     <form className="settings-card" onSubmit={save} aria-busy={loading || saving}><label>Currency code<input autoComplete="off" maxLength={8} required value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></label><label>Default country<input autoComplete="country-name" maxLength={80} required value={country} onChange={(event) => setCountry(event.target.value)} /></label><p className="operational-note">These defaults are stored in the platform settings record. Payment routing, tax, and legal configuration are not implemented here.</p>{message && <p className="success-notice" role="status">{message}</p>}<button className="primary-action" type="submit" disabled={loading || saving || !currency.trim() || !country.trim()}>{saving ? 'Saving…' : 'Save settings'}</button></form>
   </section>;
@@ -532,6 +533,29 @@ function ErrorMonitoringCard() {
     {api === false && !web && <p className="operational-note">Crashes are not being reported. Create a project at sentry.io, then add SENTRY_DSN on Render and NEXT_PUBLIC_SENTRY_DSN on each Vercel portal, and redeploy.</p>}
     {(api || web) && <button className="secondary-action" type="button" disabled={sending} onClick={() => void sendTest()}>{sending ? 'Sending…' : 'Send a test error'}</button>}
     {notice && <p className={notice.tone === 'ok' ? 'success-notice' : 'error-notice'} role="status">{notice.text}</p>}
+  </div>;
+}
+
+/** Phone alerts: whether Firebase (Android) and Apple (iPhone) are connected, and how many phones receive them. */
+function PushNotificationsCard() {
+  type Status = { android: boolean; ios: boolean; devices: Record<string, { android: number; ios: number }> };
+  const [status, setStatus] = useState<Status | null | false>(null);
+  useEffect(() => {
+    adminRequest<{ data: Status }>('/admin/push').then(({ data }) => setStatus(data)).catch(() => setStatus(false));
+  }, []);
+  const label = (on: boolean | undefined) => status === null ? 'checking…' : on ? 'On' : 'Not set up';
+  const phones = (app: string) => {
+    if (!status) return status === null ? 'checking…' : '—';
+    const count = status.devices[app] ?? { android: 0, ios: 0 };
+    return `${count.android} Android · ${count.ios} iPhone`;
+  };
+  return <div className="settings-card version-card">
+    <div><span>Push notifications · Android (Firebase)</span><strong>{label(status ? status.android : undefined)}</strong></div>
+    <div><span>Push notifications · iPhone (Apple)</span><strong>{label(status ? status.ios : undefined)}</strong></div>
+    <div><span>Phones receiving alerts · customer app</span><strong>{phones('customer')}</strong></div>
+    <div><span>Phones receiving alerts · rider app</span><strong>{phones('rider')}</strong></div>
+    {status && (!status.android || !status.ios) && <p className="operational-note">Without push, apps still update instantly while open, but alerts do not reach closed apps. Add FCM_SERVICE_ACCOUNT_JSON (Android) and APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID (iPhone) on Render; see the README.</p>}
+    {status === false && <p className="operational-note">Push status could not be loaded. If the API was just updated, redeploy it on Render.</p>}
   </div>;
 }
 

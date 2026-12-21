@@ -23,6 +23,8 @@ const config: CapacitorConfig = {
     // follows the theme at run time. The page handles the insets itself, so Capacitor's own is off.
     StatusBar: { style: 'LIGHT', overlaysWebView: true },
     SystemBars: { insetsHandling: 'disable' },
+    // An alert that arrives while the app is open still shows as a banner (iOS), and the page refreshes.
+    PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
   },
 };
 

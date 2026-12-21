@@ -3,6 +3,7 @@ import { forwardAdminRequest, hasSameOrigin } from '../../admin-proxy';
 
 const allowedSections = new Set([
   'overview',
+  'push',
   'users',
   'shops',
   'riders',

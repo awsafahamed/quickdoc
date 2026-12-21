@@ -36,6 +36,14 @@ await edit('android/app/src/main/AndroidManifest.xml', (xml) => {
                 <data android:scheme="${scheme}" android:host="auth" />
             </intent-filter>`);
   }
+  // Push notifications: the status-bar icon, its accent colour and the high-importance channel
+  // Firebase uses when a message arrives while the app is closed.
+  if (!xml.includes('default_notification_icon')) {
+    xml = xml.replace(/(\n\s*<activity)/, `
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_tabibi" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_accent" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="tabibi-alerts" />$1`);
+  }
   if (!xml.includes('android.hardware.location.gps')) xml = xml.replace('</manifest>', '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
   return xml;
 });
@@ -87,5 +95,31 @@ await edit('ios/App/App/Info.plist', (plist) => {
   if (rider && !plist.includes('<key>UIBackgroundModes</key>')) entries += '\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>location</string>\n\t</array>\n';
   return entries ? plist.replace(/<\/dict>\s*<\/plist>\s*$/, `${entries}</dict>\n</plist>\n`) : plist;
 });
+
+// Push notifications: hand the APNs device token to Capacitor's push plugin, and declare the
+// capability (used when the app is signed for TestFlight / the App Store).
+await edit('ios/App/App/AppDelegate.swift', (swift) => {
+  if (swift.includes('didRegisterForRemoteNotificationsWithDeviceToken')) return swift;
+  return swift.replace(/\n}\s*$/, `
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+}
+`);
+});
+await writeFile('ios/App/App/App.entitlements', `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>aps-environment</key>
+\t<string>development</string>
+</dict>
+</plist>
+`);
 
 console.log(`Native settings applied for the ${app} app`);

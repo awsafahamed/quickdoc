@@ -31,9 +31,12 @@ Runs on other branches put the APKs under **Actions → Mobile apps → (run) �
 
 > **Renamed to Tabibi.** The apps are now `lk.tabibi.customer` and `lk.tabibi.rider`. They install as new apps next to any older `lk.quickdoc.*` build (uninstall the old ones). Firebase, Play Console and App Store Connect must use the new package names, so download `google-services.json` again after adding the new Android apps.
 
-## Phone alerts when the app is closed (Firebase)
+## Phone alerts when the app is closed (push notifications)
 
-While an app is open it updates within about a second (a live connection to the API). To also get **alerts on the lock screen when the app is closed or in the background** (for example a rider being told a print is ready), the apps use Firebase Cloud Messaging. This needs a one-time setup that only the account owner can do:
+While an app is open it updates within about a second (a live connection to the API). To also get **alerts on the lock screen when the app is closed or in the background** (for example a rider being told a print is ready), Android phones get them through Firebase Cloud Messaging and iPhones straight from Apple. Tapping an alert opens the screen it is about (My orders in the customer app; Delivery requests or Active delivery in the rider app). This needs a one-time setup that only the account owner can do.
+
+**Android (Firebase)**
+
 
 1. In the [Firebase console](https://console.firebase.google.com) create a project (the free plan is enough).
 2. **Project settings → Your apps → Add app → Android**, twice: package names `lk.tabibi.customer` and `lk.tabibi.rider`.
@@ -41,7 +44,17 @@ While an app is open it updates within about a second (a live connection to the 
 4. **Project settings → Service accounts → Generate new private key.** Put the whole downloaded JSON (or its base64) in the API's environment on Render as **`FCM_SERVICE_ACCOUNT_JSON`**, then redeploy the API.
 5. Run the **Mobile apps** workflow again and install the new APKs. The first time a customer or rider signs in, Android asks to allow notifications.
 
-Without these steps nothing breaks: builds are made without the push plugin and the apps still refresh live while open. Notifications are for the right app only (a delivery request goes to the rider app, not the customer app on the same account) and sign-out stops alerts for that phone. iPhone push additionally needs an Apple developer account and an APNs key uploaded in Firebase; it is not set up yet.
+> If the build log says *"GOOGLE_SERVICES_JSON_BASE64 has no Android app lk.tabibi.customer (it lists: "lk.quickdoc.customer" …)"*, the secret is the old file from before the rename: add the two `lk.tabibi.*` apps in Firebase (step 2), download `google-services.json` again and replace the secret.
+
+**iPhone (Apple, needs the Apple Developer account)**
+
+1. [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list) → **Certificates, IDs & Profiles → Keys → +**, tick **Apple Push Notifications service (APNs)**, and download the `.p8` file (it can be downloaded only once). Note the **Key ID** and your **Team ID** (top right of the developer site).
+2. On Render, add to the API: **`APNS_KEY_P8`** (the whole `.p8` file, or its base64), **`APNS_KEY_ID`** and **`APNS_TEAM_ID`**, then redeploy. One key works for both apps.
+3. TestFlight and App Store builds already include the push capability. For an app run from Xcode on your own iPhone (development build), also set `APNS_ENVIRONMENT=sandbox`.
+
+Admin → Settings shows whether Android and iPhone push are switched on and how many phones are signed up for alerts.
+
+Without these steps nothing breaks: Android builds are made without the push plugin, and the apps still refresh live while open. Notifications are for the right app only (a delivery request goes to the rider app, not the customer app on the same account), several alerts at once are folded into one summary, and sign-out stops alerts for that phone.
 
 ## Build locally
 
@@ -116,7 +129,7 @@ Other scripts:
 - [x] Account deletion is available in the app, as both stores require (Profile → Delete account).
 - [ ] Demo accounts for the store reviewers are working on production.
 - [ ] Store screenshots taken from the apps (phone frames), with short descriptions.
-- [ ] Optional: push notifications. Add `@capacitor/push-notifications` with Firebase (`google-services.json`) and an APNs key.
+- [ ] Push notifications switched on: Firebase for Android and an APNs key for iPhone (see *Phone alerts when the app is closed*).
 
 ## Test builds share one signing key
 

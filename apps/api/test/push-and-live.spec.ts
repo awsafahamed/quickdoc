@@ -4,6 +4,7 @@ import { offerToNearbyRiders } from '../src/orders/dispatch';
 import { LiveHubService } from '../src/notifications/live-hub.service';
 import { NotificationDispatcherService, type ClaimedNotification } from '../src/notifications/notification-dispatcher.service';
 import { PushService } from '../src/notifications/push.service';
+import { ApnsService } from '../src/notifications/apns.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('offers reach riders whose app is closed', () => {
@@ -83,18 +84,19 @@ describe('LiveHubService', () => {
 describe('NotificationDispatcherService', () => {
   const row = (over: Partial<ClaimedNotification> = {}): ClaimedNotification => ({ id: 'n', userId: 'rider-1', title: 'Nearby delivery available', body: 'Order PR-1 is ready', audience: 'RIDER', ...over });
 
-  function setup(configured: boolean, devices: { userId: string; token: string; app: string }[] = []) {
+  function setup(configured: boolean, devices: { userId: string; token: string; app: string; platform?: string }[] = [], iosConfigured = false) {
     const hub = new LiveHubService();
     const signal = jest.fn();
     hub.subscribe('rider-1', signal);
     const push = { isConfigured: () => configured, send: jest.fn().mockResolvedValue([]) };
+    const apns = { isConfigured: () => iosConfigured, send: jest.fn().mockResolvedValue([]) };
     const prisma = {
       deviceToken: { findMany: jest.fn().mockResolvedValue(devices), deleteMany: jest.fn() },
       $queryRaw: jest.fn(),
       $executeRaw: jest.fn(),
     };
-    const dispatcher = new NotificationDispatcherService(prisma as unknown as PrismaService, hub, push as unknown as PushService);
-    return { dispatcher, prisma, push, signal };
+    const dispatcher = new NotificationDispatcherService(prisma as unknown as PrismaService, hub, push as unknown as PushService, apns as unknown as ApnsService);
+    return { dispatcher, prisma, push, apns, signal };
   }
 
   it('refreshes the open app right away even when phone push is not set up', async () => {
@@ -111,7 +113,7 @@ describe('NotificationDispatcherService', () => {
     ]);
     await dispatcher.deliver([row()]);
     expect(push.send).toHaveBeenCalledTimes(1);
-    expect(push.send).toHaveBeenCalledWith(['rider-phone-token-aaaaaaaa'], { title: 'Nearby delivery available', body: 'Order PR-1 is ready' });
+    expect(push.send).toHaveBeenCalledWith(['rider-phone-token-aaaaaaaa'], { title: 'Nearby delivery available', body: 'Order PR-1 is ready', data: { notificationId: 'n' } });
   });
 
   it('sends general notifications to every app the person uses', async () => {
@@ -128,8 +130,26 @@ describe('NotificationDispatcherService', () => {
     push.send.mockResolvedValue(['dead-phone-token-ccccccccc']);
     await dispatcher.deliver([row({ id: '1' }), row({ id: '2' }), row({ id: '3' }), row({ id: '4' })]);
     expect(push.send).toHaveBeenCalledTimes(1);
-    expect(push.send).toHaveBeenCalledWith(['dead-phone-token-ccccccccc'], { title: 'Tabibi', body: 'You have 4 new updates.' });
+    expect(push.send).toHaveBeenCalledWith(['dead-phone-token-ccccccccc'], { title: 'Tabibi', body: 'You have 4 new updates.', data: {} });
     expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: { in: ['dead-phone-token-ccccccccc'] } } });
+  });
+
+  it('sends iPhones through Apple and Android phones through Firebase', async () => {
+    const { dispatcher, push, apns, prisma } = setup(true, [
+      { userId: 'rider-1', token: 'android-phone-token-aaaaaaaa', app: 'rider', platform: 'android' },
+      { userId: 'rider-1', token: 'ab'.repeat(32), app: 'rider', platform: 'ios' },
+    ], true);
+    apns.send.mockResolvedValue(['ab'.repeat(32)]);
+    await dispatcher.deliver([row()]);
+    expect(push.send).toHaveBeenCalledWith(['android-phone-token-aaaaaaaa'], expect.objectContaining({ data: { notificationId: 'n' } }));
+    expect(apns.send).toHaveBeenCalledWith([expect.objectContaining({ token: 'ab'.repeat(32), app: 'rider' })], expect.objectContaining({ title: 'Nearby delivery available' }));
+    expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: { in: ['ab'.repeat(32)] } } });
+  });
+
+  it('pushes to iPhones when only Apple is set up', async () => {
+    const { dispatcher, apns } = setup(false, [{ userId: 'rider-1', token: 'cd'.repeat(32), app: 'rider', platform: 'ios' }], true);
+    await dispatcher.deliver([row()]);
+    expect(apns.send).toHaveBeenCalledTimes(1);
   });
 
   it('claims new notifications on each tick and sends them', async () => {
