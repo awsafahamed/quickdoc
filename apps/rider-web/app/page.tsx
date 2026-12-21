@@ -256,7 +256,11 @@ export default function RiderPortal() {
   useEffect(() => {
     if (!signedIn) return;
     const getToken = () => window.sessionStorage.getItem('rider-access-token');
-    void registerForPush(API_URL, 'rider', getToken);
+    // Tapping an alert opens the screen it is about: a new delivery request, or the current delivery.
+    void registerForPush(API_URL, 'rider', getToken, (data) => {
+      setNotificationsOpen(false);
+      setView(/delivery available|delivery request/i.test(data.title ?? '') ? 'requests' : 'active');
+    });
     return startLive({ apiBase: API_URL, getToken, onSignal: () => setReloadKey((key) => key + 1) });
   }, [signedIn]);
 

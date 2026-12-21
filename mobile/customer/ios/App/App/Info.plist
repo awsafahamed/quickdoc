@@ -83,5 +83,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Tabibi uses Face ID so you can sign in quickly and securely.</string>
 </dict>
 </plist>

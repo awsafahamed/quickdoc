@@ -291,7 +291,8 @@ export default function CustomerDashboardPage() {
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
     const getToken = () => window.sessionStorage.getItem('print-attest-access-token');
-    void registerForPush(apiUrl, 'customer', getToken);
+    // Tapping an order alert opens My orders.
+    void registerForPush(apiUrl, 'customer', getToken, () => { setView('orders'); setMobileNavOpen(false); setMoreOpen(false); });
     return startLive({ apiBase: apiUrl, getToken, onSignal: refreshLive });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

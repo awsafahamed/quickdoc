@@ -64,7 +64,8 @@ jobs:
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "Firebase is not configured: building without phone push."
           elif ! echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d | grep -q "\"package_name\": *\"lk.tabibi.${{ matrix.app }}\""; then
-            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 has no Android app lk.tabibi.${{ matrix.app }}. Add that app in Firebase, download google-services.json again and update the secret. Building without phone push."
+            found=$(echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d | grep -o '"package_name": *"[^"]*"' | sed 's/.*: *//' | tr '\n' ' ')
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 has no Android app lk.tabibi.${{ matrix.app }} (it lists: ${found:-none}). Add that app in Firebase, download google-services.json again and update the secret. Building without phone push."
           else
             npm install --no-package-lock --save-exact @capacitor/push-notifications@8.1.3
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -131,6 +132,8 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/${{ matrix.app }}/package-lock.json
       - run: npm ci
+      # iPhone alerts go straight through Apple (no Firebase), so the push plugin is always included.
+      - run: npm install --no-package-lock --save-exact @capacitor/push-notifications@8.1.3
       - run: npm run sync
       - name: Build for the iOS Simulator (checks the app compiles)
         run: |
@@ -154,7 +157,7 @@ jobs:
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
             MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$VERSION_CODE" \
             "${AUTH[@]}" archive | tail -n 40
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF

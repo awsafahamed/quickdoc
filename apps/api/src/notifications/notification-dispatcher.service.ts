@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveHubService } from './live-hub.service';
+import { ApnsService } from './apns.service';
 import { PushService } from './push.service';
 
 export type ClaimedNotification = { id: string; userId: string; title: string; body: string; audience: string | null };
@@ -32,11 +33,17 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
     private readonly prisma: PrismaService,
     private readonly live: LiveHubService,
     private readonly push: PushService,
+    private readonly apns: ApnsService,
   ) {}
+
+  private phonesConfigured(): boolean {
+    return this.push.isConfigured() || this.apns.isConfigured();
+  }
 
   onApplicationBootstrap(): void {
     if (process.env.NODE_ENV === 'test' || process.env.DISABLE_NOTIFICATION_DISPATCH === 'true') return;
-    if (!this.push.isConfigured()) this.logger.warn('Phone push is off (FCM_SERVICE_ACCOUNT_JSON is not set); apps still update live while open.');
+    if (!this.push.isConfigured()) this.logger.warn('Android push is off (FCM_SERVICE_ACCOUNT_JSON is not set); apps still update live while open.');
+    if (!this.apns.isConfigured()) this.logger.warn('iPhone push is off (APNS_KEY_P8, APNS_KEY_ID and APNS_TEAM_ID are not set); apps still update live while open.');
     this.timer = setInterval(() => void this.tick(), TICK_MS);
     this.timer.unref();
   }
@@ -80,19 +87,24 @@ export class NotificationDispatcherService implements OnApplicationBootstrap, On
     for (const [userId, list] of byUser) this.live.publish([userId], 'notify', { count: list.length });
 
     // 2) Phones: the app may be closed or in the background.
-    if (!this.push.isConfigured()) return;
-    const devices = await this.prisma.deviceToken.findMany({ where: { userId: { in: [...byUser.keys()] } }, select: { userId: true, token: true, app: true } });
+    if (!this.phonesConfigured()) return;
+    const devices = await this.prisma.deviceToken.findMany({ where: { userId: { in: [...byUser.keys()] } }, select: { userId: true, token: true, app: true, platform: true } });
     if (!devices.length) return;
     const dead = new Set<string>();
     const sendToUser = async (userId: string, list: ClaimedNotification[]) => {
       const mine = devices.filter((device) => device.userId === userId);
       if (!mine.length) return;
       const messages = list.length > SUMMARY_AFTER
-        ? [{ title: 'Tabibi', body: `You have ${list.length} new updates.`, audience: null as string | null }]
-        : list.map((row) => ({ title: row.title, body: row.body, audience: row.audience }));
+        ? [{ id: '', title: 'Tabibi', body: `You have ${list.length} new updates.`, audience: null as string | null }]
+        : list.map((row) => ({ id: row.id, title: row.title, body: row.body, audience: row.audience }));
       for (const message of messages) {
-        const tokens = mine.filter((device) => !message.audience || device.app === message.audience.toLowerCase()).map((device) => device.token);
-        for (const token of await this.push.send(tokens, { title: message.title, body: message.body })) dead.add(token);
+        const targets = mine.filter((device) => !message.audience || device.app === message.audience.toLowerCase());
+        // The app opens the matching screen when the alert is tapped (see registerForPush in native.ts).
+        const push = { title: message.title, body: message.body, data: (message.id ? { notificationId: message.id } : {}) as Record<string, string> };
+        const android = targets.filter((device) => device.platform !== 'ios').map((device) => device.token);
+        const iphones = targets.filter((device) => device.platform === 'ios');
+        const [deadAndroid, deadIos] = await Promise.all([this.push.send(android, push), this.apns.send(iphones, push)]);
+        for (const token of [...deadAndroid, ...deadIos]) dead.add(token);
       }
     };
     // Several people at a time, so a large announcement does not hold up urgent delivery requests.

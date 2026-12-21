@@ -151,7 +151,11 @@ export function startGoogleSignIn(apiBase: string, app: 'customer' | 'rider', re
 const PUSH_TOKEN_KEY = 'tabibi-push-token';
 let pushListening = false;
 
-export async function registerForPush(apiBase: string, app: 'customer' | 'rider', getAccessToken: () => string | null): Promise<'registered' | 'denied' | 'unavailable'> {
+let openHandler: ((data: Record<string, string>) => void) | null = null;
+
+/** `onOpen` runs when the person taps an alert (also when the tap launched the app). */
+export async function registerForPush(apiBase: string, app: 'customer' | 'rider', getAccessToken: () => string | null, onOpen?: (data: Record<string, string>) => void): Promise<'registered' | 'denied' | 'unavailable'> {
+  if (onOpen) openHandler = onOpen;
   const cap = bridge();
   if (!cap?.nativePromise || !cap.nativeCallback || !hasPlugin('PushNotifications')) return 'unavailable';
   const platform = nativePlatform();
@@ -173,6 +177,12 @@ export async function registerForPush(apiBase: string, app: 'customer' | 'rider'
       // A push that arrives while the app is open just triggers an immediate refresh.
       cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'pushNotificationReceived' }, () => window.dispatchEvent(new Event('tabibi-live')));
       cap.nativeCallback('PushNotifications', 'addListener', { eventName: 'registrationError' }, () => undefined);
+      // Tapping an alert opens the matching screen (the plugin keeps the tap that launched the app until this listens).
+      cap.nativeCallback<{ notification?: { title?: string; data?: Record<string, string> } }>('PushNotifications', 'addListener', { eventName: 'pushNotificationActionPerformed' }, (event) => {
+        window.dispatchEvent(new Event('tabibi-live'));
+        const data = event?.notification?.data ?? {};
+        openHandler?.({ ...data, title: data.title ?? event?.notification?.title ?? '' });
+      });
     }
     let permission = await cap.nativePromise<{ receive: string }>('PushNotifications', 'checkPermissions');
     if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {

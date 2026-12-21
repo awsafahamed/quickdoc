@@ -58,7 +58,10 @@ export function validateEnvironment(env: Environment = process.env): string[] {
       warnings.push('Google sign-in is unavailable until the GOOGLE_OAUTH_* variables are configured');
     }
     if (!env.FCM_SERVICE_ACCOUNT_JSON) {
-      warnings.push('Phone push notifications are unavailable until FCM_SERVICE_ACCOUNT_JSON is set; apps still update live while they are open');
+      warnings.push('Android push notifications are unavailable until FCM_SERVICE_ACCOUNT_JSON is set; apps still update live while they are open');
+    }
+    if (!env.APNS_KEY_P8 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) {
+      warnings.push('iPhone push notifications are unavailable until APNS_KEY_P8, APNS_KEY_ID and APNS_TEAM_ID are set');
     }
     if (!env.SENTRY_DSN) {
       warnings.push('Error monitoring is off until SENTRY_DSN is set; crashes are only visible in these logs');

@@ -241,6 +241,10 @@ What is reported:
 
 Privacy: request bodies, cookies, `Authorization` and other secret headers, query strings and typed text are stripped before anything is sent. No email, phone number, IP address, document, pickup code or delivery PIN is included; the API attaches only the account id. Performance tracing and session replay are off.
 
+## Push notifications
+
+Every notification row (order accepted, rider assigned, new delivery request, announcements…) is sent automatically: open apps refresh within a second, and phones get a lock-screen alert even when the app is closed. Android alerts go through Firebase (`FCM_SERVICE_ACCOUNT_JSON`), iPhone alerts straight to Apple (`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`). Tapping an alert opens the matching screen. Each part switches on by itself when its variables are set; without them the apps still update live while open. Setup steps are in [mobile/README.md](mobile/README.md#phone-alerts-when-the-app-is-closed-push-notifications); Admin → Settings shows the status and how many phones are signed up.
+
 ## Production operations
 
 - **Security headers and limits.** The API sends Helmet security headers and caps JSON bodies at 100 KB. It applies a per-IP rate limit of `RATE_LIMIT_PER_MINUTE` (default 240), with much tighter limits on login, registration and password reset. Render terminates TLS at one proxy hop; set `TRUST_PROXY_HOPS` if that changes, so rate limits see real client IPs.
