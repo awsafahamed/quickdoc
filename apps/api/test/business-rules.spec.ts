@@ -52,9 +52,9 @@ describe('rider release before pickup', () => {
       where: { orderId: 'order-id', riderId: 'rider-id' },
       data: expect.objectContaining({ status: 'RELEASED' }),
     }));
-    // Re-dispatch excludes riders who released or declined this order.
+    // Re-dispatch excludes riders who released or declined this order, or already have the offer.
     expect(tx.riderProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ DeliveryOffer: { none: { orderId: 'order-id', status: { in: ['REJECTED', 'RELEASED'] } } } }),
+      where: expect.objectContaining({ DeliveryOffer: { none: { orderId: 'order-id', status: { in: ['PENDING', 'REJECTED', 'RELEASED'] } } } }),
     }));
     expect(tx.notification.createMany).toHaveBeenCalledTimes(2);
     expect(result.data.released).toBe(true);

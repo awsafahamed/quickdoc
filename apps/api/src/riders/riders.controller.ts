@@ -14,6 +14,7 @@ import {
   Req,
   Res,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { detectShopLogoType } from '../shops/shop-logo';
@@ -34,7 +35,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { handoverCodeMatches, MAX_HANDOVER_ATTEMPTS } from '../orders/handover-codes';
 import { markCashCollected, notifyUsers } from '../orders/order-lifecycle';
-import { offerToNearbyRiders } from '../orders/dispatch';
+import { offerToNearbyRiders, offerWaitingOrders } from '../orders/dispatch';
 import { MIN_PING_INTERVAL_MS, TRACKABLE_STATUSES } from '../orders/tracking';
 import { Throttle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service';
@@ -173,6 +174,7 @@ const statusTransitions = {
 
 @Controller('riders')
 export class RidersController {
+  private readonly logger = new Logger(RidersController.name);
   constructor(private readonly prisma: PrismaService) {}
 
   private assertRider(request: AuthenticatedRequest) {
@@ -355,8 +357,7 @@ export class RidersController {
     if (dto.online && profile.status !== 'APPROVED') {
       throw new ForbiddenException('Only approved riders can go online');
     }
-    return {
-      data: await this.prisma.riderAvailability.upsert({
+    const availability = await this.prisma.riderAvailability.upsert({
         where: { riderId: profile.userId },
         create: {
           riderId: profile.userId,
@@ -371,8 +372,22 @@ export class RidersController {
           longitude: dto.longitude,
           updatedAt: new Date(),
         },
-      }),
-    };
+      });
+    // A rider who has just come online (or refreshed their position) also gets ready orders that
+    // are still waiting for a rider nearby, not only orders that become ready from now on.
+    if (dto.online && dto.latitude != null && dto.longitude != null) {
+      await this.catchUpWaitingOrders();
+    }
+    return { data: availability };
+  }
+
+  private lastCatchUp = 0;
+  private async catchUpWaitingOrders(): Promise<void> {
+    if (Date.now() - this.lastCatchUp < 15_000) return;
+    this.lastCatchUp = Date.now();
+    await offerWaitingOrders(this.prisma).catch((error: unknown) => {
+      this.logger.warn(`Offering waiting orders failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    });
   }
 
   @Get('me/assignments')

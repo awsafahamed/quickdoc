@@ -635,3 +635,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   :is(.primary-action, .tour-next, .bottom-nav__item, .tracking-call, .chat-open):active:not(:disabled) { transform: scale(.97); }
 }
 :focus-visible { outline: 3px solid rgba(25, 81, 252, .45); outline-offset: 2px; }
+
+/* Phone header: title, tour, alerts and avatar only. Availability is on the overview; Sign out is in the menu. */
+.sidebar-sign-out { display: none; }
+@media (max-width: 620px) {
+  .topbar .account-status, .topbar .sign-out { display: none; }
+  .sidebar-sign-out { display: block; width: 100%; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--line, #e4e7ec); border-radius: 12px; background: transparent; color: #c0362c; font: inherit; font-weight: 650; text-align: center; cursor: pointer; }
+  .breadcrumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

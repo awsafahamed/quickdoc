@@ -429,7 +429,8 @@ export class ShopPortalController {
             },
           },
           OrderStatusHistory: { orderBy: { createdAt: 'desc' } },
-          DeliveryAssignment: { select: { id: true, riderId: true, earnings: true, updatedAt: true } },
+          // The shop sees who is collecting, so it hands the print to the right person.
+          DeliveryAssignment: { select: { id: true, riderId: true, earnings: true, updatedAt: true, RiderProfile: { select: { phone: true, vehicleType: true, registration: true, User: { select: { name: true } } } } } },
           DeliveryOffer: { where: { status: 'PENDING' }, select: { id: true } },
           Payment: { select: { status: true, method: true, amount: true } },
           OrderProductItem: { select: { id: true, name: true, unitPrice: true, quantity: true, total: true } },

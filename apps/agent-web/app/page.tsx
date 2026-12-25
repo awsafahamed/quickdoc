@@ -336,6 +336,8 @@ export default function AgentPortal() {
           <span className="agent-avatar">{profile.businessName.slice(0, 2).toUpperCase()}</span>
           <span><strong>{profile.businessName}</strong><small>{profile.status === 'APPROVED' ? 'Verified agent' : 'Verification pending'}</small></span>
         </button>
+        {/* On phones the header has no room for Sign out, so it lives at the foot of the menu. */}
+        <button className="sidebar-sign-out" type="button" onClick={signOut}>Sign out</button>
       </aside>
       <main className="agent-main">
         <header className="topbar">

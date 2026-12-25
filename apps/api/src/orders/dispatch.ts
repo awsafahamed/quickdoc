@@ -2,6 +2,7 @@ import { rule } from '../common/platform-rules';
 import type { Order, Prisma, Shop } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { distanceInKm } from '../common/geo';
+import type { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -39,8 +40,9 @@ export async function offerToNearbyRiders(
       DeliveryAssignment: {
         none: { Order: { status: { in: ['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'] } } },
       },
+      // Not asked again: riders who declined or released it, and riders who already have the offer.
       DeliveryOffer: {
-        none: { orderId: order.id, status: { in: ['REJECTED', 'RELEASED'] } },
+        none: { orderId: order.id, status: { in: ['PENDING', 'REJECTED', 'RELEASED'] } },
       },
     },
     select: {
@@ -96,4 +98,25 @@ export async function offerToNearbyRiders(
     })),
   });
   return nearby.length;
+}
+
+/**
+ * Ready orders still waiting for a rider are offered again to riders who have come online or
+ * become free since the order was ready (riders who already have the offer are skipped).
+ * Called when a rider goes online or refreshes their location. Returns the offers created.
+ */
+export async function offerWaitingOrders(
+  prisma: PrismaService,
+): Promise<number> {
+  const waiting = await prisma.order.findMany({
+    where: { status: 'READY_FOR_PICKUP' },
+    select: { id: true, reference: true, deliveryFee: true, deliveryDistanceKm: true, Shop: { select: { latitude: true, longitude: true } } },
+    orderBy: { updatedAt: 'asc' },
+    take: 50,
+  });
+  let created = 0;
+  for (const order of waiting) {
+    created += await prisma.$transaction((tx) => offerToNearbyRiders(tx, order, order.Shop));
+  }
+  return created;
 }

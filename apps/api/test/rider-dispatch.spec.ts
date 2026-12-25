@@ -125,3 +125,24 @@ describe('rider offer acceptance', () => {
     expect(transaction.deliveryAssignment.create).not.toHaveBeenCalled();
   });
 });
+
+describe('rider coming online', () => {
+  it('is offered ready orders that are still waiting for a rider nearby', async () => {
+    const transaction = {
+      riderProfile: { findMany: jest.fn().mockResolvedValue([{ userId: 'late-rider', RiderAvailability: { latitude: 0.01, longitude: 0 } }]) },
+      deliveryOffer: { createMany: jest.fn() },
+      notification: { createMany: jest.fn() },
+    };
+    const prisma = {
+      riderProfile: { findUnique: jest.fn().mockResolvedValue({ userId: 'late-rider', status: 'APPROVED' }) },
+      riderAvailability: { upsert: jest.fn().mockResolvedValue({ online: true }) },
+      order: { findMany: jest.fn().mockResolvedValue([{ id: 'waiting-order', reference: 'PR-9', deliveryFee: 300, deliveryDistanceKm: 2, Shop: { latitude: 0, longitude: 0 } }]) },
+      $transaction: jest.fn((callback: (tx: typeof transaction) => Promise<number>) => callback(transaction)),
+    } as unknown as PrismaService;
+    const controller = new RidersController(prisma);
+    await controller.availability({ user: { id: 'late-rider', roles: ['RIDER'] } }, { online: true, latitude: 0.01, longitude: 0 });
+    expect(transaction.deliveryOffer.createMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ riderId: 'late-rider', orderId: 'waiting-order' })] });
+    // Riders who already have the offer are not asked twice.
+    expect(transaction.riderProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ DeliveryOffer: { none: { orderId: 'waiting-order', status: { in: ['PENDING', 'REJECTED', 'RELEASED'] } } } }) }));
+  });
+});
